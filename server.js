@@ -137,7 +137,8 @@ function studentList(room) {
     name: s.name,
     joinedAt: s.joinedAt,
     connected: s.connected,
-    color: s.color
+    color: s.color,
+    handUp: Boolean(s.handUp)
   }));
 }
 
@@ -246,6 +247,8 @@ wss.on('connection', (ws) => {
         send(ws, { type: 'joined', role: 'student', code: room.code, studentId: clientId, color: student.color });
         sendState(ws, room);
         broadcastPresence(room);
+        // إشعار للمعلم بدخول طالب جديد
+        send(room.teacher, { type: 'toast', text: name + ' دخل الفصل' });
       }
       return;
     }
@@ -441,6 +444,16 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- رفع الإيد للمشاركة ----
+    if (msg.type === 'raise' && ws.role === 'student') {
+      const student = room.students.get(ws.clientId);
+      if (!student) return;
+      student.handUp = Boolean(msg.up);
+      send(room.teacher, { type: 'raise', id: student.id, name: student.name, up: student.handUp });
+      broadcastPresence(room);
+      return;
+    }
+
     // ---- خروج الطالب ----
     if (msg.type === 'leave' && ws.role === 'student') {
       const student = room.students.get(ws.clientId);
@@ -466,6 +479,7 @@ wss.on('connection', (ws) => {
         student.connected = false;
         student.socket = null;
         broadcastPresence(room);
+        send(room.teacher, { type: 'toast', text: student.name + ' خرج من الفصل' });
       }
     }
   });

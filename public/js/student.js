@@ -72,6 +72,16 @@ document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
 
 document.getElementById('studentUndo').addEventListener('click', () => send({ type: 'undo' }));
 
+// زر رفع الإيد: يبدّل الحالة ويظهر للمعلم
+let handUp = false;
+const raiseBtn = document.getElementById('raiseHand');
+raiseBtn.addEventListener('click', () => {
+  handUp = !handUp;
+  send({ type: 'raise', up: handUp });
+  raiseBtn.textContent = handUp ? 'إيدك مرفوعة ✓' : 'إيد مرفوعة ✋';
+  raiseBtn.classList.toggle('ok', handUp);
+});
+
 // ---------- الكويز ----------
 
 function renderQuiz() {

@@ -139,6 +139,83 @@ startQuizBtn.addEventListener('click', () => {
   liveResults.hidden = false;
 });
 
+// ---------- بنك الأسئلة (محفوظ في المتصفح) ----------
+
+function readBank() {
+  try { return JSON.parse(localStorage.getItem('questionBank') || '[]'); } catch { return []; }
+}
+
+function writeBank(list) {
+  localStorage.setItem('questionBank', JSON.stringify(list));
+  renderBank();
+}
+
+function renderBank() {
+  const list = readBank();
+  const box = document.getElementById('bankBox');
+  const holder = document.getElementById('bankList');
+  if (!holder) return;
+  if (list.length === 0) { box.hidden = true; return; }
+  box.hidden = false;
+  holder.innerHTML = '';
+  list.forEach((q, index) => {
+    const row = document.createElement('div');
+    row.className = 'attendee';
+    const label = document.createElement('span');
+    label.textContent = (index + 1) + '. ' + q.text;
+    const actions = document.createElement('span');
+    const load = document.createElement('button');
+    load.className = 'tool-btn';
+    load.textContent = 'تحميل';
+    load.addEventListener('click', () => {
+      qText.value = q.text;
+      [...document.querySelectorAll('.opt')].forEach((input, i) => { input.value = q.options[i] || ''; });
+      correctIndex.value = String(q.correct || 0);
+      showStatus('تم تحميل السؤال من البنك.');
+    });
+    const del = document.createElement('button');
+    del.className = 'tool-btn';
+    del.textContent = 'حذف';
+    del.style.marginRight = '6px';
+    del.addEventListener('click', () => {
+      const next = readBank();
+      next.splice(index, 1);
+      writeBank(next);
+    });
+    actions.appendChild(load);
+    actions.appendChild(del);
+    row.appendChild(label);
+    row.appendChild(actions);
+    holder.appendChild(row);
+  });
+}
+
+document.getElementById('saveToBank').addEventListener('click', () => {
+  const text = qText.value.trim();
+  const options = [...document.querySelectorAll('.opt')].map((i) => i.value.trim()).filter(Boolean);
+  if (!text || options.length < 2) return alert('اكتب السؤال وخيارين على الأقل قبل الحفظ.');
+  const list = readBank();
+  list.push({ text, options, correct: Number(correctIndex.value) });
+  writeBank(list);
+  showStatus('تم حفظ السؤال في البنك.');
+});
+
+// تصويت سريع: سؤال جاهز بخيارين
+document.getElementById('quickPoll').addEventListener('click', () => {
+  send({
+    type: 'quiz-start',
+    text: 'هل فهمت الشرح حتى الآن؟',
+    options: ['أوافق', 'لا أوافق'],
+    correct: 0
+  });
+  startQuizBtn.disabled = true;
+  revealBtn.disabled = false;
+  endQuizBtn.disabled = false;
+  liveResults.hidden = false;
+});
+
+renderBank();
+
 revealBtn.addEventListener('click', () => {
   send({ type: 'quiz-reveal' });
   revealBtn.disabled = true;
@@ -198,6 +275,10 @@ function renderResults(counts, totalAnswered, revealed, correct) {
 
 function renderAttendance() {
   attendCount.textContent = students.length;
+  const online = students.filter((s) => s.connected).length;
+  const onlineLine = document.getElementById('onlineLine');
+  if (onlineLine) onlineLine.textContent = 'المتصلون الآن: ' + online;
+  renderRaised();
 
   if (students.length === 0) {
     attendanceList.innerHTML = '<p class="small">لا يوجد طلاب بعد.</p>';
@@ -221,6 +302,25 @@ function renderAttendance() {
       attendanceList.appendChild(row);
     });
 }
+
+// الطلاب اللي رفعوا إيدهم
+function renderRaised() {
+  const box = document.getElementById('raisedBox');
+  if (!box) return;
+  const raised = students.filter((s) => s.handUp);
+  if (raised.length === 0) { box.hidden = true; return; }
+  box.hidden = false;
+  box.textContent = 'أيادٍ مرفوعة: ' + raised.map((s) => s.name).join('، ');
+}
+
+// اختيار طالب عشوائي للمشاركة الشفهية
+document.getElementById('pickStudent').addEventListener('click', () => {
+  const online = students.filter((s) => s.connected);
+  if (online.length === 0) return alert('لا يوجد طلاب متصلون الآن.');
+  const pick = online[Math.floor(Math.random() * online.length)];
+  showStatus('الطالب المختار: ' + pick.name);
+  alert('دور الطالب: ' + pick.name);
+});
 
 document.getElementById('exportCsv').addEventListener('click', () => {
   if (students.length === 0) return alert('لا يوجد طلاب لتصديرهم.');
@@ -339,6 +439,14 @@ function connect() {
       case 'presence':
         students = msg.students || [];
         renderAttendance();
+        break;
+
+      case 'toast':
+        showStatus(msg.text);
+        break;
+
+      case 'raise':
+        if (msg.up) showStatus(msg.name + ' رفع إيده');
         break;
 
       // ---- السبورة من الطلاب ----

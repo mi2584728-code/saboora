@@ -23,6 +23,7 @@
         <button class="btn ghost" id="copyLink" style="width:auto">نسخ الرابط</button>
         <button class="btn ghost" id="copyCode" style="width:auto">نسخ الكود</button>
       </div>
+      <div class="small" id="onlineLine" style="margin-top:8px">المتصلون الآن: 0</div>
     </div>
 
     <div class="notice ok" id="statusBox" hidden></div>
@@ -107,6 +108,16 @@
           <button class="btn ok" id="revealQuiz" disabled>أظهر الإجابة</button>
           <button class="btn secondary" id="endQuiz" disabled>إنهاء السؤال</button>
         </div>
+
+        <div class="btn-row" style="margin-top:10px">
+          <button class="btn ghost" id="saveToBank">حفظ السؤال في البنك</button>
+          <button class="btn ghost" id="quickPoll">تصويت سريع (أوافق / لا أوافق)</button>
+        </div>
+
+        <div id="bankBox" style="margin-top:14px" hidden>
+          <label>بنك الأسئلة</label>
+          <div id="bankList"></div>
+        </div>
       </div>
 
       <div class="card" id="liveResults" hidden>
@@ -121,8 +132,12 @@
       <div class="card">
         <h2>قائمة الحضور</h2>
         <p class="hint">تُبنى تلقائيًا من الطلاب الذين دخلوا الغرفة. يمكنك تصديرها كملف CSV يفتح في إكسل.</p>
+        <div id="raisedBox" class="notice info" hidden></div>
         <div id="attendanceList"><p class="small">لا يوجد طلاب بعد.</p></div>
-        <button class="btn secondary" id="exportCsv" style="margin-top:14px">تصدير CSV</button>
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn ghost" id="pickStudent">اختيار طالب عشوائي</button>
+          <button class="btn secondary" id="exportCsv">تصدير CSV</button>
+        </div>
       </div>
     </section>
 
