@@ -55,6 +55,8 @@ function createRoom() {
     allowStudentDraw: false,  // هل سمح المعلم للطلاب بالرسم؟
     quiz: null,               // سؤال الكويز الحالي إن وُجد
     announcement: '',         // إعلان مثبت للطلاب
+    closed: false,            // قفل الدخول بعد بدء الحصة
+    attempts: [],             // محاولات دخول فاشلة (للمعلم)
     quizHistory: [],          // كل الأسئلة اللي اتعرضت في الحصة
     scores: new Map()         // نتيجة كل طالب: إجابات صح
   };
@@ -159,6 +161,7 @@ function sendState(ws, room) {
     grid: room.grid,
     locked: room.locked,
     announcement: room.announcement,
+    closed: room.closed,
     allowStudentDraw: room.allowStudentDraw
   };
 
@@ -233,9 +236,17 @@ wss.on('connection', (ws) => {
     if (msg.type === 'join') {
       const code = String(msg.code || '').trim().toUpperCase();
       const room = rooms.get(code);
-      if (!room) return send(ws, { type: 'error', message: 'room_not_found' });
+      if (!room) {
+        send(ws, { type: 'error', message: 'room_not_found' });
+        return;
+      }
 
       const name = String(msg.name || '').trim().slice(0, 30) || 'طالب';
+
+      // قفل الدخول: الطلاب الجدد ممنوعين، والمعلم يدخل عادي
+      if (msg.role !== 'teacher' && room.closed && !room.students.has(String(msg.clientId || ''))) {
+        return send(ws, { type: 'error', message: 'room_closed' });
+      }
 
       if (msg.role === 'teacher') {
         room.teacher = ws;
@@ -409,6 +420,14 @@ wss.on('connection', (ws) => {
         y: Math.min(1, Math.max(0, y)),
         name: ws.role === 'teacher' ? 'المعلم' : (student ? student.name : 'طالب')
       }, ws);
+      return;
+    }
+
+    // ---- قفل الدخول بعد بدء الحصة ----
+    if (msg.type === 'close-room' && ws.role === 'teacher') {
+      room.closed = Boolean(msg.closed);
+      send(ws, { type: 'room-closed', closed: room.closed });
+      broadcast(room, { type: 'room-closed', closed: room.closed });
       return;
     }
 

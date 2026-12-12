@@ -593,6 +593,12 @@ document.getElementById('pickStudent').addEventListener('click', () => {
   alert('دور الطالب: ' + pick.name);
 });
 
+// قفل الدخول بعد بدء الحصة
+document.getElementById('closeRoom').addEventListener('change', (event) => {
+  send({ type: 'close-room', closed: event.target.checked });
+  showStatus(event.target.checked ? 'الدخول مقفول: الطلاب الجدد مايقدروش يدخلوا.' : 'الدخول مفتوح من جديد.');
+});
+
 // ملخص الحصة كنص جاهز للنسخ (حضور + نتائج الأسئلة)
 document.getElementById('copySummary').addEventListener('click', async () => {
   const lines = [];
@@ -715,6 +721,7 @@ function connect() {
       case 'state':
         codeChip.textContent = msg.code;
         if (typeof msg.announcement === 'string') document.getElementById('announceText').value = msg.announcement;
+        if (typeof msg.closed === 'boolean') document.getElementById('closeRoom').checked = msg.closed;
         board.setStrokes(msg.strokes || []);
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));
@@ -744,6 +751,10 @@ function connect() {
         renderAttendance();
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
         if (msg.history) renderHistory(msg.history);
+        break;
+
+      case 'room-closed':
+        document.getElementById('closeRoom').checked = Boolean(msg.closed);
         break;
 
       case 'toast':

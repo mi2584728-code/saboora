@@ -351,6 +351,9 @@ function connect() {
         break;
 
       case 'error':
+        if (msg.message === 'room_closed') {
+          showError('الحصة بدأت والدخول مقفول. اطلب من المعلم يفتح الدخول.');
+        }
         if (msg.message === 'room_not_found') {
           showError('الكود غير صحيح أو الغرفة انتهت. رجع للصفحة الرئيسية واكتب الكود من جديد.');
         }
