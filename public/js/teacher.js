@@ -435,7 +435,10 @@ function renderLeaderboard(list) {
 }
 
 // سجل أسئلة الحصة: نسبة الإجابات الصح لكل سؤال
+let lastHistory = [];
+
 function renderHistory(list) {
+  if (Array.isArray(list)) lastHistory = list;
   const box = document.getElementById('historyBox');
   if (!box) return;
   if (!list || !list.length) { box.innerHTML = ''; return; }
@@ -588,6 +591,35 @@ document.getElementById('pickStudent').addEventListener('click', () => {
   const pick = online[Math.floor(Math.random() * online.length)];
   showStatus('الطالب المختار: ' + pick.name);
   alert('دور الطالب: ' + pick.name);
+});
+
+// ملخص الحصة كنص جاهز للنسخ (حضور + نتائج الأسئلة)
+document.getElementById('copySummary').addEventListener('click', async () => {
+  const lines = [];
+  lines.push('ملخص حصة سبورة — كود ' + code);
+  lines.push('التاريخ: ' + new Date().toLocaleString('ar-EG'));
+  lines.push('عدد الطلاب: ' + students.length + ' (متصل الآن: ' + students.filter((s) => s.connected).length + ')');
+  lines.push('');
+  lines.push('الحضور:');
+  students.slice().sort((a, b) => a.joinedAt - b.joinedAt).forEach((s, i) => {
+    lines.push((i + 1) + '. ' + s.name + ' — ' + new Date(s.joinedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }));
+  });
+  if (lastHistory && lastHistory.length) {
+    lines.push('');
+    lines.push('الأسئلة:');
+    lastHistory.forEach((q, i) => {
+      const percent = q.answered ? Math.round((q.correctCount / q.answered) * 100) : 0;
+      lines.push((i + 1) + '. ' + q.text + ' — ' + percent + '٪ صح من ' + q.answered);
+    });
+  }
+  const text = lines.join('\n');
+  window.__lastSummary = text; // للاختبار الآلي
+  try {
+    await navigator.clipboard.writeText(text);
+    showStatus('تم نسخ ملخص الحصة.');
+  } catch {
+    prompt('انسخ ملخص الحصة:', text);
+  }
 });
 
 document.getElementById('exportCsv').addEventListener('click', () => {
