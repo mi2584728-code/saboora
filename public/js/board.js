@@ -263,6 +263,7 @@ class Board {
   drawItem(item) {
     if (item.kind === 'text') return this.drawText(item);
     if (item.kind === 'image') return this.drawImage(item);
+    if (item.kind === 'table') return this.drawTable(item);
     const points = item.points || [];
     if (points.length === 0) return;
 
@@ -328,6 +329,33 @@ class Board {
     img.onload = () => this.redraw();
     img.src = item.src;
     this.images.set(item.id, img);
+  }
+
+  // جدول بسيط: خطوط أفقية ورأسية بنفس لون القلم
+  drawTable(item) {
+    const ctx = this.ctx;
+    const x = item.x * this.width;
+    const y = item.y * this.height;
+    const w = item.w * this.width;
+    const h = item.h * this.height;
+    const rows = Math.max(1, Math.min(12, item.rows || 3));
+    const cols = Math.max(1, Math.min(8, item.cols || 3));
+    ctx.save();
+    ctx.strokeStyle = item.color || '#111827';
+    ctx.lineWidth = Math.max(1, (item.width || 0.004) * this.width);
+    ctx.beginPath();
+    for (let r = 0; r <= rows; r++) {
+      const yy = y + (h * r) / rows;
+      ctx.moveTo(x, yy);
+      ctx.lineTo(x + w, yy);
+    }
+    for (let c = 0; c <= cols; c++) {
+      const xx = x + (w * c) / cols;
+      ctx.moveTo(xx, y);
+      ctx.lineTo(xx, y + h);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawText(item) {

@@ -193,6 +193,29 @@ document.getElementById('boardImageFile').addEventListener('change', async (even
   });
 });
 
+// إدراج جدول بسيط: بنسأل عن عدد الصفوف والأعمدة وبنحطه في نص السبورة
+document.getElementById('insertTableBtn').addEventListener('click', () => {
+  const rows = Number(prompt('عدد الصفوف؟', '3'));
+  if (!rows || rows < 1) return;
+  const cols = Number(prompt('عدد الأعمدة؟', '3'));
+  if (!cols || cols < 1) return;
+  send({
+    type: 'item-add',
+    item: {
+      id: 'tbl' + Math.random().toString(36).slice(2) + Date.now().toString(36),
+      kind: 'table',
+      x: 0.1,
+      y: 0.15,
+      w: 0.8,
+      h: 0.6,
+      rows: Math.min(12, rows),
+      cols: Math.min(8, cols),
+      color: board.color,
+      width: board.size / board.width
+    }
+  });
+});
+
 document.getElementById('clearBtn').addEventListener('click', () => {
   if (!confirm('هل تريد مسح السبورة عند الجميع؟')) return;
   board.clear();

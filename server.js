@@ -451,6 +451,26 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- جدول على السبورة (المعلم فقط) ----
+    if (msg.type === 'item-add' && msg.item && msg.item.kind === 'table' && ws.role === 'teacher') {
+      const item = {
+        id: String(msg.item.id || crypto.randomUUID()),
+        kind: 'table',
+        x: Number(msg.item.x) || 0.1,
+        y: Number(msg.item.y) || 0.1,
+        w: Number(msg.item.w) || 0.8,
+        h: Number(msg.item.h) || 0.6,
+        rows: Math.min(12, Math.max(1, Number(msg.item.rows) || 3)),
+        cols: Math.min(8, Math.max(1, Number(msg.item.cols) || 3)),
+        color: typeof msg.item.color === 'string' ? msg.item.color : '#111827',
+        width: Number(msg.item.width) || 0.004,
+        author: 'teacher'
+      };
+      room.strokes.push(item);
+      broadcast(room, { type: 'item-add', item });
+      return;
+    }
+
     // ---- ممحاة جزئية: حذف عنصر واحد ----
     if (msg.type === 'item-delete') {
       const index = room.strokes.findIndex((i) => i.id === msg.id);
