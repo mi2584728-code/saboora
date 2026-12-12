@@ -58,6 +58,7 @@ function createRoom() {
     allowStudentDraw: false,  // هل سمح المعلم للطلاب بالرسم؟
     quiz: null,               // سؤال الكويز الحالي إن وُجد
     announcement: '',         // إعلان مثبت للطلاب
+    notes: '',                // ملاحظات المعلم على الحصة
     closed: false,            // قفل الدخول بعد بدء الحصة
     password: '',             // كلمة سر اختيارية للغرفة
     attempts: [],             // محاولات دخول فاشلة (للمعلم)
@@ -149,6 +150,8 @@ function studentList(room) {
     name: s.name,
     joinedAt: s.joinedAt,
     connected: s.connected,
+    leftAt: s.leftAt || null,
+    manual: s.manual || null,
     color: s.color,
     muted: Boolean(s.muted),
     handUp: Boolean(s.handUp)
@@ -169,6 +172,7 @@ function sendState(ws, room) {
     locked: room.locked,
     announcement: room.announcement,
     closed: room.closed,
+    notes: room.notes || '',
     hasPassword: Boolean(room.password),
     allowStudentDraw: room.allowStudentDraw
   };
@@ -462,6 +466,42 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- تعليم الحضور يدويًا (حاضر/غايب) ----
+    if (msg.type === 'mark-attendance' && ws.role === 'teacher') {
+      const student = room.students.get(String(msg.id));
+      if (!student) return;
+      student.manual = msg.status === 'present' || msg.status === 'absent' ? msg.status : null;
+      broadcastPresence(room);
+      return;
+    }
+
+    // ---- ملاحظات المعلم على الحصة ----
+    if (msg.type === 'save-notes' && ws.role === 'teacher') {
+      room.notes = String(msg.text || '').slice(0, 1000);
+      send(ws, { type: 'notes-saved' });
+      return;
+    }
+
+    // ---- تصدير كل بيانات الغرفة JSON ----
+    if (msg.type === 'export-room' && ws.role === 'teacher') {
+      send(ws, {
+        type: 'room-export',
+        data: {
+          code: room.code,
+          createdAt: room.createdAt,
+          announcement: room.announcement,
+          notes: room.notes || '',
+          students: studentList(room),
+          pages: room.pages ? undefined : undefined,
+          itemsCount: room.strokes.length,
+          strokes: room.strokes,
+          quizHistory: room.quizHistory,
+          attempts: failedAttempts.slice(-50)
+        }
+      });
+      return;
+    }
+
     // ---- إشارة من الطالب: مش فاهم / بطّل الشرح ----
     if (msg.type === 'signal' && ws.role === 'student') {
       const student = room.students.get(ws.clientId);
@@ -679,6 +719,7 @@ wss.on('connection', (ws) => {
       // نعلّمه غير متصل فقط إذا لم يكن قد دخل من اتصال جديد
       if (student && student.socket === ws) {
         student.connected = false;
+        student.leftAt = Date.now();
         student.socket = null;
         broadcastPresence(room);
         send(room.teacher, { type: 'toast', text: student.name + ' خرج من الفصل' });

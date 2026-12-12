@@ -178,9 +178,15 @@
         <div id="raisedBox" class="notice info" hidden></div>
         <div id="attemptsBox" class="notice info" hidden></div>
         <div id="attendanceList"><p class="small">لا يوجد طلاب بعد.</p></div>
+
+        <label for="teacherNotes">ملاحظات الحصة</label>
+        <textarea id="teacherNotes" rows="2" placeholder="مثال: شرحنا الفصل الثالث، الواجب صفحة ٤٢"></textarea>
+        <button class="btn ghost" id="saveNotes" style="margin-top:8px">حفظ الملاحظات</button>
         <div class="btn-row" style="margin-top:14px">
           <button class="btn ghost" id="pickStudent">اختيار طالب عشوائي</button>
           <button class="btn ghost" id="copySummary">نسخ ملخص الحصة</button>
+          <button class="btn ghost" id="printAttendance">طباعة كشف الحضور</button>
+          <button class="btn ghost" id="exportRoom">تصدير بيانات الغرفة JSON</button>
           <label class="check" style="margin-right:auto"><input type="checkbox" id="closeRoom"> قفل الدخول بعد بدء الحصة</label>
         </div>
         <div class="tools" style="margin-top:10px">

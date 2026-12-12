@@ -528,9 +528,30 @@ function renderAttendance() {
 
       const right = document.createElement('span');
       right.className = 'small';
-      right.textContent = time + (student.connected ? '' : ' — خرج');
+      const leave = student.leftAt
+        ? ' — خرج ' + new Date(student.leftAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+        : (student.connected ? '' : ' — خرج');
+      right.textContent = time + leave + (student.manual === 'absent' ? ' — غايب' : student.manual === 'present' ? ' — حاضر' : '');
 
       const actions = document.createElement('span');
+      const presentBtn = document.createElement('button');
+      presentBtn.className = 'tool-btn';
+      presentBtn.textContent = student.manual === 'present' ? 'حاضر ✓' : 'حاضر';
+      presentBtn.addEventListener('click', () => send({
+        type: 'mark-attendance',
+        id: student.id,
+        status: student.manual === 'present' ? null : 'present'
+      }));
+      const absentBtn = document.createElement('button');
+      absentBtn.className = 'tool-btn';
+      absentBtn.textContent = student.manual === 'absent' ? 'غايب ✓' : 'غايب';
+      absentBtn.style.marginRight = '6px';
+      absentBtn.addEventListener('click', () => send({
+        type: 'mark-attendance',
+        id: student.id,
+        status: student.manual === 'absent' ? null : 'absent'
+      }));
+
       const muteBtn = document.createElement('button');
       muteBtn.className = 'tool-btn';
       muteBtn.textContent = student.muted ? 'فك الكتم' : 'كتم';
@@ -550,6 +571,8 @@ function renderAttendance() {
       kickBtn.addEventListener('click', () => {
         if (confirm('طرد ' + student.name + ' من الغرفة؟')) send({ type: 'kick', id: student.id });
       });
+      actions.appendChild(presentBtn);
+      actions.appendChild(absentBtn);
       actions.appendChild(muteBtn);
       actions.appendChild(dmBtn);
       actions.appendChild(kickBtn);
@@ -611,6 +634,49 @@ document.getElementById('closeRoom').addEventListener('change', (event) => {
   showStatus(event.target.checked ? 'الدخول مقفول: الطلاب الجدد مايقدروش يدخلوا.' : 'الدخول مفتوح من جديد.');
 });
 
+// حفظ ملاحظات الحصة
+document.getElementById('saveNotes').addEventListener('click', () => {
+  send({ type: 'save-notes', text: document.getElementById('teacherNotes').value });
+  showStatus('تم حفظ ملاحظات الحصة.');
+});
+
+// طباعة كشف الحضور على ورقة A4
+document.getElementById('printAttendance').addEventListener('click', () => {
+  const rows = students
+    .slice()
+    .sort((a, b) => a.joinedAt - b.joinedAt)
+    .map((s, i) => '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(s.name) + '</td><td>' +
+      new Date(s.joinedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + '</td><td>' +
+      (s.leftAt ? new Date(s.leftAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '') + '</td><td>' +
+      (s.manual === 'present' ? 'حاضر' : s.manual === 'absent' ? 'غايب' : (s.connected ? 'متصل' : 'خرج')) + '</td></tr>'
+    ).join('');
+
+  const win = window.open('', '_blank');
+  if (!win) return alert('المتصفح منع فتح نافذة الطباعة.');
+  win.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+    '<title>كشف حضور — ' + code + '</title><style>' +
+    'body{font-family:"Segoe UI",Tahoma,sans-serif;padding:24px;color:#111}' +
+    'h1{font-size:20px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:16px}' +
+    'th,td{border:1px solid #333;padding:8px;font-size:14px;text-align:right}' +
+    'th{background:#eee}.sign{margin-top:40px;display:flex;justify-content:space-between}' +
+    '@media print{@page{size:A4;margin:16mm}}' +
+    '</style></head><body>' +
+    '<h1>كشف حضور — سبورة</h1>' +
+    '<div>كود الغرفة: ' + code + ' — التاريخ: ' + new Date().toLocaleString('ar-EG') + '</div>' +
+    '<table><thead><tr><th>#</th><th>الاسم</th><th>الدخول</th><th>الخروج</th><th>الحالة</th></tr></thead><tbody>' +
+    rows + '</tbody></table>' +
+    '<div class="sign"><span>توقيع المعلم: ..............................</span><span>عدد الطلاب: ' + students.length + '</span></div>' +
+    '</body></html>');
+  win.document.close();
+  win.focus();
+  win.print();
+});
+
+// تصدير كل بيانات الغرفة كملف JSON
+document.getElementById('exportRoom').addEventListener('click', () => {
+  send({ type: 'export-room' });
+});
+
 // ملخص الحصة كنص جاهز للنسخ (حضور + نتائج الأسئلة)
 document.getElementById('copySummary').addEventListener('click', async () => {
   const lines = [];
@@ -643,7 +709,7 @@ document.getElementById('copySummary').addEventListener('click', async () => {
 document.getElementById('exportCsv').addEventListener('click', () => {
   if (students.length === 0) return alert('لا يوجد طلاب لتصديرهم.');
 
-  const rows = [['الاسم', 'وقت الدخول', 'الحالة']];
+  const rows = [['الاسم', 'وقت الدخول', 'وقت الخروج', 'الحالة', 'تعليم المعلم']];
   students
     .slice()
     .sort((a, b) => a.joinedAt - b.joinedAt)
@@ -651,7 +717,9 @@ document.getElementById('exportCsv').addEventListener('click', () => {
       rows.push([
         s.name,
         new Date(s.joinedAt).toLocaleString('ar-EG'),
-        s.connected ? 'متصل' : 'خرج'
+        s.leftAt ? new Date(s.leftAt).toLocaleString('ar-EG') : '',
+        s.connected ? 'متصل' : 'خرج',
+        s.manual === 'present' ? 'حاضر' : s.manual === 'absent' ? 'غايب' : ''
       ]);
     });
 
@@ -740,6 +808,7 @@ function connect() {
         codeChip.textContent = msg.code;
         if (typeof msg.announcement === 'string') document.getElementById('announceText').value = msg.announcement;
         if (typeof msg.closed === 'boolean') document.getElementById('closeRoom').checked = msg.closed;
+        if (typeof msg.notes === 'string') document.getElementById('teacherNotes').value = msg.notes;
         board.setStrokes(msg.strokes || []);
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));
@@ -774,6 +843,21 @@ function connect() {
       case 'password-set':
         showStatus(msg.hasPassword ? 'الغرفة بقت بكلمة سر.' : 'كلمة السر اتلغت.');
         break;
+
+      case 'notes-saved':
+        showStatus('تم حفظ الملاحظات على الخادم.');
+        break;
+
+      case 'room-export': {
+        const blob = new Blob([JSON.stringify(msg.data, null, 2)], { type: 'application/json;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'غرفة-' + code + '.json';
+        link.click();
+        URL.revokeObjectURL(link.href);
+        showStatus('تم تصدير بيانات الغرفة.');
+        break;
+      }
 
       case 'attempts': {
         const box = document.getElementById('attemptsBox');
