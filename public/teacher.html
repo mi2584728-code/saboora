@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.5.0">
+  <meta name="app-version" content="1.5.1">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
@@ -198,6 +198,7 @@
         <div class="btn-row" style="margin-top:10px">
           <button class="btn ghost" id="queueQuiz">أضف للطابور</button>
           <button class="btn ghost" id="startQueue">ابدأ الطابور</button>
+          <button class="btn ghost" id="warmupBtn">مراجعة سريعة (٣ أسئلة)</button>
           <button class="btn ghost" id="retryWrong" hidden>أعد السؤال للغلطانيين</button>
           <button class="btn ghost" id="saveToBank">حفظ السؤال في البنك</button>
           <button class="btn ghost" id="quickPoll">تصويت سريع (أوافق / لا أوافق)</button>
@@ -256,6 +257,7 @@
           <button class="btn ghost" id="printAttendance">طباعة كشف الحضور</button>
           <button class="btn ghost" id="exportRoom">تصدير بيانات الغرفة JSON</button>
           <button class="btn ghost" id="showEvents">سجل أحداث الغرفة</button>
+          <button class="btn ghost" id="showSummary">اعرض ملخص الحصة على الطلبة</button>
           <label class="check" style="margin-right:auto"><input type="checkbox" id="closeRoom"> قفل الدخول بعد بدء الحصة</label>
         </div>
         <div class="tools" style="margin-top:10px">

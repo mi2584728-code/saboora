@@ -371,6 +371,26 @@ document.getElementById('startQueue').addEventListener('click', () => {
   sendQuiz(next);
 });
 
+// ---------- مراجعة سريعة: ٣ أسئلة من البنك في أول الحصة ----------
+document.getElementById('warmupBtn').addEventListener('click', () => {
+  const bank = readBank();
+  if (!bank.length) return alert('بنك الأسئلة فاضي. احفظ سؤالين تلاتة الأول.');
+  // ناخد آخر ٣ أسئلة من البنك (أو اللي متاح)
+  const picked = bank.slice(-3);
+  for (const q of picked) {
+    quizQueue.push({ kind: 'mcq', text: q.text, options: q.options, correct: q.correct, seconds: 60 });
+  }
+  renderQueue();
+  const first = quizQueue.shift();
+  renderQueue();
+  sendQuiz(first);
+});
+
+// ---------- ملخص الحصة على الطلبة ----------
+document.getElementById('showSummary').addEventListener('click', () => {
+  send({ type: 'summary' });
+});
+
 // ---------- إعادة السؤال على اللي غلطوا بس ----------
 document.getElementById('retryWrong').addEventListener('click', () => {
   if (!lastQuizConfig) return;

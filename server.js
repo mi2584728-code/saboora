@@ -61,6 +61,7 @@ function createRoom() {
     announcement: '',         // إعلان مثبت للطلاب
     notes: '',                // ملاحظات المعلم على الحصة
     homework: '',             // واجب آخر الحصة
+    summary: [],              // ملخص الحصة اللي اتبعت للطلبة
     events: [],               // سجل أحداث مختصر (للمعلم)
     closed: false,            // قفل الدخول بعد بدء الحصة
     password: '',             // كلمة سر اختيارية للغرفة
@@ -186,6 +187,7 @@ function sendState(ws, room) {
     closed: room.closed,
     notes: room.notes || '',
     homework: room.homework || '',
+    summary: room.summary || [],
     hasPassword: Boolean(room.password),
     allowStudentDraw: room.allowStudentDraw,
     spotlight: room.spotlight
@@ -525,6 +527,38 @@ wss.on('connection', (ws) => {
         radius: Number.isFinite(Number(msg.radius)) ? Math.min(0.6, Math.max(0.05, Number(msg.radius))) : room.spotlight.radius
       };
       broadcast(room, { type: 'spotlight', ...room.spotlight }, ws);
+      return;
+    }
+
+    // ---- ملخص الحصة على الطلبة ----
+    if (msg.type === 'summary' && ws.role === 'teacher') {
+      const points = [];
+      const history = room.quizHistory;
+      if (history.length) {
+        const answered = history.reduce((sum, q) => sum + q.answered, 0);
+        const correct = history.reduce((sum, q) => sum + q.correctCount, 0);
+        const percent = answered ? Math.round((correct / answered) * 100) : 0;
+        points.push('اتسأل ' + history.length + ' سؤال، ونسبة الإجابات الصح ' + percent + '٪.');
+        // أصعب سؤال: أقل نسبة إجابات صح
+        let hardest = null;
+        for (const q of history) {
+          if (!q.answered) continue;
+          const rate = q.correctCount / q.answered;
+          if (!hardest || rate < hardest.rate) hardest = { q, rate };
+        }
+        if (hardest) {
+          points.push('أصعب سؤال: «' + hardest.q.text + '» — أعد شرحه قبل الحصة الجاية.');
+        }
+      } else {
+        points.push('الحصة دي ماكانش فيها أسئلة كويز.');
+      }
+      const notes = String(room.notes || '').trim();
+      if (notes) {
+        points.push('ملاحظات المعلم: ' + notes.split('\n')[0].slice(0, 120));
+      }
+      if (room.homework) points.push('الواجب: ' + room.homework.slice(0, 120));
+      room.summary = points.slice(0, 3);
+      broadcast(room, { type: 'summary', points: room.summary });
       return;
     }
 

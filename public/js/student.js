@@ -34,6 +34,20 @@ let myAnswer = null;
 let currentQuiz = null;
 let quizTimer = null;
 
+// ملخص الحصة: ٣ نقاط بيبعتها المعلم في آخر الحصة
+function showSummary(points) {
+  const card = document.getElementById('summaryCard');
+  const list = document.getElementById('summaryList');
+  if (!Array.isArray(points) || !points.length) { card.hidden = true; return; }
+  list.innerHTML = '';
+  for (const point of points) {
+    const li = document.createElement('li');
+    li.textContent = point;
+    list.appendChild(li);
+  }
+  card.hidden = false;
+}
+
 // واجب الحصة: بيظهر في كارت فوق التبويبات
 function showHomework(text) {
   const card = document.getElementById('homeworkCard');
@@ -385,6 +399,9 @@ function connect() {
         break;
 
       // ---- الكويز ----
+      case 'summary':
+        showSummary(msg.points);
+        break;
       case 'homework':
         showHomework(msg.text);
         break;
