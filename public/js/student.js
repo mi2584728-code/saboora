@@ -100,7 +100,7 @@ function renderQuiz() {
       quizFeedback.textContent = 'لم تجب على هذا السؤال. الإجابة الصحيحة مميزة بالأخضر.';
     } else if (myAnswer === currentQuiz.correct) {
       quizFeedback.className = 'notice ok';
-      quizFeedback.textContent = 'إجابة صحيحة ✅';
+      quizFeedback.textContent = 'إجابة صحيحة.';
     } else {
       quizFeedback.className = 'notice error';
       quizFeedback.textContent = 'إجابة غير صحيحة. الإجابة الصحيحة مميزة بالأخضر.';
@@ -177,7 +177,8 @@ function connect() {
         currentQuiz = { text: msg.text, options: msg.options, revealed: false, correct: null };
         myAnswer = null;
         renderQuiz();
-        quizBadge.hidden = false;
+        // شارة "جديد" تظهر فقط إذا كان الطالب في تبويب السبورة
+        quizBadge.hidden = document.getElementById('quizPanel').classList.contains('active');
         // ننبّه الطالب أن سؤالًا وصل
         if (navigator.vibrate) navigator.vibrate(80);
         break;
@@ -188,6 +189,7 @@ function connect() {
         break;
 
       case 'quiz-reveal':
+        quizBadge.hidden = true;
         if (currentQuiz) {
           currentQuiz.revealed = true;
           currentQuiz.correct = msg.correct;

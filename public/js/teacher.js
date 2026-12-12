@@ -157,7 +157,7 @@ function renderResults(counts, totalAnswered, revealed, correct) {
     label.className = 'bar-label';
     const isCorrect = revealed && correct === index;
     label.innerHTML = '<span>' + escapeHtml(labels[index] || ('خيار ' + (index + 1))) +
-      (isCorrect ? ' ✅' : '') + '</span><span>' + count + '</span>';
+      (isCorrect ? ' (الإجابة الصحيحة)' : '') + '</span><span>' + count + '</span>';
 
     const track = document.createElement('div');
     track.className = 'bar-track';

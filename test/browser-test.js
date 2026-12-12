@@ -133,11 +133,11 @@ const paintedPixels = () => {
 
   await teacher.click('.tab[data-panel="quizPanel"]');
   await sleep(400);
-  await teacher.screenshot({ path: path.join(SHOTS, PREFIX + '-teacher-quiz.png') });
+  await teacher.screenshot({ path: path.join(SHOTS, PREFIX + '-teacher-quiz.png'), fullPage: true });
 
   await teacher.click('.tab[data-panel="attendPanel"]');
   await sleep(400);
-  await teacher.screenshot({ path: path.join(SHOTS, PREFIX + '-teacher-attendance.png') });
+  await teacher.screenshot({ path: path.join(SHOTS, PREFIX + '-teacher-attendance.png'), fullPage: true });
 
   // ---- الطالب: صورة السؤال ثم كشف الإجابة ----
   await student.screenshot({ path: path.join(SHOTS, PREFIX + '-student-quiz.png') });
