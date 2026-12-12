@@ -1,0 +1,31 @@
+const puppeteer = require('puppeteer-core');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const BASE = process.env.BASE;
+  const code = await fetch(BASE + '/api/rooms', { method: 'POST' }).then((r) => r.json()).then((d) => d.code);
+  const bt = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'], defaultViewport: { width: 1280, height: 900 } });
+  const t = await bt.newPage();
+  await t.goto(BASE + '/teacher.html?code=' + code, { waitUntil: 'networkidle2' });
+  await sleep(1200);
+  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'], defaultViewport: { width: 390, height: 844 } });
+  const s = await b.newPage();
+  s.on('console', (m) => console.log('PAGE:', m.text()));
+  await s.goto(BASE + '/student.html?code=' + code + '&name=x', { waitUntil: 'networkidle2' });
+  await sleep(1400);
+  await t.evaluate(() => {
+    document.querySelector('.tab[data-panel="quizPanel"]').click();
+    document.getElementById('qText').value = 'س';
+    const o = document.querySelectorAll('.opt');
+    o[0].value = 'أ'; o[1].value = 'ب'; o[2].value = 'ج'; o[3].value = 'د';
+    document.getElementById('correctIndex').value = '0';
+    document.getElementById('startQuiz').click();
+  });
+  await sleep(1400);
+  await s.evaluate(() => document.querySelectorAll('#quizOptions .option')[1].focus());
+  console.log('focused:', await s.evaluate(() => document.activeElement ? document.activeElement.textContent : 'none'));
+  await s.keyboard.press('Enter');
+  await sleep(800);
+  console.log('myAnswer:', await s.evaluate(() => (typeof myAnswer !== 'undefined' ? String(myAnswer) : 'undef')));
+  console.log('feedback:', await s.evaluate(() => document.getElementById('quizFeedback').textContent));
+  await bt.close(); await b.close();
+})();

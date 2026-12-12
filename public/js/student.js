@@ -5,7 +5,7 @@
 
 const params = new URLSearchParams(location.search);
 const code = (params.get('code') || '').toUpperCase();
-const name = (params.get('name') || localStorage.getItem('studentName') || '').trim();
+let name = (params.get('name') || localStorage.getItem('studentName') || '').trim();
 const roomPassword = (params.get('pass') || '').trim();
 
 const studentNameEl = document.getElementById('studentName');
@@ -87,6 +87,13 @@ function sendChat() {
 
 document.getElementById('chatSend').addEventListener('click', sendChat);
 document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+
+// إعلان صوتي لقارئ الشاشة (aria-live)
+function announce(text) {
+  const box = document.getElementById('liveAnnounce');
+  if (!box) return;
+  box.textContent = text;
+}
 
 // ملخص الحصة: ٣ نقاط بيبعتها المعلم في آخر الحصة
 function showSummary(points) {
@@ -352,8 +359,16 @@ function renderQuiz() {
     if (myAnswer === index) btn.classList.add('selected');
     if (currentQuiz.revealed) {
       btn.disabled = true;
-      if (index === currentQuiz.correct) btn.classList.add('correct');
-      else if (myAnswer === index) btn.classList.add('wrong');
+      // مش لون بس: بنحط علامة نصية كمان عشان اللي مش شايف اللون يفهم
+      if (index === currentQuiz.correct) {
+        btn.classList.add('correct');
+        btn.textContent = '✓ ' + optionText;
+        btn.setAttribute('aria-label', optionText + ' — الإجابة الصحيحة');
+      } else if (myAnswer === index) {
+        btn.classList.add('wrong');
+        btn.textContent = '✗ ' + optionText;
+        btn.setAttribute('aria-label', optionText + ' — إجابتك، غير صحيحة');
+      }
     } else if (myAnswer !== null) {
       btn.disabled = true; // إجابة واحدة فقط
     }
@@ -432,6 +447,12 @@ function connect() {
     switch (msg.type) {
       case 'joined':
         showStatus('أنت داخل الفصل الآن.');
+        // لو الاسم كان مكرر، السيرفر بيرجّع الاسم النهائي
+        if (msg.name && msg.name !== name) {
+          name = msg.name;
+          studentNameEl.textContent = msg.name;
+          sessionStorage.setItem('studentName', msg.name);
+        }
         break;
 
       case 'state':
@@ -483,6 +504,7 @@ function connect() {
         showHomework(msg.text);
         break;
       case 'quiz-start':
+        announce('سؤال جديد: ' + msg.text);
         // سؤال موجّه لطلاب معيّنين بس (إعادة السؤال للغلطانيين)
         if (msg.only && Array.isArray(msg.only) && !msg.only.includes(clientId)) {
           currentQuiz = null;
@@ -503,6 +525,7 @@ function connect() {
         break;
 
       case 'quiz-answered':
+        announce('تم إرسال إجابتك.');
         myAnswer = msg.text !== null && msg.text !== undefined ? msg.text : msg.choice;
         renderQuiz();
         break;

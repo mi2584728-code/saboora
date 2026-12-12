@@ -342,9 +342,18 @@ wss.on('connection', (ws) => {
         if (!student) {
           // طالب جديد: يُسجَّل في الحضور، وله لون ثابت في الرسم المشترك
           const palette = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2'];
+          // الاسم لازم يبقى واضح ومش مكرر: لو موجود بنزيد رقم
+          let uniqueName = name;
+          let counter = 2;
+          const taken = () => [...room.students.values()].some((st) => st.name === uniqueName);
+          while (taken()) {
+            uniqueName = name + ' (' + counter + ')';
+            counter += 1;
+            if (counter > 50) break;
+          }
           student = {
             id: clientId,
-            name,
+            name: uniqueName,
             joinedAt: Date.now(),
             connected: true,
             socket: ws,
@@ -362,7 +371,7 @@ wss.on('connection', (ws) => {
         ws.room = room;
         ws.clientId = clientId;
 
-        send(ws, { type: 'joined', role: 'student', code: room.code, studentId: clientId, color: student.color });
+        send(ws, { type: 'joined', role: 'student', code: room.code, studentId: clientId, color: student.color, name: student.name });
         sendState(ws, room);
         broadcastPresence(room);
         // إشعار للمعلم بدخول طالب جديد
