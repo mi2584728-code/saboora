@@ -43,6 +43,8 @@ document.querySelectorAll('.tab').forEach((tab) => {
     document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
     tab.classList.add('active');
     document.getElementById(tab.dataset.panel).classList.add('active');
+    // إذا رجعنا لتبويب السبورة نعيد ضبط مقاس الكانفس
+    if (tab.dataset.panel === 'boardPanel') { board.setupCanvas(); board.redraw(); }
     if (tab.dataset.panel === 'quizPanel') quizBadge.hidden = true;
   });
 });

@@ -29,6 +29,8 @@ class Board {
   // ضبط دقة الكانفس حسب حجم الشاشة (حتى لا تكون الخطوط ضبابية)
   setupCanvas() {
     const rect = this.canvas.getBoundingClientRect();
+    // إذا كان التبويب مخفيًا فلا عرض للسبورة: نحتفظ بالمقاس القديم
+    if (!rect.width) return;
     const dpr = window.devicePixelRatio || 1;
     // نحدد الارتفاع بنسبة من العرض: 4:3 على الهاتف، 16:9 على الشاشة الكبيرة
     const ratio = rect.width < 600 ? 1.15 : 0.6;
