@@ -86,15 +86,29 @@
         <h2>سؤال جديد</h2>
         <p class="hint">اكتب السؤال والخيارات، حدّد الإجابة الصحيحة، ثم أرسله فيظهر على هواتف الطلاب.</p>
 
+        <label for="quizKind">نوع السؤال</label>
+        <select id="quizKind">
+          <option value="mcq">اختيار من متعدد</option>
+          <option value="tf">صح وغلط</option>
+          <option value="short">إجابة قصيرة (نص)</option>
+        </select>
+
         <label for="qText">نص السؤال</label>
         <textarea id="qText" rows="2" placeholder="مثال: ما ناتج ٧ × ٨؟"></textarea>
 
+        <div id="optionsWrap">
         <label>الخيارات</label>
         <div id="optionsList">
           <input type="text" class="opt" data-index="0" placeholder="الخيار الأول" style="margin-bottom:8px">
           <input type="text" class="opt" data-index="1" placeholder="الخيار الثاني" style="margin-bottom:8px">
           <input type="text" class="opt" data-index="2" placeholder="الخيار الثالث" style="margin-bottom:8px">
           <input type="text" class="opt" data-index="3" placeholder="الخيار الرابع">
+        </div>
+        </div>
+
+        <div id="shortWrap" hidden>
+          <label for="shortAnswer">الإجابة الصحيحة (نص)</label>
+          <input type="text" id="shortAnswer" placeholder="مثال: القاهرة">
         </div>
 
         <label for="quizSeconds">مؤقت السؤال</label>
@@ -122,6 +136,9 @@
         <div class="btn-row" style="margin-top:10px">
           <button class="btn ghost" id="saveToBank">حفظ السؤال في البنك</button>
           <button class="btn ghost" id="quickPoll">تصويت سريع (أوافق / لا أوافق)</button>
+          <button class="btn ghost" id="exportBank">تصدير بنك الأسئلة</button>
+          <button class="btn ghost" id="importBank">استيراد بنك الأسئلة</button>
+          <input type="file" id="bankFile" accept=".json" hidden>
         </div>
 
         <div id="bankBox" style="margin-top:14px" hidden>
@@ -137,6 +154,8 @@
         <div id="timerLine" class="notice info" hidden></div>
         <div id="bars"></div>
         <div id="detailBox" style="margin-top:14px"></div>
+        <div id="leaderBox" style="margin-top:14px"></div>
+        <div id="historyBox" style="margin-top:14px"></div>
         <button class="btn ghost" id="exportQuiz" style="margin-top:10px" hidden>تصدير نتائج الكويز CSV</button>
       </div>
     </section>

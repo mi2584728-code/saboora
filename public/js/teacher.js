@@ -151,25 +151,54 @@ const liveResults = document.getElementById('liveResults');
 const barsEl = document.getElementById('bars');
 const answeredLine = document.getElementById('answeredLine');
 
+const quizKind = document.getElementById('quizKind');
+const optionsWrap = document.getElementById('optionsWrap');
+const shortWrap = document.getElementById('shortWrap');
+const shortAnswer = document.getElementById('shortAnswer');
+
+quizKind.addEventListener('change', () => {
+  const kind = quizKind.value;
+  optionsWrap.hidden = kind === 'short';
+  shortWrap.hidden = kind !== 'short';
+  // صح وغلط: الخيارات ثابتة على السيرفر
+  optionsWrap.style.opacity = kind === 'tf' ? '0.5' : '1';
+});
+
 startQuizBtn.addEventListener('click', () => {
+  const kind = quizKind.value;
   const text = qText.value.trim();
-  const inputs = [...document.querySelectorAll('.opt')];
-  const filled = inputs
-    .map((input, index) => ({ text: input.value.trim(), index }))
-    .filter((o) => o.text.length > 0);
-
   if (!text) return alert('اكتب نص السؤال أولًا.');
-  if (filled.length < 2) return alert('اكتب خيارين على الأقل.');
 
-  const chosen = Number(correctIndex.value);
-  const correctPosition = filled.findIndex((o) => o.index === chosen);
-  if (correctPosition === -1) return alert('الإجابة الصحيحة يجب أن تكون خيارًا مكتوبًا.');
+  let options = [];
+  let correct = 0;
+
+  if (kind === 'short') {
+    const answer = shortAnswer.value.trim();
+    if (!answer) return alert('اكتب الإجابة الصحيحة.');
+    // نخزّن الإجابة النصية في خانة الإجابة الصحيحة على السيرفر
+    options = [answer];
+    correct = 0;
+  } else if (kind === 'tf') {
+    options = ['صح', 'غلط'];
+    correct = Number(correctIndex.value) === 1 ? 1 : 0;
+  } else {
+    const filled = [...document.querySelectorAll('.opt')]
+      .map((input, index) => ({ text: input.value.trim(), index }))
+      .filter((o) => o.text.length > 0);
+    if (filled.length < 2) return alert('اكتب خيارين على الأقل.');
+    const chosen = Number(correctIndex.value);
+    const correctPosition = filled.findIndex((o) => o.index === chosen);
+    if (correctPosition === -1) return alert('الإجابة الصحيحة يجب أن تكون خيارًا مكتوبًا.');
+    options = filled.map((o) => o.text);
+    correct = correctPosition;
+  }
 
   send({
     type: 'quiz-start',
+    kind,
     text,
-    options: filled.map((o) => o.text),
-    correct: correctPosition,
+    options,
+    correct,
     seconds: Number(document.getElementById('quizSeconds').value) || 0
   });
 
@@ -189,6 +218,38 @@ function writeBank(list) {
   localStorage.setItem('questionBank', JSON.stringify(list));
   renderBank();
 document.getElementById('bankSearch').addEventListener('input', renderBank);
+
+// تصدير البنك كملف JSON
+document.getElementById('exportBank').addEventListener('click', () => {
+  const data = JSON.stringify(readBank(), null, 2);
+  const blob = new Blob([data], { type: 'application/json;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'بنك-الأسئلة.json';
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+
+// استيراد بنك أسئلة من ملف
+document.getElementById('importBank').addEventListener('click', () => {
+  document.getElementById('bankFile').click();
+});
+
+document.getElementById('bankFile').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    const imported = JSON.parse(await file.text());
+    if (!Array.isArray(imported)) throw new Error('bad file');
+    const clean = imported
+      .filter((q) => q && q.text && Array.isArray(q.options))
+      .map((q) => ({ text: String(q.text), options: q.options.map(String), correct: Number(q.correct) || 0 }));
+    writeBank(readBank().concat(clean));
+    showStatus('تم استيراد ' + clean.length + ' سؤال.');
+  } catch {
+    alert('الملف غير صالح. لازم يكون ملف JSON مصدّر من البنك.');
+  }
+});
 }
 
 function renderBank() {
@@ -260,6 +321,38 @@ document.getElementById('quickPoll').addEventListener('click', () => {
 renderBank();
 document.getElementById('bankSearch').addEventListener('input', renderBank);
 
+// تصدير البنك كملف JSON
+document.getElementById('exportBank').addEventListener('click', () => {
+  const data = JSON.stringify(readBank(), null, 2);
+  const blob = new Blob([data], { type: 'application/json;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'بنك-الأسئلة.json';
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+
+// استيراد بنك أسئلة من ملف
+document.getElementById('importBank').addEventListener('click', () => {
+  document.getElementById('bankFile').click();
+});
+
+document.getElementById('bankFile').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    const imported = JSON.parse(await file.text());
+    if (!Array.isArray(imported)) throw new Error('bad file');
+    const clean = imported
+      .filter((q) => q && q.text && Array.isArray(q.options))
+      .map((q) => ({ text: String(q.text), options: q.options.map(String), correct: Number(q.correct) || 0 }));
+    writeBank(readBank().concat(clean));
+    showStatus('تم استيراد ' + clean.length + ' سؤال.');
+  } catch {
+    alert('الملف غير صالح. لازم يكون ملف JSON مصدّر من البنك.');
+  }
+});
+
 revealBtn.addEventListener('click', () => {
   send({ type: 'quiz-reveal' });
   revealBtn.disabled = true;
@@ -320,11 +413,38 @@ function renderDetail(detail) {
     return;
   }
   const rows = lastQuizDetail.map((d) => {
-    const label = lastQuiz ? lastQuiz.options[d.choice] : ('خيار ' + (d.choice + 1));
+    const label = d.text !== null && d.text !== undefined
+      ? d.text
+      : (lastQuiz ? (lastQuiz.options[d.choice] || ('خيار ' + (d.choice + 1))) : ('خيار ' + (d.choice + 1)));
     return '<div class="attendee"><span>' + escapeHtml(d.name) + '</span><span class="small">' + escapeHtml(label) + '</span></div>';
   });
   box.innerHTML = rows.join('');
   exportBtn.hidden = false;
+}
+
+// لوحة المتصدرين: أعلى الطلاب في عدد الإجابات الصح
+function renderLeaderboard(list) {
+  const box = document.getElementById('leaderBox');
+  if (!box) return;
+  if (!list || !list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<h3 style="margin:0 0 8px;font-size:16px">لوحة النتائج</h3>' +
+    list.slice(0, 5).map((row, i) =>
+      '<div class="attendee"><span>' + (i + 1) + '. ' + escapeHtml(row.name) + '</span>' +
+      '<span class="small">' + row.correct + ' صح من ' + row.answered + '</span></div>'
+    ).join('');
+}
+
+// سجل أسئلة الحصة: نسبة الإجابات الصح لكل سؤال
+function renderHistory(list) {
+  const box = document.getElementById('historyBox');
+  if (!box) return;
+  if (!list || !list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = '<h3 style="margin:0 0 8px;font-size:16px">أسئلة الحصة</h3>' +
+    list.map((q) => {
+      const percent = q.answered ? Math.round((q.correctCount / q.answered) * 100) : 0;
+      return '<div class="attendee"><span>' + escapeHtml(q.text) + '</span>' +
+        '<span class="small">' + percent + '٪ صح (' + q.answered + ' إجابة)</span></div>';
+    }).join('');
 }
 
 document.getElementById('exportQuiz').addEventListener('click', () => {
@@ -526,6 +646,8 @@ function connect() {
         document.getElementById('allowDraw').checked = Boolean(msg.allowStudentDraw);
         students = msg.students || [];
         renderAttendance();
+        if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
+        if (msg.history) renderHistory(msg.history);
         if (msg.quiz) {
           currentQuiz = { text: msg.quiz.text, options: msg.quiz.options };
           qText.value = msg.quiz.text;
@@ -543,6 +665,8 @@ function connect() {
       case 'presence':
         students = msg.students || [];
         renderAttendance();
+        if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
+        if (msg.history) renderHistory(msg.history);
         break;
 
       case 'toast':
@@ -586,6 +710,8 @@ function connect() {
       case 'quiz-counts':
         renderResults(msg.counts, msg.answered, false, null);
         if (msg.detail) renderDetail(msg.detail);
+        if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
+        if (msg.history) renderHistory(msg.history);
         break;
 
       case 'quiz-reveal':

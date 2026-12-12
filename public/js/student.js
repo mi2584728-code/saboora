@@ -149,6 +149,25 @@ function renderQuiz() {
   quizQuestion.textContent = currentQuiz.text;
   quizOptions.innerHTML = '';
 
+  const shortBox = document.getElementById('shortAnswerBox');
+  const shortInput = document.getElementById('shortAnswerInput');
+  const shortSend = document.getElementById('sendShortAnswer');
+
+  if (currentQuiz.kind === 'short') {
+    shortBox.hidden = false;
+    const answered = myAnswer !== null && myAnswer !== undefined;
+    shortInput.disabled = answered || currentQuiz.revealed;
+    shortSend.disabled = answered || currentQuiz.revealed;
+    if (answered) shortInput.value = String(myAnswer);
+    shortSend.onclick = () => {
+      const value = shortInput.value.trim();
+      if (!value) return;
+      send({ type: 'quiz-answer', text: value });
+    };
+  } else {
+    shortBox.hidden = true;
+  }
+
   currentQuiz.options.forEach((optionText, index) => {
     const btn = document.createElement('button');
     btn.className = 'option';
@@ -177,6 +196,10 @@ function renderQuiz() {
     if (myAnswer === null) {
       quizFeedback.className = 'notice info';
       quizFeedback.textContent = 'لم تجب على هذا السؤال. الإجابة الصحيحة مميزة بالأخضر.';
+    } else if (currentQuiz.kind === 'short') {
+      const right = String(myAnswer).trim() === String(currentQuiz.options[currentQuiz.correct] || '').trim();
+      quizFeedback.className = right ? 'notice ok' : 'notice error';
+      quizFeedback.textContent = right ? 'إجابة صحيحة.' : ('الإجابة الصحيحة: ' + (currentQuiz.options[currentQuiz.correct] || ''));
     } else if (myAnswer === currentQuiz.correct) {
       quizFeedback.className = 'notice ok';
       quizFeedback.textContent = 'إجابة صحيحة.';
@@ -236,7 +259,7 @@ function connect() {
         board.setLocked(Boolean(msg.locked));
         setDrawPermission(msg.allowStudentDraw);
         currentQuiz = msg.quiz
-          ? { text: msg.quiz.text, options: msg.quiz.options, revealed: msg.quiz.revealed, correct: msg.quiz.correct }
+          ? { kind: msg.quiz.kind || 'mcq', text: msg.quiz.text, options: msg.quiz.options, revealed: msg.quiz.revealed, correct: msg.quiz.correct }
           : null;
         myAnswer = msg.quiz ? msg.quiz.myAnswer : null;
         renderQuiz();
@@ -262,7 +285,7 @@ function connect() {
 
       // ---- الكويز ----
       case 'quiz-start':
-        currentQuiz = { text: msg.text, options: msg.options, revealed: false, correct: null };
+        currentQuiz = { kind: msg.kind || 'mcq', text: msg.text, options: msg.options, revealed: false, correct: null };
         myAnswer = null;
         renderQuiz();
         startQuizTimer(msg.endsAt);
@@ -273,7 +296,7 @@ function connect() {
         break;
 
       case 'quiz-answered':
-        myAnswer = msg.choice;
+        myAnswer = msg.text !== null && msg.text !== undefined ? msg.text : msg.choice;
         renderQuiz();
         break;
 

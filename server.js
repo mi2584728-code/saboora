@@ -53,7 +53,9 @@ function createRoom() {
     grid: false,              // شبكة خلفية على السبورة
     locked: false,            // السبورة مقفولة مؤقتًا وقت الشرح
     allowStudentDraw: false,  // هل سمح المعلم للطلاب بالرسم؟
-    quiz: null                // سؤال الكويز الحالي إن وُجد
+    quiz: null,               // سؤال الكويز الحالي إن وُجد
+    quizHistory: [],          // كل الأسئلة اللي اتعرضت في الحصة
+    scores: new Map()         // نتيجة كل طالب: إجابات صح
   };
   rooms.set(code, room);
   return room;
@@ -162,18 +164,22 @@ function sendState(ws, room) {
       ...base,
       students: studentList(room),
       quiz: room.quiz ? {
+        kind: room.quiz.kind,
         text: room.quiz.text,
         options: room.quiz.options,
         counts: room.quiz.counts,
         answered: room.quiz.answers.size,
         revealed: room.quiz.revealed,
         correct: room.quiz.revealed ? room.quiz.correct : null
-      } : null
+      } : null,
+      leaderboard: leaderboard(room),
+      history: room.quizHistory
     });
   } else {
     send(ws, {
       ...base,
       quiz: room.quiz ? {
+        kind: room.quiz.kind,
         text: room.quiz.text,
         options: room.quiz.options,
         myAnswer: room.quiz.answers.has(ws.clientId) ? room.quiz.answers.get(ws.clientId) : null,
@@ -186,10 +192,19 @@ function sendState(ws, room) {
 
 // تفاصيل إجابات الطلاب: الاسم والخيار (للمعلم فقط)
 function quizDetail(room, quiz) {
-  return [...quiz.answers.entries()].map(([id, choice]) => ({
+  return [...quiz.answers.entries()].map(([id, answer]) => ({
     name: (room.students.get(id) || {}).name || 'طالب',
-    choice
+    choice: typeof answer === 'number' ? answer : null,
+    text: typeof answer === 'string' ? answer : null
   }));
+}
+
+// لوحة النتائج: الطلاب مرتبين حسب عدد الإجابات الصح
+function leaderboard(room) {
+  return [...room.scores.entries()]
+    .map(([id, score]) => ({ name: score.name, correct: score.correct, answered: score.answered }))
+    .sort((a, b) => b.correct - a.correct || b.answered - a.answered)
+    .slice(0, 10);
 }
 
 // هل يحق لهذا الاتصال أن يرسم الآن؟
@@ -402,12 +417,18 @@ wss.on('connection', (ws) => {
 
     // ---- الكويز ----
     if (msg.type === 'quiz-start' && ws.role === 'teacher') {
-      const options = Array.isArray(msg.options) ? msg.options.slice(0, 4).map(String) : [];
-      if (!msg.text || options.length < 2) return;
+      const kind = ['mcq', 'tf', 'short'].includes(msg.kind) ? msg.kind : 'mcq';
+      let options = Array.isArray(msg.options) ? msg.options.slice(0, 4).map(String) : [];
+      if (kind === 'tf') options = ['صح', 'غلط'];
+      // الإجابة القصيرة: الخيار الوحيد هو الإجابة الصحيحة نفسها
+      if (kind === 'short') options = [String((msg.options && msg.options[0]) || '').slice(0, 120)];
+      if (!msg.text) return;
+      if (kind !== 'short' && options.length < 2) return;
 
       const seconds = Math.max(0, Math.min(600, Number(msg.seconds) || 0));
       room.quiz = {
         id: crypto.randomUUID(),
+        kind,
         text: String(msg.text).slice(0, 300),
         options,
         correct: Number.isInteger(msg.correct) ? msg.correct : 0,
@@ -420,6 +441,7 @@ wss.on('connection', (ws) => {
 
       broadcast(room, {
         type: 'quiz-start',
+        kind,
         text: room.quiz.text,
         options,
         seconds,
@@ -433,13 +455,21 @@ wss.on('connection', (ws) => {
       const quiz = room.quiz;
       if (!quiz || quiz.revealed) return;
       if (quiz.answers.has(ws.clientId)) return; // إجابة واحدة فقط لكل طالب
-      const choice = Number(msg.choice);
-      if (!Number.isInteger(choice) || choice < 0 || choice >= quiz.options.length) return;
 
-      quiz.answers.set(ws.clientId, choice);
-      quiz.counts[choice] += 1;
+      let answer;
+      if (quiz.kind === 'short') {
+        answer = String(msg.text || '').trim().slice(0, 120);
+        if (!answer) return;
+      } else {
+        const choice = Number(msg.choice);
+        if (!Number.isInteger(choice) || choice < 0 || choice >= quiz.options.length) return;
+        answer = choice;
+        quiz.counts[choice] += 1;
+      }
 
-      send(ws, { type: 'quiz-answered', choice });
+      quiz.answers.set(ws.clientId, answer);
+
+      send(ws, { type: 'quiz-answered', choice: typeof answer === 'number' ? answer : null, text: typeof answer === 'string' ? answer : null });
       send(room.teacher, {
         type: 'quiz-counts',
         counts: quiz.counts,
@@ -450,13 +480,42 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'quiz-reveal' && ws.role === 'teacher' && room.quiz) {
-      room.quiz.revealed = true;
-      broadcast(room, {
-        type: 'quiz-reveal',
-        correct: room.quiz.correct,
-        counts: room.quiz.counts
+      const quiz = room.quiz;
+      quiz.revealed = true;
+
+      // نحسب مين جاوب صح ونحدّث نتيجة كل طالب
+      let correctCount = 0;
+      for (const [id, answer] of quiz.answers.entries()) {
+        const isCorrect = quiz.kind === 'short'
+          ? String(answer).trim() === String(quiz.options[quiz.correct] || '').trim()
+          : answer === quiz.correct;
+        if (isCorrect) correctCount++;
+        const score = room.scores.get(id) || { name: (room.students.get(id) || {}).name || 'طالب', correct: 0, answered: 0 };
+        score.answered += 1;
+        if (isCorrect) score.correct += 1;
+        score.name = (room.students.get(id) || {}).name || score.name;
+        room.scores.set(id, score);
+      }
+
+      // نضيف السؤال لسجل الحصة
+      room.quizHistory.push({
+        text: quiz.text,
+        kind: quiz.kind,
+        options: quiz.options,
+        correct: quiz.correct,
+        answered: quiz.answers.size,
+        correctCount
       });
-      send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: room.quiz.answers.size });
+
+      broadcast(room, { type: 'quiz-reveal', correct: quiz.correct, counts: quiz.counts });
+      send(ws, {
+        type: 'quiz-counts',
+        counts: quiz.counts,
+        answered: quiz.answers.size,
+        detail: quizDetail(room, quiz),
+        leaderboard: leaderboard(room),
+        history: room.quizHistory
+      });
       return;
     }
 
