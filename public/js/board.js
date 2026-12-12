@@ -21,6 +21,7 @@ class Board {
     this.drawing = null;               // الخط الذي يرسمه المستخدم الآن
 
     this.setupCanvas();
+    this.redraw();          // نبدأ بلوحة بيضاء نظيفة
     this.bindPointer();
     window.addEventListener('resize', () => { this.setupCanvas(); this.redraw(); });
   }
