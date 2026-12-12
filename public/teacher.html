@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.3.0">
+  <meta name="app-version" content="1.4.0">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
@@ -69,7 +69,43 @@
           <button class="tool-btn" data-tool="rect">مستطيل</button>
           <button class="tool-btn" data-tool="ellipse">دائرة</button>
           <button class="tool-btn" data-tool="text">نص</button>
+          <button class="tool-btn" data-tool="select">تحديد جزء</button>
         </div>
+
+        <!-- رموز جاهزة للإدراج: رياضيات وكيمياء -->
+        <details class="symbols" style="margin-top:10px">
+          <summary class="hint">رموز رياضية وكيميائية (اضغط الرمز ثم اضغط مكانه على السبورة)</summary>
+          <div class="tools" style="margin-top:8px">
+            <button class="tool-btn sym" data-sym="×">×</button>
+            <button class="tool-btn sym" data-sym="÷">÷</button>
+            <button class="tool-btn sym" data-sym="±">±</button>
+            <button class="tool-btn sym" data-sym="√">√</button>
+            <button class="tool-btn sym" data-sym="π">π</button>
+            <button class="tool-btn sym" data-sym="²">²</button>
+            <button class="tool-btn sym" data-sym="³">³</button>
+            <button class="tool-btn sym" data-sym="½">½</button>
+            <button class="tool-btn sym" data-sym="∑">∑</button>
+            <button class="tool-btn sym" data-sym="∫">∫</button>
+            <button class="tool-btn sym" data-sym="∞">∞</button>
+            <button class="tool-btn sym" data-sym="°">°</button>
+            <button class="tool-btn sym" data-sym="≤">≤</button>
+            <button class="tool-btn sym" data-sym="≥">≥</button>
+            <button class="tool-btn sym" data-sym="≠">≠</button>
+            <button class="tool-btn sym" data-sym="≈">≈</button>
+            <button class="tool-btn sym" data-sym="→">→</button>
+            <button class="tool-btn sym" data-sym="⇌">⇌</button>
+            <button class="tool-btn sym" data-sym="Δ">Δ</button>
+            <button class="tool-btn sym" data-sym="θ">θ</button>
+            <button class="tool-btn sym" data-sym="α">α</button>
+            <button class="tool-btn sym" data-sym="β">β</button>
+            <button class="tool-btn sym" data-sym="H₂O">H₂O</button>
+            <button class="tool-btn sym" data-sym="CO₂">CO₂</button>
+            <button class="tool-btn sym" data-sym="O₂">O₂</button>
+            <button class="tool-btn sym" data-sym="H₂SO₄">H₂SO₄</button>
+            <button class="tool-btn sym" data-sym="NaCl">NaCl</button>
+            <button class="tool-btn sym" data-sym="mol">mol</button>
+          </div>
+        </details>
 
         <div class="tools">
           <button class="swatch active" data-color="#111827" style="background:#111827" aria-label="أسود"></button>
@@ -98,6 +134,7 @@
           <label class="check"><input type="checkbox" id="gridToggle"> شبكة خلفية</label>
           <label class="check"><input type="checkbox" id="lockToggle"> قفل السبورة</label>
           <label class="check"><input type="checkbox" id="allowDraw"> السماح للطلاب بالرسم</label>
+          <label class="check"><input type="checkbox" id="spotlightToggle"> تظليل (تركيز على نقطة)</label>
         </div>
       </div>
     </section>

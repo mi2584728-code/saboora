@@ -21,6 +21,7 @@ class Board {
     this.onItemAdd = options.onItemAdd || (() => {});
     this.onItemDelete = options.onItemDelete || (() => {});
     this.onCursor = options.onCursor || (() => {});
+    this.onSelect = options.onSelect || (() => {});
 
     this.color = '#111827';
     this.size = 4;                   // سُمك القلم بالبكسل
@@ -30,6 +31,9 @@ class Board {
     this.grid = false;               // شبكة خلفية
     this.locked = false;             // السبورة مقفولة
     this.remoteCursors = new Map();  // مؤشرات الآخرين
+    this.spotlight = null;           // وضع التظليل: { on, x, y, radius }
+    this.pendingText = null;         // رمز أو نص جاهز، بيتحط بالضغط على السبورة
+    this.lastPoint = [0.5, 0.5];     // آخر مكان وقف عنده المؤشر
 
     this.setupCanvas();
     this.redraw();                   // نبدأ بلوحة بيضاء نظيفة
@@ -140,8 +144,10 @@ class Board {
       }
 
       // أداة النص: نطلب النص من المستخدم ثم نرسله كعنصر
+      // لو فيه رمز جاهز متختار من لوحة الرموز، بنحطه في المكان اللي اتضغط عليه
       if (this.tool === 'text') {
-        const text = prompt('اكتب النص الذي تريد إضافته:');
+        const text = this.pendingText || prompt('اكتب النص الذي تريد إضافته:');
+        this.pendingText = null;
         if (text && text.trim()) {
           this.onItemAdd({
             id: 't' + Math.random().toString(36).slice(2) + Date.now().toString(36),
@@ -150,7 +156,8 @@ class Board {
             y: point[1],
             text: text.trim().slice(0, 200),
             color: this.color,
-            size: this.size / this.width * 4
+            // حجم النص كنسبة من ارتفاع السبورة، وبحد أدنى مقروء على الموبايل
+            size: Math.max(0.055, this.size / this.width * 4)
           });
         }
         return;
@@ -177,7 +184,14 @@ class Board {
 
     canvas.addEventListener('pointermove', (event) => {
       const point = this.toPoint(event);
+      this.lastPoint = point;
       this.onCursor(point[0], point[1]);
+      // التظليل بيمشي مع المؤشر
+      if (this.spotlight && this.spotlight.on && !this.drawing) {
+        this.spotlight.x = point[0];
+        this.spotlight.y = point[1];
+        this.redraw();
+      }
 
       if (!this.drawing) return;
 
@@ -204,6 +218,16 @@ class Board {
 
       if (this.tool === 'pen' || this.tool === 'eraser') {
         this.onStrokeEnd(shape.id);
+        return;
+      }
+
+      // أداة التحديد: نقص الجزء المحدد من السبورة ونحفظه صورة
+      if (this.tool === 'select') {
+        const end = this.toPoint(event);
+        const w = Math.abs(end[0] - this.startPoint[0]);
+        const h = Math.abs(end[1] - this.startPoint[1]);
+        if (w > 0.02 && h > 0.02) this.onSelect(this.cropArea(this.startPoint, end));
+        this.redraw();
         return;
       }
 
@@ -333,6 +357,44 @@ class Board {
     }
   }
 
+  // تظليل جزء من السبورة: نعتّم كل حاجة ما عدا دايرة حوالين مؤشر المعلم
+  drawSpotlight() {
+    const s = this.spotlight;
+    if (!s || !s.on) return;
+    const ctx = this.ctx;
+    const cx = s.x * this.width;
+    const cy = s.y * this.height;
+    const r = Math.max(40, (s.radius || 0.18) * this.width);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, this.width, this.height);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2, true);   // ثقب في النص
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // إطار متقطع أثناء سحب أداة التحديد
+  drawSelectionPreview() {
+    if (!this.drawing || this.drawing.tool !== 'select') return;
+    const points = this.drawing.points || [];
+    if (points.length < 2) return;
+    const [x1, y1] = points[0];
+    const [x2, y2] = points[points.length - 1];
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(
+      Math.min(x1, x2) * this.width,
+      Math.min(y1, y2) * this.height,
+      Math.abs(x2 - x1) * this.width,
+      Math.abs(y2 - y1) * this.height
+    );
+    ctx.restore();
+  }
+
   redraw() {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.ctx.fillStyle = '#ffffff';
@@ -340,6 +402,21 @@ class Board {
     this.drawGrid();
     for (const item of this.items) this.drawItem(item);
     this.drawCursors();
+    this.drawSelectionPreview();
+    this.drawSpotlight();
+  }
+
+  // قص جزء من السبورة كصورة PNG (بنفس دقة الشاشة)
+  cropArea(a, b) {
+    const x1 = Math.min(a[0], b[0]) * this.canvas.width;
+    const x2 = Math.max(a[0], b[0]) * this.canvas.width;
+    const y1 = Math.min(a[1], b[1]) * this.canvas.height;
+    const y2 = Math.max(a[1], b[1]) * this.canvas.height;
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round(x2 - x1));
+    out.height = Math.max(1, Math.round(y2 - y1));
+    out.getContext('2d').drawImage(this.canvas, x1, y1, out.width, out.height, 0, 0, out.width, out.height);
+    return out.toDataURL('image/png');
   }
 
   clear() {
@@ -383,6 +460,8 @@ class Board {
   }
 
   setGrid(on) { this.grid = Boolean(on); this.redraw(); }
+  setPendingText(text) { this.pendingText = text; }
+  setSpotlight(s) { this.spotlight = s && s.on ? { on: true, x: s.x ?? 0.5, y: s.y ?? 0.5, radius: s.radius || 0.18 } : null; this.redraw(); }
   setLocked(on) { this.locked = Boolean(on); }
 
   setRemoteCursor(name, x, y) {

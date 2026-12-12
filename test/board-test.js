@@ -35,26 +35,30 @@ async function drag(page, box, x1, y1, x2, y2) {
 
   await teacher.evaluate(() => document.getElementById('board').scrollIntoView({ block: 'center' }));
   await sleep(400);
-  const tBox = await canvasBox(teacher);
+  let tBox = await canvasBox(teacher);
 
   // 1) مستطيل
   await teacher.click('.tool-btn[data-tool="rect"]');
+  tBox = await canvasBox(teacher);
   await drag(teacher, tBox, 0.2, 0.2, 0.5, 0.45);
   const rectItems = await student.evaluate(() => board.items.map((i) => i.tool));
   check('rectangle tool draws and reaches the student', rectItems.includes('rect'), JSON.stringify(rectItems));
 
   // 2) دائرة
   await teacher.click('.tool-btn[data-tool="ellipse"]');
+  tBox = await canvasBox(teacher);
   await drag(teacher, tBox, 0.6, 0.2, 0.8, 0.4);
   check('ellipse tool works', (await student.evaluate(() => board.items.some((i) => i.tool === 'ellipse'))));
 
   // 3) مستقيم
   await teacher.click('.tool-btn[data-tool="line"]');
+  tBox = await canvasBox(teacher);
   await drag(teacher, tBox, 0.2, 0.6, 0.7, 0.7);
   check('line tool works', (await student.evaluate(() => board.items.some((i) => i.tool === 'line'))));
 
   // 4) نص
   await teacher.click('.tool-btn[data-tool="text"]');
+  tBox = await canvasBox(teacher);
   await teacher.mouse.click(tBox.x + tBox.width * 0.3, tBox.y + tBox.height * 0.5);
   await sleep(600);
   const textItem = await student.evaluate(() => board.items.find((i) => i.kind === 'text'));
@@ -63,6 +67,7 @@ async function drag(page, box, x1, y1, x2, y2) {
   // 5) ممحاة جزئية تمسح خط واحد
   const before = await student.evaluate(() => board.items.length);
   await teacher.click('.tool-btn[data-tool="eraser"]');
+  tBox = await canvasBox(teacher);
   await teacher.mouse.click(tBox.x + tBox.width * 0.2, tBox.y + tBox.height * 0.2);
   await sleep(500);
   const afterErase = await student.evaluate(() => board.items.length);

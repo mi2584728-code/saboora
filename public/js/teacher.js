@@ -39,7 +39,24 @@ const board = new Board(document.getElementById('board'), {
   onStrokeEnd: (id) => send({ type: 'draw-end', id }),
   onItemAdd: (item) => send({ type: 'item-add', item }),
   onItemDelete: (id) => send({ type: 'item-delete', id }),
-  onCursor: (x, y) => send({ type: 'cursor', x, y })
+  onCursor: (x, y) => {
+    send({ type: 'cursor', x, y });
+    // لو التظليل شغال، بنبعت مكان الدايرة للطلاب (مش مع كل حركة، كل ~١٥٠ مللي)
+    if (board.spotlight && board.spotlight.on) {
+      const now = Date.now();
+      if (now - (window.__lastSpotlightSend || 0) > 150) {
+        window.__lastSpotlightSend = now;
+        send({ type: 'spotlight', on: true, x, y, radius: board.spotlight.radius });
+      }
+    }
+  },
+  // أداة التحديد: نحفظ الجزء المحدد كصورة
+  onSelect: (dataUrl) => {
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = 'جزء-من-السبورة-' + code + '.png';
+    link.click();
+  }
 });
 
 // اختيار الأداة: قلم، ممحاة، مستقيم، مستطيل، دائرة، نص
@@ -131,6 +148,24 @@ document.getElementById('allowDraw').addEventListener('change', (event) => {
 });
 
 // شبكة خلفية وقفل السبورة
+// لوحة الرموز: نختار الرمز وبنفعّل أداة النص عشان يتحط بالضغط
+document.querySelectorAll('.sym').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    board.setPendingText(btn.dataset.sym);
+    board.setTool('text');
+    document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => b.classList.remove('active'));
+    const textBtn = document.querySelector('.tool-btn[data-tool="text"]');
+    if (textBtn) textBtn.classList.add('active');
+  });
+});
+
+// التظليل: نعتّم السبورة كلها ما عدا دايرة حوالين المؤشر
+document.getElementById('spotlightToggle').addEventListener('change', (event) => {
+  const on = event.target.checked;
+  board.setSpotlight({ on, x: board.lastPoint[0], y: board.lastPoint[1], radius: 0.18 });
+  send({ type: 'spotlight', on, x: board.lastPoint[0], y: board.lastPoint[1], radius: 0.18 });
+});
+
 document.getElementById('gridToggle').addEventListener('change', (event) => {
   send({ type: 'board-flag', grid: event.target.checked });
 });
@@ -958,6 +993,9 @@ function connect() {
       case 'item-add': board.addItem(msg.item); break;
       case 'item-delete': board.removeItem(msg.id); break;
       case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y); break;
+      case 'spotlight':
+        board.setSpotlight({ on: msg.on, x: msg.x, y: msg.y, radius: msg.radius });
+        break;
       case 'board-flags':
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));

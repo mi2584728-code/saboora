@@ -355,6 +355,9 @@ function connect() {
       case 'item-add': board.addItem(msg.item); break;
       case 'item-delete': board.removeItem(msg.id); break;
       case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y); break;
+      case 'spotlight':
+        board.setSpotlight({ on: msg.on, x: msg.x, y: msg.y, radius: msg.radius });
+        break;
       case 'board-flags':
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));

@@ -56,6 +56,7 @@ function createRoom() {
     grid: false,              // شبكة خلفية على السبورة
     locked: false,            // السبورة مقفولة مؤقتًا وقت الشرح
     allowStudentDraw: false,  // هل سمح المعلم للطلاب بالرسم؟
+    spotlight: { on: false, x: 0.5, y: 0.5, radius: 0.18 }, // تظليل للتركيز
     quiz: null,               // سؤال الكويز الحالي إن وُجد
     announcement: '',         // إعلان مثبت للطلاب
     notes: '',                // ملاحظات المعلم على الحصة
@@ -184,7 +185,8 @@ function sendState(ws, room) {
     closed: room.closed,
     notes: room.notes || '',
     hasPassword: Boolean(room.password),
-    allowStudentDraw: room.allowStudentDraw
+    allowStudentDraw: room.allowStudentDraw,
+    spotlight: room.spotlight
   };
 
   if (ws.role === 'teacher') {
@@ -463,6 +465,20 @@ wss.on('connection', (ws) => {
         y: Math.min(1, Math.max(0, y)),
         name: ws.role === 'teacher' ? 'المعلم' : (student ? student.name : 'طالب')
       }, ws);
+      return;
+    }
+
+    // ---- التظليل: المعلم بس اللي بيحركه ----
+    if (msg.type === 'spotlight' && ws.role === 'teacher') {
+      const x = Number(msg.x);
+      const y = Number(msg.y);
+      room.spotlight = {
+        on: Boolean(msg.on),
+        x: Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : room.spotlight.x,
+        y: Number.isFinite(y) ? Math.min(1, Math.max(0, y)) : room.spotlight.y,
+        radius: Number.isFinite(Number(msg.radius)) ? Math.min(0.6, Math.max(0.05, Number(msg.radius))) : room.spotlight.radius
+      };
+      broadcast(room, { type: 'spotlight', ...room.spotlight }, ws);
       return;
     }
 
