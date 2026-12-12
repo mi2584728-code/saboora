@@ -102,7 +102,8 @@ function serveStatic(pathname, res) {
     const ext = path.extname(filePath).toLowerCase();
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': 'no-cache'
+      // تخزين مؤقت قصير للملفات الثابتة (CSS/JS) لتسريع التحميل
+      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=300'
     });
     res.end(data);
   });
