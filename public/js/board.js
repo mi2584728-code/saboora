@@ -38,6 +38,7 @@ class Board {
     this.onStrokeReplace = options.onStrokeReplace || (() => {});
     this.cacheKey = options.cacheKey || null;   // مفتاح حفظ السبورة على الجهاز
     this.cacheTimer = null;
+    this.cursorRedrawTimer = null;              // تجميع حركات المؤشرات
     this.lastPoint = [0.5, 0.5];     // آخر مكان وقف عنده المؤشر
 
     this.setupCanvas();
@@ -626,9 +627,15 @@ class Board {
   setSpotlight(s) { this.spotlight = s && s.on ? { on: true, x: s.x ?? 0.5, y: s.y ?? 0.5, radius: s.radius || 0.18 } : null; this.redraw(); }
   setLocked(on) { this.locked = Boolean(on); }
 
+  // مؤشرات الآخرين بتتحرك كتير: مش بنعيد رسم السبورة كلها مع كل حركة،
+  // بنجمعهم ونرسم مرة واحدة كل ~٨٠ مللي (توفير كبير على الهواتف الضعيفة)
   setRemoteCursor(name, x, y) {
     this.remoteCursors.set(name, { name, x, y });
-    this.redraw();
+    if (this.cursorRedrawTimer) return;
+    this.cursorRedrawTimer = setTimeout(() => {
+      this.cursorRedrawTimer = null;
+      this.redraw();
+    }, 80);
   }
 
   // صورة PNG من السبورة الحالية

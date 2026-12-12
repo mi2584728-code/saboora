@@ -54,9 +54,9 @@ function startPingWatch() {
 function showLatency(ms) {
   const badge = document.getElementById('connBadge');
   if (!badge) return;
-  if (ms < 300) { badge.textContent = '● اتصال ممتاز'; badge.style.color = '#16a34a'; }
-  else if (ms < 900) { badge.textContent = '● اتصال متوسط'; badge.style.color = '#f59e0b'; }
-  else { badge.textContent = '● اتصال ضعيف'; badge.style.color = '#dc2626'; }
+  if (ms < 300) { badge.textContent = '● اتصال ممتاز'; badge.style.color = '#86efac'; }
+  else if (ms < 900) { badge.textContent = '● اتصال متوسط'; badge.style.color = '#fcd34d'; }
+  else { badge.textContent = '● اتصال ضعيف'; badge.style.color = '#fca5a5'; }
 }
 
 // لما الطالب يرجع للتاب بنطلب الحالة كلها تاني
@@ -150,7 +150,11 @@ codeChip.textContent = code || '—';
 
 document.querySelectorAll('.tab').forEach((tab) => {
   tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach((t) => {
+      t.classList.remove('active');
+      t.setAttribute('aria-selected', 'false');
+    });
+    tab.setAttribute('aria-selected', 'true');
     document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
     tab.classList.add('active');
     document.getElementById(tab.dataset.panel).classList.add('active');

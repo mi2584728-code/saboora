@@ -79,6 +79,11 @@ function createRoom() {
   return room;
 }
 
+// تقريب الإحداثيات لـ ٤ أرقام عشرية: نفس الشكل على الشاشة وحجم بيانات أقل
+function roundPoint(p) {
+  return [Math.round(p[0] * 10000) / 10000, Math.round(p[1] * 10000) / 10000];
+}
+
 // بنزوّد رقم تسلسل على رسائل السبورة، فالعميل يقدر يرفض اللي يوصل متأخر
 function withSeq(room, msg) {
   room.seq += 1;
@@ -425,7 +430,7 @@ wss.on('connection', (ws) => {
           : (typeof msg.stroke.color === 'string' ? msg.stroke.color : '#111827'),
         width: Number(msg.stroke.width) || 0.004,
         points: Array.isArray(msg.stroke.points)
-          ? msg.stroke.points.slice(0, isShape ? 2 : 1)
+          ? msg.stroke.points.slice(0, isShape ? 2 : 1).map(roundPoint)
           : [],
         author: ws.role === 'student' ? ws.clientId : 'teacher'
       };
@@ -441,8 +446,9 @@ wss.on('connection', (ws) => {
         // حد أقصى لنقاط الخط الواحد (item 19): يمنع خطوط ضخمة تبطّئ الهواتف
         const room_ = 2000 - stroke.points.length;
         if (room_ > 0) {
-          stroke.points.push(...msg.points.slice(0, room_));
-          broadcast(room, withSeq(room, { type: 'draw-move', id: msg.id, points: msg.points.slice(0, room_) }), ws);
+          const points = msg.points.slice(0, room_).map(roundPoint);
+          stroke.points.push(...points);
+          broadcast(room, withSeq(room, { type: 'draw-move', id: msg.id, points }), ws);
         }
       }
       return;
@@ -455,7 +461,7 @@ wss.on('connection', (ws) => {
       // صاحب الخط أو المعلم بس
       if (ws.role === 'student' && stroke.author !== ws.clientId) return;
       if (ws.role === 'teacher' && room.locked) return;
-      const points = msg.points.slice(0, 2000).map((p) => [Number(p[0]) || 0, Number(p[1]) || 0]);
+      const points = msg.points.slice(0, 2000).map((p) => roundPoint([Number(p[0]) || 0, Number(p[1]) || 0]));
       if (points.length < 2) return;
       stroke.points = points;
       broadcast(room, withSeq(room, { type: 'stroke-replace', id: stroke.id, points }), ws);

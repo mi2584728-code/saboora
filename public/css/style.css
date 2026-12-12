@@ -8,7 +8,7 @@
   --bg-soft: #1e293b;
   --card: #ffffff;
   --ink: #0f172a;
-  --muted: #64748b;
+  --muted: #475569;   /* غامق كفاية للتباين على الخلفية البيضاء */
   --line: #e2e8f0;
   --brand: #2563eb;
   --brand-soft: #dbeafe;
@@ -279,6 +279,9 @@ canvas { display: block; width: 100%; touch-action: none; }
 .mono { font-family: "Courier New", monospace; letter-spacing: 1px; }
 .center { text-align: center; }
 .small { font-size: 13px; color: var(--muted); }
+
+/* مؤشر جودة الاتصال: لون فاتح على الشريط الغامق، وبيتغير بعد أول قياس */
+#connBadge { color: #cbd5e1; }
 
 @media (min-width: 720px) {
   .topbar h1 { font-size: 19px; }

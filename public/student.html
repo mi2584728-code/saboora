@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.7.2">
+  <meta name="app-version" content="1.8.0">
   <meta name="theme-color" content="#0f172a">
   <title>الفصل — سبورة</title>
   <meta name="description" content="ادخل الفصل بكود الغرفة واسمك، وشوف السبورة والكويز لحظيًا.">
   <meta property="og:title" content="الفصل — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.7.2">
+  <link rel="stylesheet" href="/css/style.css?v=1.8.0">
 </head>
 <body>
 
@@ -39,13 +39,13 @@
     <div class="notice ok" id="statusBox" hidden></div>
     <div class="notice error" id="errorBox" hidden></div>
 
-    <nav class="tabs">
-      <button class="tab active" data-panel="boardPanel">السبورة</button>
-      <button class="tab" data-panel="quizPanel">الكويز <span class="counter" id="quizBadge" hidden>جديد</span></button>
+    <nav class="tabs" role="tablist" aria-label="أقسام الحصة">
+      <button class="tab active" role="tab" aria-selected="true" aria-controls="boardPanel" data-panel="boardPanel">السبورة</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="quizPanel" data-panel="quizPanel">الكويز <span class="counter" id="quizBadge" hidden>جديد</span></button>
     </nav>
 
     <!-- ================= السبورة ================= -->
-    <section class="panel active" id="boardPanel">
+    <section class="panel active" id="boardPanel" role="tabpanel">
       <div class="card">
         <p class="hint" id="boardHint">السبورة تظهر لك مباشرة. الرسم للمعلم فقط.</p>
         <div class="btn-row" style="margin:0 0 12px">
@@ -81,13 +81,13 @@
     </section>
 
     <section class="card" id="notesCard">
-      <h2 style="font-size:16px">ملاحظاتي</h2>
-      <textarea id="notes" rows="3" placeholder="اكتب ملاحظاتك أثناء الحصة…"></textarea>
+      <h2 style="font-size:16px"><label for="notes">ملاحظاتي</label></h2>
+      <textarea id="notes" rows="3" placeholder="اكتب ملاحظاتك أثناء الحصة…" aria-label="ملاحظاتي على الحصة"></textarea>
       <div class="small" id="notesSaved" hidden>تم الحفظ على جهازك.</div>
     </section>
 
     <!-- ================= الكويز ================= -->
-    <section class="panel" id="quizPanel">
+    <section class="panel" id="quizPanel" role="tabpanel">
       <div class="card" id="quizEmpty">
         <h2>لا يوجد سؤال الآن</h2>
         <p class="hint">انتظر حتى يرسل المعلم سؤالًا، سيظهر هنا تلقائيًا.</p>
@@ -97,7 +97,7 @@
         <h2 id="quizQuestion">—</h2>
         <img id="quizImage" alt="صورة السؤال" hidden style="max-width:100%;border-radius:10px;border:1px solid #d1d5db;margin:8px 0">
         <div class="notice info" id="quizTimer" hidden></div>
-        <div id="quizOptions"></div>
+        <div id="quizOptions" role="group" aria-label="اختيارات السؤال"></div>
         <div id="shortAnswerBox" hidden>
           <input type="text" id="shortAnswerInput" maxlength="120" placeholder="اكتب إجابتك هنا">
           <button class="btn" id="sendShortAnswer">إرسال الإجابة</button>
@@ -108,7 +108,7 @@
 
   </main>
 
-  <script src="/js/board.js?v=1.7.2"></script>
-  <script src="/js/student.js?v=1.7.2"></script>
+  <script src="/js/board.js?v=1.8.0"></script>
+  <script src="/js/student.js?v=1.8.0"></script>
 </body>
 </html>

@@ -451,9 +451,9 @@ function startPingWatch(badgeId) {
 function showLatency(ms) {
   const badge = document.getElementById('connBadge');
   if (!badge) return;
-  if (ms < 300) { badge.textContent = '● اتصال ممتاز'; badge.style.color = '#16a34a'; }
-  else if (ms < 900) { badge.textContent = '● اتصال متوسط'; badge.style.color = '#f59e0b'; }
-  else { badge.textContent = '● اتصال ضعيف'; badge.style.color = '#dc2626'; }
+  if (ms < 300) { badge.textContent = '● اتصال ممتاز'; badge.style.color = '#86efac'; }
+  else if (ms < 900) { badge.textContent = '● اتصال متوسط'; badge.style.color = '#fcd34d'; }
+  else { badge.textContent = '● اتصال ضعيف'; badge.style.color = '#fca5a5'; }
 }
 
 // لما التاب يرجع للشاشة بنطلب الحالة كلها تاني (يمكن الطالب فاته حاجة)
