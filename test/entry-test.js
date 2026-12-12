@@ -1,5 +1,5 @@
 const puppeteer = require('puppeteer-core');
-const BASE = 'https://live-classroom-yqp3.onrender.com';
+const BASE = 'https://saboora.onrender.com';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'], defaultViewport: { width: 390, height: 844, isMobile: true, hasTouch: true } });

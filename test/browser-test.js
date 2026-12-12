@@ -5,7 +5,7 @@ const path = require('path');
 const CHROME = '/usr/bin/google-chrome';
 const BASE = process.env.BASE || 'http://127.0.0.1:3200';
 const SHOTS = process.env.SHOTS || '/downloads';
-const PREFIX = process.env.PREFIX || 'live-classroom';
+const PREFIX = process.env.PREFIX || 'saboora';
 
 const results = [];
 function check(label, ok, extra) {

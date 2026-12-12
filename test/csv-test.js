@@ -1,6 +1,6 @@
 const puppeteer = require('puppeteer-core');
 const fs = require('fs');
-const BASE = process.env.BASE || 'https://live-classroom-yqp3.onrender.com';
+const BASE = process.env.BASE || 'https://saboora.onrender.com';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const code = await fetch(BASE + '/api/rooms', { method: 'POST' }).then((r) => r.json()).then((d) => d.code);
