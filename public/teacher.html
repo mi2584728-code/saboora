@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.4.2">
+  <meta name="app-version" content="1.5.0">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
@@ -196,6 +196,9 @@
         </div>
 
         <div class="btn-row" style="margin-top:10px">
+          <button class="btn ghost" id="queueQuiz">أضف للطابور</button>
+          <button class="btn ghost" id="startQueue">ابدأ الطابور</button>
+          <button class="btn ghost" id="retryWrong" hidden>أعد السؤال للغلطانيين</button>
           <button class="btn ghost" id="saveToBank">حفظ السؤال في البنك</button>
           <button class="btn ghost" id="quickPoll">تصويت سريع (أوافق / لا أوافق)</button>
           <button class="btn ghost" id="exportBank">تصدير بنك الأسئلة</button>
@@ -208,6 +211,12 @@
           <input type="text" id="bankSearch" placeholder="ابحث في البنك…" style="margin-bottom:8px">
           <div id="bankList"></div>
         </div>
+      </div>
+
+      <div class="card" id="queueCard" hidden>
+        <h2>طابور الأسئلة</h2>
+        <p class="hint">الأسئلة اللي هتتسأل بالترتيب. أول ما تنهي سؤال، اللي بعده يتبعت لوحده.</p>
+        <ol id="queueList" class="small"></ol>
       </div>
 
       <div class="card" id="liveResults" hidden>
@@ -236,6 +245,11 @@
         <label for="teacherNotes">ملاحظات الحصة</label>
         <textarea id="teacherNotes" rows="2" placeholder="مثال: شرحنا الفصل الثالث، الواجب صفحة ٤٢"></textarea>
         <button class="btn ghost" id="saveNotes" style="margin-top:8px">حفظ الملاحظات</button>
+
+        <label for="homeworkText">واجب آخر الحصة</label>
+        <input type="text" id="homeworkText" placeholder="مثال: حل تمارين صفحة ٤٢ رقم ١ إلى ٥">
+        <button class="btn" id="sendHomework" style="margin-top:8px">إرسال الواجب للطلبة</button>
+        <div class="small" id="homeworkSent" hidden>الواجب اتبعت لكل الطلاب.</div>
         <div class="btn-row" style="margin-top:14px">
           <button class="btn ghost" id="pickStudent">اختيار طالب عشوائي</button>
           <button class="btn ghost" id="copySummary">نسخ ملخص الحصة</button>

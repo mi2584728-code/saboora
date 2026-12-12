@@ -281,18 +281,18 @@ quizKind.addEventListener('change', () => {
   optionsWrap.style.opacity = kind === 'tf' ? '0.5' : '1';
 });
 
-startQuizBtn.addEventListener('click', () => {
+// نقرأ السؤال من الفورم ونرجّع إعداداته (أو null لو فيه خطأ)
+function readQuizForm() {
   const kind = quizKind.value;
   const text = qText.value.trim();
-  if (!text) return alert('اكتب نص السؤال أولًا.');
+  if (!text) { alert('اكتب نص السؤال أولًا.'); return null; }
 
   let options = [];
   let correct = 0;
 
   if (kind === 'short') {
     const answer = shortAnswer.value.trim();
-    if (!answer) return alert('اكتب الإجابة الصحيحة.');
-    // نخزّن الإجابة النصية في خانة الإجابة الصحيحة على السيرفر
+    if (!answer) { alert('اكتب الإجابة الصحيحة.'); return null; }
     options = [answer];
     correct = 0;
   } else if (kind === 'tf') {
@@ -302,27 +302,89 @@ startQuizBtn.addEventListener('click', () => {
     const filled = [...document.querySelectorAll('.opt')]
       .map((input, index) => ({ text: input.value.trim(), index }))
       .filter((o) => o.text.length > 0);
-    if (filled.length < 2) return alert('اكتب خيارين على الأقل.');
+    if (filled.length < 2) { alert('اكتب خيارين على الأقل.'); return null; }
     const chosen = Number(correctIndex.value);
     const correctPosition = filled.findIndex((o) => o.index === chosen);
-    if (correctPosition === -1) return alert('الإجابة الصحيحة يجب أن تكون خيارًا مكتوبًا.');
+    if (correctPosition === -1) { alert('الإجابة الصحيحة يجب أن تكون خيارًا مكتوبًا.'); return null; }
     options = filled.map((o) => o.text);
     correct = correctPosition;
   }
 
+  return { kind, text, options, correct, seconds: Number(document.getElementById('quizSeconds').value) || 0 };
+}
+
+let lastQuizConfig = null;   // آخر سؤال اتبعت، عشان نعيده للغلطانيين
+let lastDetail = [];         // تفصيل إجابات الطلاب على آخر سؤال
+
+// إرسال سؤال. only = مصفوفة معرفات طلاب (لو عايزين السؤال لناس معيّنة)
+function sendQuiz(config, only) {
+  lastQuizConfig = config;
+  lastDetail = [];
   send({
     type: 'quiz-start',
-    kind,
-    text,
-    options,
-    correct,
-    seconds: Number(document.getElementById('quizSeconds').value) || 0
+    kind: config.kind,
+    text: config.text,
+    options: config.options,
+    correct: config.correct,
+    seconds: config.seconds || 0,
+    only: Array.isArray(only) && only.length ? only : null
   });
-
   startQuizBtn.disabled = true;
   revealBtn.disabled = false;
   endQuizBtn.disabled = false;
   liveResults.hidden = false;
+  document.getElementById('retryWrong').hidden = true;
+}
+
+startQuizBtn.addEventListener('click', () => {
+  const config = readQuizForm();
+  if (config) sendQuiz(config);
+});
+
+// ---------- طابور الأسئلة: أكتر من سؤال بالترتيب ----------
+let quizQueue = [];
+
+function renderQueue() {
+  const card = document.getElementById('queueCard');
+  const list = document.getElementById('queueList');
+  card.hidden = quizQueue.length === 0;
+  list.innerHTML = '';
+  quizQueue.forEach((q, index) => {
+    const li = document.createElement('li');
+    li.textContent = (index + 1) + '. ' + q.text;
+    list.appendChild(li);
+  });
+}
+
+document.getElementById('queueQuiz').addEventListener('click', () => {
+  const config = readQuizForm();
+  if (!config) return;
+  if (quizQueue.length >= 20) return alert('الطابور مليان، ٢٠ سؤال أقصى.');
+  quizQueue.push(config);
+  renderQueue();
+});
+
+document.getElementById('startQueue').addEventListener('click', () => {
+  if (!quizQueue.length) return alert('الطابور فاضي. اضغط «أضف للطابور» الأول.');
+  const next = quizQueue.shift();
+  renderQueue();
+  sendQuiz(next);
+});
+
+// ---------- إعادة السؤال على اللي غلطوا بس ----------
+document.getElementById('retryWrong').addEventListener('click', () => {
+  if (!lastQuizConfig) return;
+  const wrong = lastDetail.filter((d) => d.correct === false).map((d) => d.id).filter(Boolean);
+  if (!wrong.length) return alert('كل الطلاب جاوبوا صح، مفيش حد نعيد له.');
+  sendQuiz(lastQuizConfig, wrong);
+});
+
+// ---------- إرسال الواجب ----------
+document.getElementById('sendHomework').addEventListener('click', () => {
+  const text = document.getElementById('homeworkText').value.trim();
+  if (!text) return alert('اكتب الواجب الأول.');
+  send({ type: 'homework', text });
+  document.getElementById('homeworkSent').hidden = false;
 });
 
 // ---------- بنك الأسئلة (محفوظ في المتصفح) ----------
@@ -478,6 +540,12 @@ revealBtn.addEventListener('click', () => {
 endQuizBtn.addEventListener('click', () => {
   send({ type: 'quiz-end' });
   resetQuizUI();
+  // لو فيه أسئلة في الطابور، اللي بعدها يتبعت على طول
+  if (quizQueue.length) {
+    const next = quizQueue.shift();
+    renderQueue();
+    setTimeout(() => sendQuiz(next), 600);
+  }
 });
 
 function resetQuizUI() {
@@ -1104,13 +1172,14 @@ function connect() {
       case 'quiz-counts':
         renderResults(msg.counts, msg.answered, false, null);
         if (msg.leaderboard) renderReport(msg.leaderboard, msg.history);
-        if (msg.detail) renderDetail(msg.detail);
+        if (msg.detail) { lastDetail = msg.detail; renderDetail(msg.detail); }
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
         if (msg.history) renderHistory(msg.history);
         break;
 
       case 'quiz-reveal':
         clearInterval(quizTimer);
+        document.getElementById('retryWrong').hidden = !(lastDetail.some((d) => d.correct === false));
         renderResults(msg.counts, msg.counts.reduce((a, b) => a + b, 0), true, msg.correct);
         break;
 

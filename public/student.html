@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.4.2">
+  <meta name="app-version" content="1.5.0">
   <meta name="theme-color" content="#0f172a">
   <title>الفصل — سبورة</title>
   <meta name="description" content="ادخل الفصل بكود الغرفة واسمك، وشوف السبورة والكويز لحظيًا.">
@@ -25,6 +25,11 @@
     </div>
 
     <div class="notice info" id="announceBox" hidden></div>
+    <div class="card" id="homeworkCard" hidden>
+      <h2 style="font-size:16px">واجب الحصة</h2>
+      <p id="homeworkText"></p>
+      <label class="check"><input type="checkbox" id="homeworkDone"> خلصت الواجب</label>
+    </div>
     <div class="notice ok" id="statusBox" hidden></div>
     <div class="notice error" id="errorBox" hidden></div>
 

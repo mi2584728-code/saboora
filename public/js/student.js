@@ -34,6 +34,21 @@ let myAnswer = null;
 let currentQuiz = null;
 let quizTimer = null;
 
+// واجب الحصة: بيظهر في كارت فوق التبويبات
+function showHomework(text) {
+  const card = document.getElementById('homeworkCard');
+  const box = document.getElementById('homeworkText');
+  if (!text) { card.hidden = true; return; }
+  box.textContent = text;
+  card.hidden = false;
+  // علامة «خلصت» محفوظة على جهاز الطالب
+  const done = localStorage.getItem('homeworkDone:' + text) === '1';
+  document.getElementById('homeworkDone').checked = done;
+  document.getElementById('homeworkDone').onchange = (event) => {
+    localStorage.setItem('homeworkDone:' + text, event.target.checked ? '1' : '0');
+  };
+}
+
 // مؤقت السؤال على شاشة الطالب
 function startQuizTimer(endsAt) {
   clearInterval(quizTimer);
@@ -370,7 +385,19 @@ function connect() {
         break;
 
       // ---- الكويز ----
+      case 'homework':
+        showHomework(msg.text);
+        break;
       case 'quiz-start':
+        // سؤال موجّه لطلاب معيّنين بس (إعادة السؤال للغلطانيين)
+        if (msg.only && Array.isArray(msg.only) && !msg.only.includes(clientId)) {
+          currentQuiz = null;
+          renderQuiz();
+          quizEmpty.hidden = false;
+          quizEmpty.querySelector('h2').textContent = 'مفيش سؤال ليك دلوقتي';
+          quizEmpty.querySelector('.hint').textContent = 'المعلم بيبعت سؤال لزمايلك اللي غلطوا. استنى السؤال الجاي.';
+          break;
+        }
         currentQuiz = { kind: msg.kind || 'mcq', text: msg.text, options: msg.options, revealed: false, correct: null };
         myAnswer = null;
         renderQuiz();

@@ -60,6 +60,7 @@ function createRoom() {
     quiz: null,               // سؤال الكويز الحالي إن وُجد
     announcement: '',         // إعلان مثبت للطلاب
     notes: '',                // ملاحظات المعلم على الحصة
+    homework: '',             // واجب آخر الحصة
     events: [],               // سجل أحداث مختصر (للمعلم)
     closed: false,            // قفل الدخول بعد بدء الحصة
     password: '',             // كلمة سر اختيارية للغرفة
@@ -184,6 +185,7 @@ function sendState(ws, room) {
     announcement: room.announcement,
     closed: room.closed,
     notes: room.notes || '',
+    homework: room.homework || '',
     hasPassword: Boolean(room.password),
     allowStudentDraw: room.allowStudentDraw,
     spotlight: room.spotlight
@@ -223,9 +225,14 @@ function sendState(ws, room) {
 // تفاصيل إجابات الطلاب: الاسم والخيار (للمعلم فقط)
 function quizDetail(room, quiz) {
   return [...quiz.answers.entries()].map(([id, answer]) => ({
+    id,
     name: (room.students.get(id) || {}).name || 'طالب',
     choice: typeof answer === 'number' ? answer : null,
-    text: typeof answer === 'string' ? answer : null
+    text: typeof answer === 'string' ? answer : null,
+    // هل الإجابة صح؟ (نستخدمها في إعادة السؤال للغلطانيين)
+    correct: quiz.kind === 'short'
+      ? String(answer).trim() === String(quiz.options[quiz.correct] || '').trim()
+      : answer === quiz.correct
   }));
 }
 
@@ -521,6 +528,14 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- واجب آخر الحصة ----
+    if (msg.type === 'homework' && ws.role === 'teacher') {
+      room.homework = String(msg.text || '').slice(0, 300);
+      room.events.push({ at: Date.now(), text: 'واجب: ' + room.homework.slice(0, 40) });
+      broadcast(room, { type: 'homework', text: room.homework });
+      return;
+    }
+
     // ---- كلمة سر الغرفة ----
     if (msg.type === 'set-password' && ws.role === 'teacher') {
       room.password = String(msg.password || '').slice(0, 30);
@@ -651,6 +666,10 @@ wss.on('connection', (ws) => {
       if (kind !== 'short' && options.length < 2) return;
 
       const seconds = Math.max(0, Math.min(600, Number(msg.seconds) || 0));
+      // سؤال لناس معيّنة بس (إعادة السؤال للغلطانيين)
+      const only = Array.isArray(msg.only)
+        ? msg.only.map(String).filter((id) => room.students.has(id)).slice(0, 200)
+        : null;
       room.quiz = {
         id: crypto.randomUUID(),
         kind,
@@ -663,7 +682,8 @@ wss.on('connection', (ws) => {
         seconds,
         endsAt: seconds ? Date.now() + seconds * 1000 : 0,
         startedAt: Date.now(),
-        answerTimes: new Map()
+        answerTimes: new Map(),
+        only: only && only.length ? only : null
       };
 
       broadcast(room, {
@@ -672,7 +692,8 @@ wss.on('connection', (ws) => {
         text: room.quiz.text,
         options,
         seconds,
-        endsAt: room.quiz.endsAt
+        endsAt: room.quiz.endsAt,
+        only: room.quiz.only
       });
       send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: 0 });
       return;
@@ -682,6 +703,7 @@ wss.on('connection', (ws) => {
       const quiz = room.quiz;
       if (!quiz || quiz.revealed) return;
       if (quiz.answers.has(ws.clientId)) return; // إجابة واحدة فقط لكل طالب
+      if (quiz.only && !quiz.only.includes(ws.clientId)) return; // السؤال مش موجّه له
 
       const answerer = room.students.get(ws.clientId);
       if (answerer && answerer.muted) return; // الطالب المكتوم مايقدرش يجاوب
