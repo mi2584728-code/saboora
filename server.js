@@ -28,6 +28,9 @@ const MIME_TYPES = {
 // كل الغرف في الذاكرة: الكود -> بيانات الغرفة
 const rooms = new Map();
 
+// محاولات دخول بكود غير موجود (للعرض في سجل المعلم)
+const failedAttempts = [];
+
 // حروف الكود بدون المتشابهة (0/O و 1/I) حتى لا يخطئ الطالب في الكتابة
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -56,6 +59,7 @@ function createRoom() {
     quiz: null,               // سؤال الكويز الحالي إن وُجد
     announcement: '',         // إعلان مثبت للطلاب
     closed: false,            // قفل الدخول بعد بدء الحصة
+    password: '',             // كلمة سر اختيارية للغرفة
     attempts: [],             // محاولات دخول فاشلة (للمعلم)
     quizHistory: [],          // كل الأسئلة اللي اتعرضت في الحصة
     scores: new Map()         // نتيجة كل طالب: إجابات صح
@@ -162,6 +166,7 @@ function sendState(ws, room) {
     locked: room.locked,
     announcement: room.announcement,
     closed: room.closed,
+    hasPassword: Boolean(room.password),
     allowStudentDraw: room.allowStudentDraw
   };
 
@@ -238,10 +243,20 @@ wss.on('connection', (ws) => {
       const room = rooms.get(code);
       if (!room) {
         send(ws, { type: 'error', message: 'room_not_found' });
+        // نسجّل المحاولة عند أي معلم موجود بنفس البادئة؟ لا يوجد معلم معروف هنا،
+        // فنسجّلها في قائمة عامة تُعرض للمعلم عند أول دخول بكود صحيح لاحقًا.
+        failedAttempts.push({ code, at: Date.now() });
+        if (failedAttempts.length > 200) failedAttempts.shift();
         return;
       }
 
       const name = String(msg.name || '').trim().slice(0, 30) || 'طالب';
+
+      // كلمة سر الغرفة (لو المعلم حطها)
+      if (msg.role !== 'teacher' && room.password && String(msg.password || '') !== room.password) {
+        send(ws, { type: 'error', message: 'room_password' });
+        return;
+      }
 
       // قفل الدخول: الطلاب الجدد ممنوعين، والمعلم يدخل عادي
       if (msg.role !== 'teacher' && room.closed && !room.students.has(String(msg.clientId || ''))) {
@@ -420,6 +435,19 @@ wss.on('connection', (ws) => {
         y: Math.min(1, Math.max(0, y)),
         name: ws.role === 'teacher' ? 'المعلم' : (student ? student.name : 'طالب')
       }, ws);
+      return;
+    }
+
+    // ---- كلمة سر الغرفة ----
+    if (msg.type === 'set-password' && ws.role === 'teacher') {
+      room.password = String(msg.password || '').slice(0, 30);
+      send(ws, { type: 'password-set', hasPassword: Boolean(room.password) });
+      return;
+    }
+
+    // ---- سجل محاولات الدخول الفاشلة ----
+    if (msg.type === 'get-attempts' && ws.role === 'teacher') {
+      send(ws, { type: 'attempts', list: failedAttempts.slice(-20) });
       return;
     }
 

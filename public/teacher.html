@@ -175,11 +175,17 @@
         <h2>قائمة الحضور</h2>
         <p class="hint">تُبنى تلقائيًا من الطلاب الذين دخلوا الغرفة. يمكنك تصديرها كملف CSV يفتح في إكسل.</p>
         <div id="raisedBox" class="notice info" hidden></div>
+        <div id="attemptsBox" class="notice info" hidden></div>
         <div id="attendanceList"><p class="small">لا يوجد طلاب بعد.</p></div>
         <div class="btn-row" style="margin-top:14px">
           <button class="btn ghost" id="pickStudent">اختيار طالب عشوائي</button>
           <button class="btn ghost" id="copySummary">نسخ ملخص الحصة</button>
           <label class="check" style="margin-right:auto"><input type="checkbox" id="closeRoom"> قفل الدخول بعد بدء الحصة</label>
+        </div>
+        <div class="tools" style="margin-top:10px">
+          <input type="text" id="roomPassword" maxlength="30" placeholder="كلمة سر الغرفة (اختياري)" style="flex:1;min-width:180px">
+          <button class="tool-btn" id="savePassword">حفظ كلمة السر</button>
+          <button class="tool-btn" id="showAttempts">سجل محاولات الدخول</button>
           <button class="btn secondary" id="exportCsv">تصدير CSV</button>
         </div>
       </div>

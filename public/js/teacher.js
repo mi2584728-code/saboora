@@ -593,6 +593,18 @@ document.getElementById('pickStudent').addEventListener('click', () => {
   alert('دور الطالب: ' + pick.name);
 });
 
+// كلمة سر الغرفة
+document.getElementById('savePassword').addEventListener('click', () => {
+  const value = document.getElementById('roomPassword').value.trim();
+  send({ type: 'set-password', password: value });
+  showStatus(value ? 'تم حفظ كلمة السر. الطلاب لازم يكتبوها.' : 'تم إلغاء كلمة السر.');
+});
+
+// سجل محاولات الدخول
+document.getElementById('showAttempts').addEventListener('click', () => {
+  send({ type: 'get-attempts' });
+});
+
 // قفل الدخول بعد بدء الحصة
 document.getElementById('closeRoom').addEventListener('change', (event) => {
   send({ type: 'close-room', closed: event.target.checked });
@@ -752,6 +764,24 @@ function connect() {
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
         if (msg.history) renderHistory(msg.history);
         break;
+
+      case 'password-set':
+        showStatus(msg.hasPassword ? 'الغرفة بقت بكلمة سر.' : 'كلمة السر اتلغت.');
+        break;
+
+      case 'attempts': {
+        const box = document.getElementById('attemptsBox');
+        if (!msg.list || !msg.list.length) {
+          box.hidden = false;
+          box.textContent = 'لا توجد محاولات دخول بكود غلط.';
+        } else {
+          box.hidden = false;
+          box.innerHTML = '<strong>محاولات دخول بكود غلط:</strong><br>' + msg.list.map((a) =>
+            escapeHtml(a.code) + ' — ' + new Date(a.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+          ).join('<br>');
+        }
+        break;
+      }
 
       case 'room-closed':
         document.getElementById('closeRoom').checked = Boolean(msg.closed);

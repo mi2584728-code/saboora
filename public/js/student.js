@@ -6,6 +6,7 @@
 const params = new URLSearchParams(location.search);
 const code = (params.get('code') || '').toUpperCase();
 const name = (params.get('name') || localStorage.getItem('studentName') || '').trim();
+const roomPassword = (params.get('pass') || '').trim();
 
 const studentNameEl = document.getElementById('studentName');
 const codeChip = document.getElementById('codeChip');
@@ -250,7 +251,7 @@ function connect() {
   socket = new WebSocket(protocol + '//' + location.host + '/ws');
 
   socket.addEventListener('open', () => {
-    send({ type: 'join', role: 'student', code, name: name || 'طالب', clientId });
+    send({ type: 'join', role: 'student', code, name: name || 'طالب', clientId, password: roomPassword });
     errorBox.hidden = true;
   });
 
@@ -351,6 +352,9 @@ function connect() {
         break;
 
       case 'error':
+        if (msg.message === 'room_password') {
+          showError('الغرفة محتاجة كلمة سر. ارجع للصفحة الرئيسية واكتب كلمة السر مع الكود.');
+        }
         if (msg.message === 'room_closed') {
           showError('الحصة بدأت والدخول مقفول. اطلب من المعلم يفتح الدخول.');
         }

@@ -38,6 +38,9 @@
       <label for="code">كود الغرفة</label>
       <input type="text" id="code" inputmode="text" autocapitalize="characters"
              autocomplete="off" maxlength="6" placeholder="مثال: K7M2Q">
+      <label for="pass">كلمة سر الغرفة (لو المعلم حطها)</label>
+      <input type="text" id="pass" maxlength="30" autocomplete="off" placeholder="اتركها فاضية لو مفيش">
+
       <label for="name">اسمك</label>
       <input type="text" id="name" maxlength="30" autocomplete="name" placeholder="اكتب اسمك">
       <button class="btn ok" id="joinRoom">دخول الفصل</button>
@@ -103,8 +106,10 @@
       }
 
       localStorage.setItem('studentName', name);
+      const pass = (document.getElementById('pass')?.value || '').trim();
       location.href = '/student.html?code=' + encodeURIComponent(code) +
-                      '&name=' + encodeURIComponent(name);
+                      '&name=' + encodeURIComponent(name) +
+                      '&pass=' + encodeURIComponent(pass);
     }
 
     joinBtn.addEventListener('click', goToStudent);

@@ -23,8 +23,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // المعلم يفتح الدخول والطالب يدخل بعد إعادة التحميل
   await t.click('#closeRoom');
   await sleep(500);
-  await s.goto(BASE + '/student.html?code=' + code + '&name=' + encodeURIComponent('طارق'), { waitUntil: 'networkidle2' });
-  await sleep(1500);
+  const s2 = await b.newPage();
+  await s2.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await s2.goto(BASE + '/student.html?code=' + code + '&name=' + encodeURIComponent('طارق'), { waitUntil: 'domcontentloaded' });
+  await sleep(1800);
   const attendee = await t.$$eval('#attendanceList .attendee', (els) => els.map((e) => e.textContent).join(' '));
   check('student can join after the room is reopened', attendee.includes('طارق'), attendee.slice(0, 60));
   await b.close();
