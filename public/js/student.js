@@ -197,7 +197,7 @@ function setReadOnly(on) {
 
 // أحداث الشبكة من المتصفح نفسه: أسرع من انتظار قطع الـWebSocket
 window.addEventListener('offline', () => setReadOnly(true));
-window.addEventListener('online', () => setReadOnly(false));
+window.addEventListener('online', () => setReadOnly(!navigator.onLine));
 
 // إعدادات العرض: تباين عالي وخط كبير (محفوظة على الجهاز)
 function applyViewSettings() {
@@ -416,7 +416,8 @@ function connect() {
   socket = new WebSocket(protocol + '//' + location.host + '/ws');
 
   socket.addEventListener('open', () => {
-    setReadOnly(false);
+    // لو النت لسه واقع فعليًا، مانشيلش شريط القراءة فقط
+    setReadOnly(!navigator.onLine);
     send({ type: 'join', role: 'student', code, name: name || 'طالب', clientId, password: roomPassword });
     errorBox.hidden = true;
     startPingWatch();

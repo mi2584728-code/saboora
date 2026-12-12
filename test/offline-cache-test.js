@@ -38,8 +38,12 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
   // ٢) انقطاع ٣٠ ثانية ثم رجوع: السبورة ترجع زي ما هي
   await s.setOfflineMode(true);
   await sleep(1000);
-  const readOnly = await s.evaluate(() => document.body.classList.contains('read-only') || (document.getElementById('readOnlyBar') && !document.getElementById('readOnlyBar').hidden));
-  check('وضع القراءة فقط اشتغل وقت الانقطاع', Boolean(readOnly));
+  const roState = await s.evaluate(() => ({
+    cls: document.body.className,
+    onLine: navigator.onLine,
+    bar: document.getElementById('readOnlyBar') ? document.getElementById('readOnlyBar').hidden : 'no-bar'
+  }));
+  check('وضع القراءة فقط اشتغل وقت الانقطاع', String(roState.cls).includes('read-only') || roState.bar === false, JSON.stringify(roState));
   await sleep(29000);
   await s.setOfflineMode(false);
   await sleep(5000);
