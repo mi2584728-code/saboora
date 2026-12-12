@@ -1,7 +1,7 @@
 {
   "name": "live-classroom",
   "version": "1.0.0",
-  "description": "فصل مباشر: سبورة مشتركة + كويز مباشر + حضور",
+  "description": "سبورة: سبورة مشتركة + كويز مباشر + حضور",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
