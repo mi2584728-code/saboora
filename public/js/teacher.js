@@ -371,6 +371,29 @@ document.getElementById('startQueue').addEventListener('click', () => {
   sendQuiz(next);
 });
 
+// ---------- صفحات السبورة ----------
+let pageIndex = 0;
+let pageCount = 1;
+
+function renderPageLabel() {
+  document.getElementById('pageLabel').textContent = 'صفحة ' + (pageIndex + 1) + ' من ' + pageCount;
+}
+
+document.getElementById('prevPage').addEventListener('click', () => {
+  if (pageIndex <= 0) return;
+  send({ type: 'page-switch', index: pageIndex - 1 });
+});
+
+document.getElementById('nextPage').addEventListener('click', () => {
+  if (pageIndex >= pageCount - 1) return;
+  send({ type: 'page-switch', index: pageIndex + 1 });
+});
+
+document.getElementById('addPage').addEventListener('click', () => {
+  if (pageCount >= 20) return alert('٢٠ صفحة أقصى للغرفة الواحدة.');
+  send({ type: 'page-add' });
+});
+
 // ---------- خطة الحصة: شرح، كويز، تلخيص، واجب ----------
 function planKey() { return 'plan:' + code; }
 
@@ -1227,6 +1250,12 @@ function connect() {
       case 'draw-end': board.remoteEnd(msg.id); break;
       case 'item-add': board.addItem(msg.item); break;
       case 'item-delete': board.removeItem(msg.id); break;
+      case 'page':
+        pageIndex = msg.index;
+        pageCount = msg.count;
+        board.setStrokes(msg.strokes);
+        renderPageLabel();
+        break;
       case 'chat': renderChat(msg); break;
       case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y); break;
       case 'spotlight':

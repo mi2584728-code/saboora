@@ -63,6 +63,8 @@ function createRoom() {
     homework: '',             // واجب آخر الحصة
     summary: [],              // ملخص الحصة اللي اتبعت للطلبة
     chat: [],                 // آخر رسائل الدردشة
+    pageIndex: 0,             // صفحة السبورة الحالية
+    pages: null,              // صفحات السبورة (كل صفحة مصفوفة عناصر)
     events: [],               // سجل أحداث مختصر (للمعلم)
     closed: false,            // قفل الدخول بعد بدء الحصة
     password: '',             // كلمة سر اختيارية للغرفة
@@ -70,6 +72,8 @@ function createRoom() {
     quizHistory: [],          // كل الأسئلة اللي اتعرضت في الحصة
     scores: new Map()         // نتيجة كل طالب: إجابات صح
   };
+  // أول صفحة بتشاور على نفس مصفوفة العناصر، فأي رسم جديد بيتحفظ فيها تلقائيًا
+  room.pages = [room.strokes];
   rooms.set(code, room);
   return room;
 }
@@ -182,6 +186,8 @@ function sendState(ws, room) {
     type: 'state',
     code: room.code,
     strokes: room.strokes,
+    pageIndex: room.pageIndex,
+    pageCount: room.pages.length,
     grid: room.grid,
     locked: room.locked,
     announcement: room.announcement,
@@ -564,6 +570,36 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- صفحات السبورة: المعلم يقلب بينها ----
+    if (msg.type === 'page-switch' && ws.role === 'teacher') {
+      const index = Number(msg.index);
+      if (!Number.isInteger(index) || index < 0 || index >= room.pages.length) return;
+      room.pageIndex = index;
+      room.strokes = room.pages[index];
+      broadcast(room, {
+        type: 'page',
+        index: room.pageIndex,
+        count: room.pages.length,
+        strokes: room.strokes
+      });
+      return;
+    }
+
+    if (msg.type === 'page-add' && ws.role === 'teacher') {
+      if (room.pages.length >= 20) return; // ٢٠ صفحة كفاية لحصة
+      room.pages.push([]);
+      room.pageIndex = room.pages.length - 1;
+      room.strokes = room.pages[room.pageIndex];
+      room.events.push({ at: Date.now(), text: 'صفحة سبورة جديدة (' + room.pages.length + ')' });
+      broadcast(room, {
+        type: 'page',
+        index: room.pageIndex,
+        count: room.pages.length,
+        strokes: room.strokes
+      });
+      return;
+    }
+
     // ---- دردشة قصيرة جوه الغرفة ----
     if (msg.type === 'chat') {
       const text = String(msg.text || '').trim().slice(0, 200);
@@ -646,6 +682,7 @@ wss.on('connection', (ws) => {
           pages: room.pages ? undefined : undefined,
           itemsCount: room.strokes.length,
           strokes: room.strokes,
+          pages: room.pages,
           quizHistory: room.quizHistory,
           attempts: failedAttempts.slice(-50),
           events: room.events.slice(-50)

@@ -421,6 +421,10 @@ function connect() {
         break;
 
       // ---- الكويز ----
+      case 'page':
+        board.setStrokes(msg.strokes);
+        document.getElementById('boardHint').textContent = 'السبورة تظهر لك مباشرة. صفحة ' + (msg.index + 1) + ' من ' + msg.count + '.';
+        break;
       case 'chat': renderChat(msg); break;
       case 'summary':
         showSummary(msg.points);
