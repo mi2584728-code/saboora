@@ -455,7 +455,8 @@ function renderReport(scores, history) {
     })[0];
     const avg = Math.round(history.reduce((sum, q) => sum + (q.avgSeconds || 0), 0) / history.length);
     html += '<p class="small" style="margin-top:10px">أصعب سؤال: ' + escapeHtml(hardest.text) +
-      ' — متوسط زمن الإجابة: ' + avg + ' ثانية.</p>';
+      ' — متوسط زمن الإجابة: ' + avg + ' ثانية.</p>' +
+      '<p class="small">اقتراح: أعد شرح «' + escapeHtml(hardest.text) + '» قبل الحصة الجاية.</p>';
   }
   box.innerHTML = html;
 }
@@ -588,7 +589,10 @@ function renderAttendance() {
       dmBtn.style.marginRight = '6px';
       dmBtn.addEventListener('click', () => {
         const text = prompt('رسالة خاصة لـ ' + student.name + ':');
-        if (text && text.trim()) send({ type: 'dm', id: student.id, text: text.trim() });
+        if (text && text.trim()) {
+          send({ type: 'dm', id: student.id, text: text.trim() });
+          logSent('رسالة لـ ' + student.name + ': ' + text.trim());
+        }
       });
       const kickBtn = document.createElement('button');
       kickBtn.className = 'tool-btn';
@@ -620,11 +624,27 @@ function renderRaised() {
   box.textContent = 'أيادٍ مرفوعة: ' + raised.map((s) => s.name).join('، ');
 }
 
+// رسائل جاهزة + سجل الرسائل المرسلة
+const sentMessages = [];
+
+function logSent(text) {
+  sentMessages.unshift(new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' — ' + text);
+  const box = document.getElementById('sentLog');
+  if (box) box.innerHTML = sentMessages.slice(0, 5).map((m) => '<div>' + escapeHtml(m) + '</div>').join('');
+}
+
+document.getElementById('useTemplate').addEventListener('click', () => {
+  const value = document.getElementById('templateSelect').value;
+  if (!value) return;
+  document.getElementById('announceText').value = value;
+});
+
 // إعلان للطلاب
 document.getElementById('sendAnnounce').addEventListener('click', () => {
   const text = document.getElementById('announceText').value.trim();
   if (!text) return;
   send({ type: 'announce', text });
+  logSent('إعلان: ' + text);
   showStatus('تم إرسال الإعلان للطلاب.');
 });
 

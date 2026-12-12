@@ -34,10 +34,21 @@
     <div class="card" style="padding:14px">
       <label for="announceText" style="margin-top:0">إعلان للطلاب (يظهر مثبتًا عندهم)</label>
       <input type="text" id="announceText" maxlength="300" placeholder="مثال: الواجب صفحة ٤٢">
+      <div class="tools" style="margin-top:10px">
+        <select id="templateSelect" style="flex:1;min-width:160px">
+          <option value="">رسائل جاهزة…</option>
+          <option value="الواجب: صفحة ٤٢، تمرين ١ و٢">الواجب</option>
+          <option value="باقي ٥ دقايق على نهاية الحصة">تنبيه نهاية الحصة</option>
+          <option value="الامتحان الأسبوع القادم في الفصل الثالث">تنبيه امتحان</option>
+          <option value="راجعوا السؤال الأخير قبل الحصة الجاية">متابعة</option>
+        </select>
+        <button class="tool-btn" id="useTemplate">استخدام</button>
+      </div>
       <div class="btn-row" style="margin-top:10px">
         <button class="btn ghost" id="sendAnnounce">إرسال الإعلان</button>
         <button class="btn ghost" id="clearAnnounce">مسح الإعلان</button>
       </div>
+      <div class="small" id="sentLog" style="margin-top:8px"></div>
     </div>
     <div class="notice error" id="errorBox" hidden></div>
 
