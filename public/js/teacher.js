@@ -543,6 +543,80 @@ document.getElementById('addPage').addEventListener('click', () => {
   send({ type: 'page-add' });
 });
 
+// ---------- أرشيف الحصص (محفوظ في متصفح المعلم) ----------
+function readArchive() {
+  try { return JSON.parse(localStorage.getItem('sessionArchive') || '[]'); } catch { return []; }
+}
+
+function writeArchive(list) {
+  localStorage.setItem('sessionArchive', JSON.stringify(list.slice(-20)));
+  renderArchive();
+}
+
+function currentStudents() {
+  // أول span في كل صف هو اسم الطالب (الباقي أزمنة وأزرار)
+  return [...document.querySelectorAll('#attendanceList .attendee')].map((el) => {
+    const first = el.querySelector('span');
+    return (first ? first.textContent : el.textContent).trim();
+  }).filter(Boolean);
+}
+
+document.getElementById('saveSession').addEventListener('click', () => {
+  const entry = {
+    code,
+    at: new Date().toISOString(),
+    students: currentStudents(),
+    questions: lastHistory.map((q) => ({ text: q.text, answered: q.answered, correct: q.correctCount })),
+    notes: document.getElementById('teacherNotes').value.trim(),
+    homework: document.getElementById('homeworkText').value.trim()
+  };
+  if (!entry.students.length && !entry.questions.length) {
+    return alert('مفيش طلاب ولا أسئلة عشان نحفظهم.');
+  }
+  const list = readArchive();
+  list.push(entry);
+  writeArchive(list);
+  alert('الحصة اتحفظت في الأرشيف.');
+});
+
+document.getElementById('clearArchive').addEventListener('click', () => {
+  if (!confirm('تمسح كل أرشيف الحصص من الجهاز؟')) return;
+  writeArchive([]);
+});
+
+function renderArchive() {
+  const box = document.getElementById('archiveList');
+  if (!box) return;
+  const query = (document.getElementById('archiveSearch').value || '').trim();
+  const list = readArchive().slice().reverse();
+
+  const filtered = !query ? list : list.filter((entry) =>
+    entry.code.includes(query.toUpperCase()) ||
+    (entry.students || []).some((name) => name.includes(query)) ||
+    (entry.questions || []).some((q) => (q.text || '').includes(query))
+  );
+
+  if (!filtered.length) {
+    box.innerHTML = '<p class="small">مفيش حصص محفوظة' + (query ? ' تطابق البحث' : '') + '.</p>';
+    return;
+  }
+
+  box.innerHTML = filtered.map((entry, i) => {
+    const date = new Date(entry.at).toLocaleString('ar-EG');
+    const names = (entry.students || []).join('، ');
+    return '<details style="margin:6px 0"><summary>' + date + ' — غرفة ' + entry.code +
+      ' — ' + (entry.students || []).length + ' طالب</summary>' +
+      '<p>الطلاب: ' + (names || 'لا يوجد') + '</p>' +
+      '<p>الأسئلة: ' + (entry.questions || []).map((q) => q.text + ' (' + q.correct + '/' + q.answered + ')').join(' — ') + '</p>' +
+      (entry.notes ? '<p>ملاحظات: ' + entry.notes + '</p>' : '') +
+      (entry.homework ? '<p>واجب: ' + entry.homework + '</p>' : '') +
+      '</details>';
+  }).join('');
+}
+
+document.getElementById('archiveSearch').addEventListener('input', renderArchive);
+renderArchive();
+
 // ---------- خطة الحصة: شرح، كويز، تلخيص، واجب ----------
 function planKey() { return 'plan:' + code; }
 
