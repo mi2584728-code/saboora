@@ -93,6 +93,27 @@ document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
 
 document.getElementById('studentUndo').addEventListener('click', () => send({ type: 'undo' }));
 
+// وضع القراءة فقط: لما النت يقطع، السبورة تفضل معروضة لكن الرسم والإجابة متوقفين
+function setReadOnly(on) {
+  document.body.classList.toggle('read-only', on);
+  let bar = document.getElementById('readOnlyBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'readOnlyBar';
+    bar.className = 'notice error';
+    bar.style.position = 'sticky';
+    bar.style.top = '0';
+    bar.style.zIndex = '50';
+    document.querySelector('main').prepend(bar);
+  }
+  bar.textContent = 'وضع القراءة فقط: الاتصال مقطوع، بنحاول نرجع.';
+  bar.hidden = !on;
+}
+
+// أحداث الشبكة من المتصفح نفسه: أسرع من انتظار قطع الـWebSocket
+window.addEventListener('offline', () => setReadOnly(true));
+window.addEventListener('online', () => setReadOnly(false));
+
 // إعدادات العرض: تباين عالي وخط كبير (محفوظة على الجهاز)
 function applyViewSettings() {
   const contrast = localStorage.getItem('viewContrast') === '1';
@@ -301,6 +322,7 @@ function connect() {
   socket = new WebSocket(protocol + '//' + location.host + '/ws');
 
   socket.addEventListener('open', () => {
+    setReadOnly(false);
     send({ type: 'join', role: 'student', code, name: name || 'طالب', clientId, password: roomPassword });
     errorBox.hidden = true;
   });
@@ -378,6 +400,9 @@ function connect() {
         currentQuiz = null;
         myAnswer = null;
         renderQuiz();
+        if (msg.stats) {
+          showStatus('ملخصك: ' + msg.stats.correct + ' صح من ' + msg.stats.answered + ' سؤال جاوبت عليهم.');
+        }
         break;
 
       case 'dm':
@@ -418,6 +443,7 @@ function connect() {
   socket.addEventListener('close', () => {
     if (kicked) return; // لو المعلم طرده مش بنحاول ندخله تاني
     showStatus('انقطع الاتصال… نحاول إعادة الاتصال.');
+    setReadOnly(true);
     setTimeout(connect, 2000);
   });
 }

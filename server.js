@@ -625,8 +625,24 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'quiz-end' && ws.role === 'teacher') {
+      const quiz = room.quiz;
+      // كل طالب ياخد ملخصه هو (كام سؤال جاوب وكام صح) من السؤال الحالي
+      for (const student of room.students.values()) {
+        if (!student.socket) continue;
+        let answered = 0;
+        let correct = 0;
+        if (quiz && quiz.answers.has(student.id)) {
+          answered = 1;
+          const answer = quiz.answers.get(student.id);
+          const isCorrect = quiz.kind === 'short'
+            ? String(answer).trim() === String(quiz.options[quiz.correct] || '').trim()
+            : answer === quiz.correct;
+          if (isCorrect) correct = 1;
+        }
+        send(student.socket, { type: 'quiz-end', stats: { correct, answered } });
+      }
       room.quiz = null;
-      broadcast(room, { type: 'quiz-end' });
+      send(ws, { type: 'quiz-end' });
       return;
     }
 
