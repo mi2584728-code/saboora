@@ -1,0 +1,229 @@
+// ============================================================
+// صفحة الطالب
+// تدخل الغرفة بالكود والاسم، وتستقبل رسم المعلم والأسئلة مباشرة.
+// ============================================================
+
+const params = new URLSearchParams(location.search);
+const code = (params.get('code') || '').toUpperCase();
+const name = (params.get('name') || localStorage.getItem('studentName') || '').trim();
+
+const studentNameEl = document.getElementById('studentName');
+const codeChip = document.getElementById('codeChip');
+const statusBox = document.getElementById('statusBox');
+const errorBox = document.getElementById('errorBox');
+const quizBadge = document.getElementById('quizBadge');
+const quizEmpty = document.getElementById('quizEmpty');
+const quizCard = document.getElementById('quizCard');
+const quizQuestion = document.getElementById('quizQuestion');
+const quizOptions = document.getElementById('quizOptions');
+const quizFeedback = document.getElementById('quizFeedback');
+const boardHint = document.getElementById('boardHint');
+
+// معرّف ثابت لهذا الجهاز داخل هذه الغرفة، حتى لا يتكرر الاسم في الحضور
+const storageKey = 'studentId:' + code;
+let clientId = sessionStorage.getItem(storageKey);
+if (!clientId) {
+  clientId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  sessionStorage.setItem(storageKey, clientId);
+}
+
+let socket = null;
+let allowDraw = false;
+let myAnswer = null;
+let currentQuiz = null;
+
+studentNameEl.textContent = name || 'طالب';
+codeChip.textContent = code || '—';
+
+// ---------- التبويبات ----------
+
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.panel).classList.add('active');
+    if (tab.dataset.panel === 'quizPanel') quizBadge.hidden = true;
+  });
+});
+
+// ---------- السبورة ----------
+
+const board = new Board(document.getElementById('board'), {
+  canDraw: () => allowDraw, // الطالب يرسم فقط إذا سمح المعلم
+  onStrokeStart: (stroke) => send({ type: 'draw-start', stroke }),
+  onStrokeMove: (id, points) => send({ type: 'draw-move', id, points }),
+  onStrokeEnd: (id) => send({ type: 'draw-end', id })
+});
+
+// ---------- الكويز ----------
+
+function renderQuiz() {
+  if (!currentQuiz) {
+    quizCard.hidden = true;
+    quizEmpty.hidden = false;
+    return;
+  }
+
+  quizEmpty.hidden = true;
+  quizCard.hidden = false;
+  quizQuestion.textContent = currentQuiz.text;
+  quizOptions.innerHTML = '';
+
+  currentQuiz.options.forEach((optionText, index) => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.textContent = optionText;
+    btn.dataset.index = index;
+
+    if (myAnswer === index) btn.classList.add('selected');
+    if (currentQuiz.revealed) {
+      btn.disabled = true;
+      if (index === currentQuiz.correct) btn.classList.add('correct');
+      else if (myAnswer === index) btn.classList.add('wrong');
+    } else if (myAnswer !== null) {
+      btn.disabled = true; // إجابة واحدة فقط
+    }
+
+    btn.addEventListener('click', () => {
+      if (myAnswer !== null || currentQuiz.revealed) return;
+      send({ type: 'quiz-answer', choice: index });
+    });
+
+    quizOptions.appendChild(btn);
+  });
+
+  if (currentQuiz.revealed) {
+    quizFeedback.hidden = false;
+    if (myAnswer === null) {
+      quizFeedback.className = 'notice info';
+      quizFeedback.textContent = 'لم تجب على هذا السؤال. الإجابة الصحيحة مميزة بالأخضر.';
+    } else if (myAnswer === currentQuiz.correct) {
+      quizFeedback.className = 'notice ok';
+      quizFeedback.textContent = 'إجابة صحيحة ✅';
+    } else {
+      quizFeedback.className = 'notice error';
+      quizFeedback.textContent = 'إجابة غير صحيحة. الإجابة الصحيحة مميزة بالأخضر.';
+    }
+  } else if (myAnswer !== null) {
+    quizFeedback.hidden = false;
+    quizFeedback.className = 'notice info';
+    quizFeedback.textContent = 'تم إرسال إجابتك. انتظر بقية الطلاب.';
+  } else {
+    quizFeedback.hidden = true;
+  }
+}
+
+// ---------- الاتصال ----------
+
+function send(message) {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(message));
+  }
+}
+
+function showStatus(text) {
+  statusBox.textContent = text;
+  statusBox.hidden = false;
+  clearTimeout(showStatus.timer);
+  showStatus.timer = setTimeout(() => { statusBox.hidden = true; }, 3000);
+}
+
+function showError(text) {
+  errorBox.textContent = text;
+  errorBox.hidden = false;
+}
+
+function connect() {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  socket = new WebSocket(protocol + '//' + location.host + '/ws');
+
+  socket.addEventListener('open', () => {
+    send({ type: 'join', role: 'student', code, name: name || 'طالب', clientId });
+    errorBox.hidden = true;
+  });
+
+  socket.addEventListener('message', (event) => {
+    const msg = JSON.parse(event.data);
+
+    switch (msg.type) {
+      case 'joined':
+        showStatus('أنت داخل الفصل الآن.');
+        break;
+
+      case 'state':
+        board.setStrokes(msg.strokes || []);
+        setDrawPermission(msg.allowStudentDraw);
+        currentQuiz = msg.quiz
+          ? { text: msg.quiz.text, options: msg.quiz.options, revealed: msg.quiz.revealed, correct: msg.quiz.correct }
+          : null;
+        myAnswer = msg.quiz ? msg.quiz.myAnswer : null;
+        renderQuiz();
+        break;
+
+      // ---- السبورة ----
+      case 'draw-start': board.remoteStart(msg.stroke); break;
+      case 'draw-move': board.remoteMove(msg.id, msg.points); break;
+      case 'draw-end': board.remoteEnd(msg.id); break;
+      case 'clear': board.clear(); break;
+      case 'redraw': board.setStrokes(msg.strokes); break;
+
+      case 'draw-permission':
+        setDrawPermission(msg.allow);
+        break;
+
+      // ---- الكويز ----
+      case 'quiz-start':
+        currentQuiz = { text: msg.text, options: msg.options, revealed: false, correct: null };
+        myAnswer = null;
+        renderQuiz();
+        quizBadge.hidden = false;
+        // ننبّه الطالب أن سؤالًا وصل
+        if (navigator.vibrate) navigator.vibrate(80);
+        break;
+
+      case 'quiz-answered':
+        myAnswer = msg.choice;
+        renderQuiz();
+        break;
+
+      case 'quiz-reveal':
+        if (currentQuiz) {
+          currentQuiz.revealed = true;
+          currentQuiz.correct = msg.correct;
+        }
+        renderQuiz();
+        break;
+
+      case 'quiz-end':
+        currentQuiz = null;
+        myAnswer = null;
+        renderQuiz();
+        break;
+
+      case 'error':
+        if (msg.message === 'room_not_found') {
+          showError('الكود غير صحيح أو الغرفة انتهت. رجع للصفحة الرئيسية واكتب الكود من جديد.');
+        }
+        break;
+    }
+  });
+
+  socket.addEventListener('close', () => {
+    showStatus('انقطع الاتصال… نحاول إعادة الاتصال.');
+    setTimeout(connect, 2000);
+  });
+}
+
+function setDrawPermission(allowed) {
+  allowDraw = Boolean(allowed);
+  boardHint.textContent = allowDraw
+    ? 'المعلم سمح لك بالرسم. ارسم بإصبعك على السبورة.'
+    : 'السبورة تظهر لك مباشرة. الرسم للمعلم فقط.';
+}
+
+if (!code) {
+  showError('لا يوجد كود في الرابط. ارجع للصفحة الرئيسية واكتب كود الغرفة.');
+} else {
+  connect();
+}

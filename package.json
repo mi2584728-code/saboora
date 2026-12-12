@@ -1,0 +1,15 @@
+{
+  "name": "live-classroom",
+  "version": "1.0.0",
+  "description": "فصل مباشر: سبورة مشتركة + كويز مباشر + حضور",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

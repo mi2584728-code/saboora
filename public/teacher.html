@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>غرفة المعلم — فصل مباشر</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <h1>غرفة المعلم</h1>
+    <span class="code-chip" id="codeChip">—</span>
+  </header>
+
+  <main class="wrap">
+
+    <div class="notice info" id="shareBox">
+      <div><strong>رابط الطالب:</strong></div>
+      <div class="mono small" id="studentLink" style="word-break:break-all">—</div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn ghost" id="copyLink" style="width:auto">نسخ الرابط</button>
+        <button class="btn ghost" id="copyCode" style="width:auto">نسخ الكود</button>
+      </div>
+    </div>
+
+    <div class="notice ok" id="statusBox" hidden></div>
+    <div class="notice error" id="errorBox" hidden></div>
+
+    <nav class="tabs">
+      <button class="tab active" data-panel="boardPanel">السبورة</button>
+      <button class="tab" data-panel="quizPanel">الكويز</button>
+      <button class="tab" data-panel="attendPanel">الحضور <span class="counter" id="attendCount">0</span></button>
+    </nav>
+
+    <!-- ================= السبورة ================= -->
+    <section class="panel active" id="boardPanel">
+      <div class="card">
+        <div class="tools">
+          <button class="swatch active" data-color="#111827" style="background:#111827"></button>
+          <button class="swatch" data-color="#dc2626" style="background:#dc2626"></button>
+          <button class="swatch" data-color="#2563eb" style="background:#2563eb"></button>
+          <button class="swatch" data-color="#16a34a" style="background:#16a34a"></button>
+          <button class="swatch" data-color="#f59e0b" style="background:#f59e0b"></button>
+
+          <button class="tool-btn active" data-size="4">رفيع</button>
+          <button class="tool-btn" data-size="10">متوسط</button>
+          <button class="tool-btn" data-size="22">عريض</button>
+          <button class="tool-btn" id="eraserBtn">ممحاة</button>
+        </div>
+
+        <div class="board-shell">
+          <canvas id="board"></canvas>
+        </div>
+
+        <div class="btn-row" style="margin-top:12px">
+          <button class="btn secondary" id="undoBtn">تراجع</button>
+          <button class="btn danger" id="clearBtn">مسح السبورة</button>
+        </div>
+
+        <label style="display:flex;align-items:center;gap:10px;margin-top:16px">
+          <input type="checkbox" id="allowDraw" style="width:20px;height:20px">
+          <span>السماح للطلاب بالرسم على السبورة</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- ================= الكويز ================= -->
+    <section class="panel" id="quizPanel">
+      <div class="card">
+        <h2>سؤال جديد</h2>
+        <p class="hint">اكتب السؤال والخيارات، حدّد الإجابة الصحيحة، ثم أرسله فيظهر على هواتف الطلاب.</p>
+
+        <label for="qText">نص السؤال</label>
+        <textarea id="qText" rows="2" placeholder="مثال: ما ناتج ٧ × ٨؟"></textarea>
+
+        <label>الخيارات</label>
+        <div id="optionsList">
+          <input type="text" class="opt" data-index="0" placeholder="الخيار الأول" style="margin-bottom:8px">
+          <input type="text" class="opt" data-index="1" placeholder="الخيار الثاني" style="margin-bottom:8px">
+          <input type="text" class="opt" data-index="2" placeholder="الخيار الثالث" style="margin-bottom:8px">
+          <input type="text" class="opt" data-index="3" placeholder="الخيار الرابع">
+        </div>
+
+        <label for="correctIndex">الإجابة الصحيحة</label>
+        <select id="correctIndex">
+          <option value="0">الخيار الأول</option>
+          <option value="1">الخيار الثاني</option>
+          <option value="2">الخيار الثالث</option>
+          <option value="3">الخيار الرابع</option>
+        </select>
+
+        <div class="btn-row" style="margin-top:14px">
+          <button class="btn" id="startQuiz">أرسل السؤال للطلاب</button>
+          <button class="btn ok" id="revealQuiz" disabled>أظهر الإجابة</button>
+          <button class="btn secondary" id="endQuiz" disabled>إنهاء السؤال</button>
+        </div>
+      </div>
+
+      <div class="card" id="liveResults" hidden>
+        <h2>النتائج المباشرة</h2>
+        <p class="hint" id="answeredLine">لم يجب أحد بعد.</p>
+        <div id="bars"></div>
+      </div>
+    </section>
+
+    <!-- ================= الحضور ================= -->
+    <section class="panel" id="attendPanel">
+      <div class="card">
+        <h2>قائمة الحضور</h2>
+        <p class="hint">تُبنى تلقائيًا من الطلاب الذين دخلوا الغرفة. يمكنك تصديرها كملف CSV يفتح في إكسل.</p>
+        <div id="attendanceList"><p class="small">لا يوجد طلاب بعد.</p></div>
+        <button class="btn secondary" id="exportCsv" style="margin-top:14px">تصدير CSV</button>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/js/board.js"></script>
+  <script src="/js/teacher.js"></script>
+</body>
+</html>

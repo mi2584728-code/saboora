@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>فصل مباشر — سبورة وكويز وحضور</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <h1>فصل مباشر</h1>
+    <span class="small" style="color:#cbd5e1">بدون تسجيل</span>
+  </header>
+
+  <main class="wrap">
+
+    <!-- المعلم: إنشاء غرفة والحصول على كود -->
+    <section class="card">
+      <h2>للمعلم</h2>
+      <p class="hint">
+        اضغط الزر لفتح غرفة جديدة، وسيظهر لك كود من خمسة أحرف.
+        اكتب الكود على السبورة أو أرسله للطلاب، ثم شارك رابط الطالب.
+      </p>
+      <button class="btn" id="createRoom">إنشاء غرفة جديدة</button>
+      <div id="createError" class="notice error" hidden></div>
+    </section>
+
+    <!-- الطالب: إدخال الكود -->
+    <section class="card">
+      <h2>للطالب</h2>
+      <p class="hint">اكتب الكود الذي أعطاه لك المعلم، ثم اسمك.</p>
+      <label for="code">كود الغرفة</label>
+      <input type="text" id="code" inputmode="text" autocapitalize="characters"
+             autocomplete="off" maxlength="6" placeholder="مثال: K7M2Q">
+      <label for="name">اسمك</label>
+      <input type="text" id="name" maxlength="30" autocomplete="name" placeholder="اكتب اسمك">
+      <button class="btn ok" id="joinRoom">دخول الفصل</button>
+      <div id="joinError" class="notice error" hidden></div>
+    </section>
+
+    <p class="small center" style="color:#94a3b8">
+      السبورة والكويز والحضور يعملون مباشرة بين المتصفحات.
+    </p>
+
+  </main>
+
+  <script>
+    // ---------- إنشاء غرفة (للمعلم) ----------
+    const createBtn = document.getElementById('createRoom');
+    const createError = document.getElementById('createError');
+
+    createBtn.addEventListener('click', async () => {
+      createBtn.disabled = true;
+      createBtn.textContent = 'جارٍ الإنشاء…';
+      createError.hidden = true;
+      try {
+        const res = await fetch('/api/rooms', { method: 'POST' });
+        if (!res.ok) throw new Error('فشل إنشاء الغرفة');
+        const data = await res.json();
+        // ننقل المعلم إلى صفحته مع الكود
+        location.href = '/teacher.html?code=' + encodeURIComponent(data.code);
+      } catch (err) {
+        createError.textContent = 'تعذر إنشاء الغرفة. تأكد من الاتصال ثم أعد المحاولة.';
+        createError.hidden = false;
+        createBtn.disabled = false;
+        createBtn.textContent = 'إنشاء غرفة جديدة';
+      }
+    });
+
+    // ---------- دخول الطالب ----------
+    const codeInput = document.getElementById('code');
+    const nameInput = document.getElementById('name');
+    const joinBtn = document.getElementById('joinRoom');
+    const joinError = document.getElementById('joinError');
+
+    // إذا جاء الطالب من رابط فيه كود جاهز
+    const params = new URLSearchParams(location.search);
+    if (params.get('code')) codeInput.value = params.get('code').toUpperCase();
+
+    // نتذكر اسم الطالب على هذا الجهاز حتى لا يكتبه كل مرة
+    const savedName = localStorage.getItem('studentName');
+    if (savedName) nameInput.value = savedName;
+
+    function goToStudent() {
+      const code = codeInput.value.trim().toUpperCase();
+      const name = nameInput.value.trim();
+
+      if (code.length < 4) {
+        joinError.textContent = 'اكتب كود الغرفة أولًا (خمسة أحرف).';
+        joinError.hidden = false;
+        return;
+      }
+      if (!name) {
+        joinError.textContent = 'اكتب اسمك حتى يظهر في قائمة الحضور.';
+        joinError.hidden = false;
+        return;
+      }
+
+      localStorage.setItem('studentName', name);
+      location.href = '/student.html?code=' + encodeURIComponent(code) +
+                      '&name=' + encodeURIComponent(name);
+    }
+
+    joinBtn.addEventListener('click', goToStudent);
+    nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') goToStudent(); });
+    codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.focus(); });
+  </script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>الفصل — فصل مباشر</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <h1 id="studentName">طالب</h1>
+    <span class="code-chip" id="codeChip">—</span>
+  </header>
+
+  <main class="wrap">
+
+    <div class="notice ok" id="statusBox" hidden></div>
+    <div class="notice error" id="errorBox" hidden></div>
+
+    <nav class="tabs">
+      <button class="tab active" data-panel="boardPanel">السبورة</button>
+      <button class="tab" data-panel="quizPanel">الكويز <span class="counter" id="quizBadge" hidden>جديد</span></button>
+    </nav>
+
+    <!-- ================= السبورة ================= -->
+    <section class="panel active" id="boardPanel">
+      <div class="card">
+        <p class="hint" id="boardHint">السبورة تظهر لك مباشرة. الرسم للمعلم فقط.</p>
+        <div class="board-shell">
+          <canvas id="board"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= الكويز ================= -->
+    <section class="panel" id="quizPanel">
+      <div class="card" id="quizEmpty">
+        <h2>لا يوجد سؤال الآن</h2>
+        <p class="hint">انتظر حتى يرسل المعلم سؤالًا، سيظهر هنا تلقائيًا.</p>
+      </div>
+
+      <div class="card" id="quizCard" hidden>
+        <h2 id="quizQuestion">—</h2>
+        <div id="quizOptions"></div>
+        <div class="notice info" id="quizFeedback" hidden></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="/js/board.js"></script>
+  <script src="/js/student.js"></script>
+</body>
+</html>

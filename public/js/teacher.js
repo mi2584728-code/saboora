@@ -1,0 +1,380 @@
+// ============================================================
+// صفحة المعلم
+// تفتح اتصال WebSocket مع الخادم، وترسل الرسم والأسئلة،
+// وتستقبل الحضور وعدد الإجابات لحظة بلحظة.
+// ============================================================
+
+const code = (new URLSearchParams(location.search).get('code') || '').toUpperCase();
+
+const codeChip = document.getElementById('codeChip');
+const studentLinkEl = document.getElementById('studentLink');
+const statusBox = document.getElementById('statusBox');
+const errorBox = document.getElementById('errorBox');
+const attendCount = document.getElementById('attendCount');
+const attendanceList = document.getElementById('attendanceList');
+
+let socket = null;
+let students = [];       // قائمة الحضور الحالية
+let currentQuiz = null;  // السؤال المعروض الآن
+
+// ---------- التبويبات ----------
+
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.panel).classList.add('active');
+  });
+});
+
+// ---------- السبورة ----------
+
+const board = new Board(document.getElementById('board'), {
+  canDraw: () => true, // المعلم يرسم دائمًا
+  onStrokeStart: (stroke) => send({ type: 'draw-start', stroke }),
+  onStrokeMove: (id, points) => send({ type: 'draw-move', id, points }),
+  onStrokeEnd: (id) => send({ type: 'draw-end', id })
+});
+
+document.querySelectorAll('.swatch').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.swatch').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('eraserBtn').classList.remove('active');
+    board.setColor(btn.dataset.color);
+    // نختار سُمكًا مناسبًا للون بعد الممحاة
+    board.setSize(Number(document.querySelector('.tool-btn.active[data-size]')?.dataset.size || 4));
+  });
+});
+
+document.querySelectorAll('.tool-btn[data-size]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tool-btn[data-size]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('eraserBtn').classList.remove('active');
+    board.setSize(Number(btn.dataset.size));
+  });
+});
+
+document.getElementById('eraserBtn').addEventListener('click', (event) => {
+  const btn = event.currentTarget;
+  btn.classList.toggle('active');
+  board.setTool(btn.classList.contains('active') ? 'eraser' : 'pen');
+  if (btn.classList.contains('active')) board.setSize(22);
+});
+
+document.getElementById('undoBtn').addEventListener('click', () => {
+  board.strokes.pop();
+  board.redraw();
+  send({ type: 'undo' });
+});
+
+document.getElementById('clearBtn').addEventListener('click', () => {
+  if (!confirm('هل تريد مسح السبورة عند الجميع؟')) return;
+  board.clear();
+  send({ type: 'clear' });
+});
+
+document.getElementById('allowDraw').addEventListener('change', (event) => {
+  send({ type: 'set-draw', allow: event.target.checked });
+  showStatus(event.target.checked
+    ? 'الطلاب يمكنهم الرسم الآن.'
+    : 'الرسم مقصور على المعلم.');
+});
+
+// ---------- الكويز ----------
+
+const qText = document.getElementById('qText');
+const correctIndex = document.getElementById('correctIndex');
+const startQuizBtn = document.getElementById('startQuiz');
+const revealBtn = document.getElementById('revealQuiz');
+const endQuizBtn = document.getElementById('endQuiz');
+const liveResults = document.getElementById('liveResults');
+const barsEl = document.getElementById('bars');
+const answeredLine = document.getElementById('answeredLine');
+
+startQuizBtn.addEventListener('click', () => {
+  const text = qText.value.trim();
+  const inputs = [...document.querySelectorAll('.opt')];
+  const filled = inputs
+    .map((input, index) => ({ text: input.value.trim(), index }))
+    .filter((o) => o.text.length > 0);
+
+  if (!text) return alert('اكتب نص السؤال أولًا.');
+  if (filled.length < 2) return alert('اكتب خيارين على الأقل.');
+
+  const chosen = Number(correctIndex.value);
+  const correctPosition = filled.findIndex((o) => o.index === chosen);
+  if (correctPosition === -1) return alert('الإجابة الصحيحة يجب أن تكون خيارًا مكتوبًا.');
+
+  send({
+    type: 'quiz-start',
+    text,
+    options: filled.map((o) => o.text),
+    correct: correctPosition
+  });
+
+  startQuizBtn.disabled = true;
+  revealBtn.disabled = false;
+  endQuizBtn.disabled = false;
+  liveResults.hidden = false;
+});
+
+revealBtn.addEventListener('click', () => {
+  send({ type: 'quiz-reveal' });
+  revealBtn.disabled = true;
+});
+
+endQuizBtn.addEventListener('click', () => {
+  send({ type: 'quiz-end' });
+  resetQuizUI();
+});
+
+function resetQuizUI() {
+  startQuizBtn.disabled = false;
+  revealBtn.disabled = true;
+  endQuizBtn.disabled = true;
+  liveResults.hidden = true;
+  barsEl.innerHTML = '';
+  answeredLine.textContent = 'لم يجب أحد بعد.';
+  qText.value = '';
+  document.querySelectorAll('.opt').forEach((i) => { i.value = ''; });
+  currentQuiz = null;
+}
+
+// رسم أعمدة النتائج: عمود لكل خيار، وطوله بنسبة عدد الإجابات
+function renderResults(counts, totalAnswered, revealed, correct) {
+  const labels = currentQuiz ? currentQuiz.options : [];
+  const max = Math.max(1, ...counts);
+  barsEl.innerHTML = '';
+
+  counts.forEach((count, index) => {
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+
+    const label = document.createElement('div');
+    label.className = 'bar-label';
+    const isCorrect = revealed && correct === index;
+    label.innerHTML = '<span>' + escapeHtml(labels[index] || ('خيار ' + (index + 1))) +
+      (isCorrect ? ' ✅' : '') + '</span><span>' + count + '</span>';
+
+    const track = document.createElement('div');
+    track.className = 'bar-track';
+    const fill = document.createElement('div');
+    fill.className = 'bar-fill' + (isCorrect ? ' correct' : '');
+    fill.style.width = Math.round((count / max) * 100) + '%';
+
+    track.appendChild(fill);
+    row.appendChild(label);
+    row.appendChild(track);
+    barsEl.appendChild(row);
+  });
+
+  answeredLine.textContent = totalAnswered === 0
+    ? 'لم يجب أحد بعد.'
+    : 'أجاب ' + totalAnswered + ' من ' + students.filter((s) => s.connected).length + ' طالبًا متصلًا.';
+}
+
+// ---------- الحضور ----------
+
+function renderAttendance() {
+  attendCount.textContent = students.length;
+
+  if (students.length === 0) {
+    attendanceList.innerHTML = '<p class="small">لا يوجد طلاب بعد.</p>';
+    return;
+  }
+
+  attendanceList.innerHTML = '';
+  students
+    .slice()
+    .sort((a, b) => a.joinedAt - b.joinedAt)
+    .forEach((student) => {
+      const row = document.createElement('div');
+      row.className = 'attendee';
+      const time = new Date(student.joinedAt).toLocaleTimeString('ar-EG', {
+        hour: '2-digit', minute: '2-digit'
+      });
+      row.innerHTML =
+        '<span><span class="dot ' + (student.connected ? 'on' : 'off') + '"></span>' +
+        escapeHtml(student.name) + '</span>' +
+        '<span class="small">' + time + (student.connected ? '' : ' — خرج') + '</span>';
+      attendanceList.appendChild(row);
+    });
+}
+
+document.getElementById('exportCsv').addEventListener('click', () => {
+  if (students.length === 0) return alert('لا يوجد طلاب لتصديرهم.');
+
+  const rows = [['الاسم', 'وقت الدخول', 'الحالة']];
+  students
+    .slice()
+    .sort((a, b) => a.joinedAt - b.joinedAt)
+    .forEach((s) => {
+      rows.push([
+        s.name,
+        new Date(s.joinedAt).toLocaleString('ar-EG'),
+        s.connected ? 'متصل' : 'خرج'
+      ]);
+    });
+
+  const csv = rows
+    .map((row) => row.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(','))
+    .join('\n');
+
+  // BOM حتى تظهر العربية بشكل صحيح في إكسل
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'الحضور-' + code + '.csv';
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+
+// ---------- نسخ الرابط والكود ----------
+
+function studentUrl() {
+  return location.origin + '/student.html?code=' + encodeURIComponent(code);
+}
+
+document.getElementById('copyLink').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(studentUrl());
+    showStatus('تم نسخ رابط الطالب.');
+  } catch {
+    prompt('انسخ الرابط:', studentUrl());
+  }
+});
+
+document.getElementById('copyCode').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(code);
+    showStatus('تم نسخ الكود.');
+  } catch {
+    prompt('الكود:', code);
+  }
+});
+
+// ---------- الاتصال بالخادم ----------
+
+function send(message) {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(message));
+  }
+}
+
+function showStatus(text) {
+  statusBox.textContent = text;
+  statusBox.hidden = false;
+  clearTimeout(showStatus.timer);
+  showStatus.timer = setTimeout(() => { statusBox.hidden = true; }, 3000);
+}
+
+function showError(text) {
+  errorBox.textContent = text;
+  errorBox.hidden = false;
+}
+
+function connect() {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  socket = new WebSocket(protocol + '//' + location.host + '/ws');
+
+  socket.addEventListener('open', () => {
+    send({ type: 'join', role: 'teacher', code });
+    errorBox.hidden = true;
+  });
+
+  socket.addEventListener('message', (event) => {
+    const msg = JSON.parse(event.data);
+
+    switch (msg.type) {
+      case 'joined':
+        codeChip.textContent = msg.code;
+        studentLinkEl.textContent = studentUrl();
+        break;
+
+      case 'state':
+        codeChip.textContent = msg.code;
+        board.setStrokes(msg.strokes || []);
+        document.getElementById('allowDraw').checked = Boolean(msg.allowStudentDraw);
+        students = msg.students || [];
+        renderAttendance();
+        if (msg.quiz) {
+          currentQuiz = { text: msg.quiz.text, options: msg.quiz.options };
+          qText.value = msg.quiz.text;
+          [...document.querySelectorAll('.opt')].forEach((input, i) => {
+            input.value = msg.quiz.options[i] || '';
+          });
+          liveResults.hidden = false;
+          startQuizBtn.disabled = true;
+          revealBtn.disabled = msg.quiz.revealed;
+          endQuizBtn.disabled = false;
+          renderResults(msg.quiz.counts, msg.quiz.answered, msg.quiz.revealed, msg.quiz.correct);
+        }
+        break;
+
+      case 'presence':
+        students = msg.students || [];
+        renderAttendance();
+        break;
+
+      // ---- السبورة من الطلاب ----
+      case 'draw-start': board.remoteStart(msg.stroke); break;
+      case 'draw-move': board.remoteMove(msg.id, msg.points); break;
+      case 'draw-end': board.remoteEnd(msg.id); break;
+      case 'clear': board.clear(); break;
+      case 'redraw': board.setStrokes(msg.strokes); break;
+
+      // ---- الكويز ----
+      case 'quiz-start':
+        currentQuiz = { text: msg.text, options: msg.options };
+        qText.value = msg.text;
+        [...document.querySelectorAll('.opt')].forEach((input, i) => {
+          input.value = msg.options[i] || '';
+        });
+        liveResults.hidden = false;
+        barsEl.innerHTML = '';
+        answeredLine.textContent = 'لم يجب أحد بعد.';
+        break;
+
+      case 'quiz-counts':
+        renderResults(msg.counts, msg.answered, false, null);
+        break;
+
+      case 'quiz-reveal':
+        renderResults(msg.counts, msg.counts.reduce((a, b) => a + b, 0), true, msg.correct);
+        break;
+
+      case 'quiz-end':
+        resetQuizUI();
+        break;
+
+      case 'error':
+        if (msg.message === 'room_not_found') {
+          showError('هذه الغرفة لم تعد موجودة. أنشئ غرفة جديدة من الصفحة الرئيسية.');
+        }
+        break;
+    }
+  });
+
+  socket.addEventListener('close', () => {
+    showStatus('انقطع الاتصال… نحاول إعادة الاتصال.');
+    setTimeout(connect, 2000);
+  });
+}
+
+// دالة صغيرة لحماية النصوص قبل إضافتها إلى الصفحة
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+if (!code) {
+  showError('لا يوجد كود في الرابط. أنشئ غرفة جديدة من الصفحة الرئيسية.');
+} else {
+  codeChip.textContent = code;
+  studentLinkEl.textContent = studentUrl();
+  connect();
+}
