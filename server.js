@@ -91,8 +91,11 @@ function serveStatic(pathname, res) {
 
   fs.readFile(filePath, (err, data) => {
     if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      return res.end('غير موجود');
+      // صفحة 404 بالهوية بدل نص عادي
+      return fs.readFile(path.join(PUBLIC_DIR, '404.html'), (e2, page) => {
+        res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(e2 ? 'غير موجود' : page);
+      });
     }
     const ext = path.extname(filePath).toLowerCase();
     res.writeHead(200, {
