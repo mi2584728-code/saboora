@@ -93,6 +93,30 @@ document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
 
 document.getElementById('studentUndo').addEventListener('click', () => send({ type: 'undo' }));
 
+// إعدادات العرض: تباين عالي وخط كبير (محفوظة على الجهاز)
+function applyViewSettings() {
+  const contrast = localStorage.getItem('viewContrast') === '1';
+  const big = localStorage.getItem('viewBigText') === '1';
+  document.body.classList.toggle('contrast', contrast);
+  document.body.classList.toggle('big-text', big);
+  document.getElementById('contrastBtn').classList.toggle('on', contrast);
+  document.getElementById('bigTextBtn').classList.toggle('on', big);
+}
+
+document.getElementById('contrastBtn').addEventListener('click', () => {
+  const next = localStorage.getItem('viewContrast') === '1' ? '0' : '1';
+  localStorage.setItem('viewContrast', next);
+  applyViewSettings();
+});
+
+document.getElementById('bigTextBtn').addEventListener('click', () => {
+  const next = localStorage.getItem('viewBigText') === '1' ? '0' : '1';
+  localStorage.setItem('viewBigText', next);
+  applyViewSettings();
+});
+
+applyViewSettings();
+
 // إشارات سريعة للمعلم
 document.getElementById('confusedBtn').addEventListener('click', () => {
   send({ type: 'signal', kind: 'confused' });

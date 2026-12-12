@@ -303,3 +303,50 @@ button:focus-visible, input:focus-visible, canvas:focus-visible, select:focus-vi
   outline: 3px solid #f59e0b;
   outline-offset: 2px;
 }
+
+/* ---------- الإتاحة: أزرار كبيرة، تباين، تكبير الخط، تقليل الحركة ---------- */
+
+/* كل زر قابل للضغط ٤٤ بكسل على الأقل (المعيار المتعارف عليه للمس) */
+.btn, .tool-btn, .tab, .option { min-height: 44px; }
+
+/* احترام إعداد تقليل الحركة في الجهاز */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* وضع التباين العالي */
+body.contrast {
+  --bg: #000000;
+  --bg-soft: #000000;
+  --ink: #000000;
+  --muted: #1f2937;
+  --line: #000000;
+  --brand: #0033cc;
+  --brand-soft: #dbeafe;
+}
+
+body.contrast .card,
+body.contrast .board-shell { border: 2px solid #000; }
+
+body.contrast .btn.ghost,
+body.contrast .tool-btn { border-width: 2px; }
+
+/* تكبير خط واجهة الطالب */
+body.big-text { font-size: 19px; }
+body.big-text .option,
+body.big-text .btn,
+body.big-text .tool-btn,
+body.big-text input,
+body.big-text textarea { font-size: 19px; }
+body.big-text .topbar h1 { font-size: 21px; }
+
+/* إعدادات العرض */
+.view-settings {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.view-settings .tool-btn { flex: 1 1 auto; }
+.view-settings .tool-btn.on { background: var(--brand); color: #fff; border-color: var(--brand); }
