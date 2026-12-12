@@ -791,6 +791,12 @@ function connect() {
         showStatus(msg.text);
         break;
 
+      case 'signal':
+        showStatus(msg.kind === 'slow'
+          ? msg.name + ' بيطلب شرح أبطأ'
+          : msg.name + ' مش فاهم');
+        break;
+
       case 'raise':
         if (msg.up) showStatus(msg.name + ' رفع إيده');
         break;

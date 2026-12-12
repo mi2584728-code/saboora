@@ -459,6 +459,15 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- إشارة من الطالب: مش فاهم / بطّل الشرح ----
+    if (msg.type === 'signal' && ws.role === 'student') {
+      const student = room.students.get(ws.clientId);
+      if (!student) return;
+      const kind = msg.kind === 'slow' ? 'slow' : 'confused';
+      send(room.teacher, { type: 'signal', name: student.name, kind });
+      return;
+    }
+
     // ---- رسالة خاصة لطالب ----
     if (msg.type === 'dm' && ws.role === 'teacher') {
       const student = room.students.get(String(msg.id));

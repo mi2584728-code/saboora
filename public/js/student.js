@@ -93,6 +93,32 @@ document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
 
 document.getElementById('studentUndo').addEventListener('click', () => send({ type: 'undo' }));
 
+// إشارات سريعة للمعلم
+document.getElementById('confusedBtn').addEventListener('click', () => {
+  send({ type: 'signal', kind: 'confused' });
+  showStatus('تم إبلاغ المعلم إنك مش فاهم.');
+});
+
+document.getElementById('slowBtn').addEventListener('click', () => {
+  send({ type: 'signal', kind: 'slow' });
+  showStatus('تم إبلاغ المعلم إنك عايز شرح أبطأ.');
+});
+
+// ملاحظات الطالب محفوظة على جهازه
+const notes = document.getElementById('notes');
+const notesSaved = document.getElementById('notesSaved');
+const notesKey = 'notes:' + code;
+notes.value = localStorage.getItem(notesKey) || '';
+let notesTimer = null;
+notes.addEventListener('input', () => {
+  clearTimeout(notesTimer);
+  notesTimer = setTimeout(() => {
+    localStorage.setItem(notesKey, notes.value);
+    notesSaved.hidden = false;
+    setTimeout(() => { notesSaved.hidden = true; }, 1500);
+  }, 400);
+});
+
 // زر رفع الإيد: يبدّل الحالة ويظهر للمعلم
 let handUp = false;
 let kicked = false;
