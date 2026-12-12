@@ -532,6 +532,14 @@ function renderAttendance() {
       muteBtn.className = 'tool-btn';
       muteBtn.textContent = student.muted ? 'فك الكتم' : 'كتم';
       muteBtn.addEventListener('click', () => send({ type: 'mute', id: student.id, muted: !student.muted }));
+      const dmBtn = document.createElement('button');
+      dmBtn.className = 'tool-btn';
+      dmBtn.textContent = 'رسالة';
+      dmBtn.style.marginRight = '6px';
+      dmBtn.addEventListener('click', () => {
+        const text = prompt('رسالة خاصة لـ ' + student.name + ':');
+        if (text && text.trim()) send({ type: 'dm', id: student.id, text: text.trim() });
+      });
       const kickBtn = document.createElement('button');
       kickBtn.className = 'tool-btn';
       kickBtn.textContent = 'طرد';
@@ -540,6 +548,7 @@ function renderAttendance() {
         if (confirm('طرد ' + student.name + ' من الغرفة؟')) send({ type: 'kick', id: student.id });
       });
       actions.appendChild(muteBtn);
+      actions.appendChild(dmBtn);
       actions.appendChild(kickBtn);
 
       row.appendChild(left);

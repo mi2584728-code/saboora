@@ -412,6 +412,14 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- رسالة خاصة لطالب ----
+    if (msg.type === 'dm' && ws.role === 'teacher') {
+      const student = room.students.get(String(msg.id));
+      if (!student || !student.socket) return;
+      send(student.socket, { type: 'dm', text: String(msg.text || '').slice(0, 200) });
+      return;
+    }
+
     // ---- إعلان للطلاب ----
     if (msg.type === 'announce' && ws.role === 'teacher') {
       room.announcement = String(msg.text || '').slice(0, 300);

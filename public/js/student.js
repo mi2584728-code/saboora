@@ -329,6 +329,10 @@ function connect() {
         renderQuiz();
         break;
 
+      case 'dm':
+        showStatus('رسالة من المعلم: ' + msg.text);
+        break;
+
       case 'announce':
         setAnnouncement(msg.text);
         break;
