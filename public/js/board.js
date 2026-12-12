@@ -24,6 +24,19 @@ class Board {
     this.redraw();          // نبدأ بلوحة بيضاء نظيفة
     this.bindPointer();
     window.addEventListener('resize', () => { this.setupCanvas(); this.redraw(); });
+
+    // نراقب حجم السبورة: لو اتغير (تكبير الشاشة أو تحميل التنسيقات بعد البداية)
+    // نعيد ضبط المقاس حتى تظهر السبورة صح على الهاتف والكمبيوتر
+    if (window.ResizeObserver) {
+      this.observer = new ResizeObserver(() => {
+        const width = this.canvas.getBoundingClientRect().width;
+        if (width && Math.abs(width - (this.lastWidth || 0)) > 1) {
+          this.setupCanvas();
+          this.redraw();
+        }
+      });
+      this.observer.observe(this.canvas);
+    }
   }
 
   // ضبط دقة الكانفس حسب حجم الشاشة (حتى لا تكون الخطوط ضبابية)
@@ -42,6 +55,7 @@ class Board {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // نرسم بوحدات CSS
     this.width = rect.width;
     this.height = height;
+    this.lastWidth = rect.width;
   }
 
   // تحويل موضع الإصبع/الماوس إلى نسبة من 0 إلى 1
