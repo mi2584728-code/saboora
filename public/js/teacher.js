@@ -434,6 +434,32 @@ function renderLeaderboard(list) {
     ).join('');
 }
 
+// تقرير الحصة: نتيجة كل طالب + أصعب سؤال + متوسط زمن الإجابة
+function renderReport(scores, history) {
+  const box = document.getElementById('reportBox');
+  if (!box) return;
+  const rows = (scores || []);
+  if (!rows.length && !(history || []).length) { box.innerHTML = ''; return; }
+
+  let html = '<h3 style="margin:0 0 8px;font-size:16px">تقرير الحصة</h3>';
+  if (rows.length) {
+    html += '<div class="attendee"><strong>الطالب</strong><strong>صح / جاوب</strong></div>' +
+      rows.map((r) => '<div class="attendee"><span>' + escapeHtml(r.name) + '</span><span class="small">' +
+        r.correct + ' / ' + r.answered + '</span></div>').join('');
+  }
+  if ((history || []).length) {
+    const hardest = history.slice().sort((a, b) => {
+      const pa = a.answered ? a.correctCount / a.answered : 1;
+      const pb = b.answered ? b.correctCount / b.answered : 1;
+      return pa - pb;
+    })[0];
+    const avg = Math.round(history.reduce((sum, q) => sum + (q.avgSeconds || 0), 0) / history.length);
+    html += '<p class="small" style="margin-top:10px">أصعب سؤال: ' + escapeHtml(hardest.text) +
+      ' — متوسط زمن الإجابة: ' + avg + ' ثانية.</p>';
+  }
+  box.innerHTML = html;
+}
+
 // سجل أسئلة الحصة: نسبة الإجابات الصح لكل سؤال
 let lastHistory = [];
 
@@ -923,6 +949,7 @@ function connect() {
 
       case 'quiz-counts':
         renderResults(msg.counts, msg.answered, false, null);
+        if (msg.leaderboard) renderReport(msg.leaderboard, msg.history);
         if (msg.detail) renderDetail(msg.detail);
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
         if (msg.history) renderHistory(msg.history);

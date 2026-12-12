@@ -578,7 +578,9 @@ wss.on('connection', (ws) => {
         answers: new Map(),
         revealed: false,
         seconds,
-        endsAt: seconds ? Date.now() + seconds * 1000 : 0
+        endsAt: seconds ? Date.now() + seconds * 1000 : 0,
+        startedAt: Date.now(),
+        answerTimes: new Map()
       };
 
       broadcast(room, {
@@ -613,6 +615,7 @@ wss.on('connection', (ws) => {
       }
 
       quiz.answers.set(ws.clientId, answer);
+      quiz.answerTimes.set(ws.clientId, Date.now() - quiz.startedAt);
 
       send(ws, { type: 'quiz-answered', choice: typeof answer === 'number' ? answer : null, text: typeof answer === 'string' ? answer : null });
       send(room.teacher, {
@@ -643,13 +646,16 @@ wss.on('connection', (ws) => {
       }
 
       // نضيف السؤال لسجل الحصة
+      const times = [...quiz.answerTimes.values()];
+      const avgMs = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : 0;
       room.quizHistory.push({
         text: quiz.text,
         kind: quiz.kind,
         options: quiz.options,
         correct: quiz.correct,
         answered: quiz.answers.size,
-        correctCount
+        correctCount,
+        avgSeconds: Math.round(avgMs / 1000)
       });
 
       broadcast(room, { type: 'quiz-reveal', correct: quiz.correct, counts: quiz.counts });
