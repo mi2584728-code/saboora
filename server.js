@@ -585,6 +585,11 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    if (msg.type === 'get-pages' && ws.role === 'teacher') {
+      send(ws, { type: 'pages', pages: room.pages });
+      return;
+    }
+
     if (msg.type === 'page-add' && ws.role === 'teacher') {
       if (room.pages.length >= 20) return; // ٢٠ صفحة كفاية لحصة
       room.pages.push([]);

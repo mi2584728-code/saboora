@@ -371,6 +371,63 @@ document.getElementById('startQueue').addEventListener('click', () => {
   sendQuiz(next);
 });
 
+// ---------- تصدير PDF (من غير أي مكتبة: صفحة طباعة فيها الصور والجداول) ----------
+// بنرسم كل صفحة سبورة على كانفس مخفي ونحوّلها صورة
+function renderPagesAsImages(pages, done) {
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:absolute;left:-9999px;top:0;width:1280px';
+  document.body.appendChild(holder);
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'width:1280px;height:720px';
+  holder.appendChild(canvas);
+
+  const temp = new Board(canvas, {});
+  const images = [];
+  for (const items of pages) {
+    temp.setStrokes(items);
+    images.push(canvas.toDataURL('image/png'));
+  }
+  holder.remove();
+  done(images);
+}
+
+// نفتح نافذة طباعة فيها محتوى التقرير (المستخدم يختار «حفظ كـ PDF»)
+function printHtml(title, bodyHtml) {
+  const win = window.open('', '_blank');
+  if (!win) return alert('المتصفح منع فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة وجرب تاني.');
+  win.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>' + title + '</title>'
+    + '<style>body{font-family:"Segoe UI",Tahoma,sans-serif;padding:24px;color:#111827}'
+    + 'h1{font-size:22px}h2{font-size:17px;margin-top:22px}table{width:100%;border-collapse:collapse;margin-top:8px}'
+    + 'td,th{border:1px solid #d1d5db;padding:6px 8px;font-size:13px;text-align:right}'
+    + 'img{width:100%;border:1px solid #d1d5db;margin-top:10px;page-break-after:always}'
+    + '@media print{h2{page-break-after:avoid}}</style></head><body>' + bodyHtml + '</body></html>');
+  win.document.close();
+  setTimeout(() => win.print(), 600);
+}
+
+document.getElementById('exportPdf').addEventListener('click', () => {
+  send({ type: 'get-pages' });
+});
+
+document.getElementById('exportReportPdf').addEventListener('click', () => {
+  const rows = [...document.querySelectorAll('#attendanceList .attendee')].map((el) => el.textContent.trim());
+  const historyRows = lastHistory.map((q, i) =>
+    '<tr><td>' + (i + 1) + '</td><td>' + q.text + '</td><td>' + q.answered + '</td><td>' + q.correctCount + '</td><td>' + (q.avgSeconds || 0) + ' ث</td></tr>'
+  ).join('');
+  const attendRows = rows.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + r + '</td></tr>').join('');
+  const notes = document.getElementById('teacherNotes').value.trim();
+  const snapshot = board.toPng();
+
+  const html = '<h1>تقرير حصة — سبورة</h1>'
+    + '<p>كود الغرفة: ' + code + ' — التاريخ: ' + new Date().toLocaleString('ar-EG') + '</p>'
+    + '<h2>الحضور (' + rows.length + ')</h2><table><tr><th>#</th><th>الطالب</th></tr>' + (attendRows || '<tr><td colspan="2">لا يوجد طلاب</td></tr>') + '</table>'
+    + '<h2>نتائج الكويز</h2><table><tr><th>#</th><th>السؤال</th><th>جاوبوا</th><th>صح</th><th>متوسط الزمن</th></tr>' + (historyRows || '<tr><td colspan="5">مفيش أسئلة</td></tr>') + '</table>'
+    + (notes ? '<h2>ملاحظات الحصة</h2><p>' + notes + '</p>' : '')
+    + '<h2>لقطة من السبورة</h2><img src="' + snapshot + '" alt="لقطة السبورة">';
+
+  printHtml('تقرير حصة ' + code, html);
+});
+
 // ---------- صفحات السبورة ----------
 let pageIndex = 0;
 let pageCount = 1;
@@ -1162,7 +1219,7 @@ function connect() {
         students = msg.students || [];
         renderAttendance();
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
-        if (msg.history) renderHistory(msg.history);
+        if (msg.history) { lastHistory = msg.history; renderHistory(msg.history); }
         if (msg.quiz) {
           currentQuiz = { text: msg.quiz.text, options: msg.quiz.options };
           qText.value = msg.quiz.text;
@@ -1250,6 +1307,14 @@ function connect() {
       case 'draw-end': board.remoteEnd(msg.id); break;
       case 'item-add': board.addItem(msg.item); break;
       case 'item-delete': board.removeItem(msg.id); break;
+      case 'pages':
+        renderPagesAsImages(msg.pages || [], (images) => {
+          const body = '<h1>سبورة الغرفة ' + code + '</h1>'
+            + '<p>التاريخ: ' + new Date().toLocaleString('ar-EG') + ' — عدد الصفحات: ' + images.length + '</p>'
+            + images.map((src, i) => '<h2>صفحة ' + (i + 1) + '</h2><img src="' + src + '" alt="صفحة ' + (i + 1) + '">').join('');
+          printHtml('سبورة ' + code, body);
+        });
+        break;
       case 'page':
         pageIndex = msg.index;
         pageCount = msg.count;
