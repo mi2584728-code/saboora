@@ -519,10 +519,32 @@ function renderAttendance() {
       const time = new Date(student.joinedAt).toLocaleTimeString('ar-EG', {
         hour: '2-digit', minute: '2-digit'
       });
-      row.innerHTML =
-        '<span><span class="dot ' + (student.connected ? 'on' : 'off') + '"></span>' +
-        escapeHtml(student.name) + '</span>' +
-        '<span class="small">' + time + (student.connected ? '' : ' — خرج') + '</span>';
+      const left = document.createElement('span');
+      left.innerHTML = '<span class="dot ' + (student.connected ? 'on' : 'off') + '"></span>' +
+        escapeHtml(student.name) + (student.muted ? ' (مكتوم)' : '');
+
+      const right = document.createElement('span');
+      right.className = 'small';
+      right.textContent = time + (student.connected ? '' : ' — خرج');
+
+      const actions = document.createElement('span');
+      const muteBtn = document.createElement('button');
+      muteBtn.className = 'tool-btn';
+      muteBtn.textContent = student.muted ? 'فك الكتم' : 'كتم';
+      muteBtn.addEventListener('click', () => send({ type: 'mute', id: student.id, muted: !student.muted }));
+      const kickBtn = document.createElement('button');
+      kickBtn.className = 'tool-btn';
+      kickBtn.textContent = 'طرد';
+      kickBtn.style.marginRight = '6px';
+      kickBtn.addEventListener('click', () => {
+        if (confirm('طرد ' + student.name + ' من الغرفة؟')) send({ type: 'kick', id: student.id });
+      });
+      actions.appendChild(muteBtn);
+      actions.appendChild(kickBtn);
+
+      row.appendChild(left);
+      row.appendChild(right);
+      row.appendChild(actions);
       attendanceList.appendChild(row);
     });
 }
@@ -536,6 +558,19 @@ function renderRaised() {
   box.hidden = false;
   box.textContent = 'أيادٍ مرفوعة: ' + raised.map((s) => s.name).join('، ');
 }
+
+// إعلان للطلاب
+document.getElementById('sendAnnounce').addEventListener('click', () => {
+  const text = document.getElementById('announceText').value.trim();
+  if (!text) return;
+  send({ type: 'announce', text });
+  showStatus('تم إرسال الإعلان للطلاب.');
+});
+
+document.getElementById('clearAnnounce').addEventListener('click', () => {
+  document.getElementById('announceText').value = '';
+  send({ type: 'announce', text: '' });
+});
 
 // اختيار طالب عشوائي للمشاركة الشفهية
 document.getElementById('pickStudent').addEventListener('click', () => {
@@ -638,6 +673,7 @@ function connect() {
 
       case 'state':
         codeChip.textContent = msg.code;
+        if (typeof msg.announcement === 'string') document.getElementById('announceText').value = msg.announcement;
         board.setStrokes(msg.strokes || []);
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));

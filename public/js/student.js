@@ -94,6 +94,15 @@ document.getElementById('studentUndo').addEventListener('click', () => send({ ty
 
 // زر رفع الإيد: يبدّل الحالة ويظهر للمعلم
 let handUp = false;
+let kicked = false;
+
+// إعلان المعلم المثبت
+function setAnnouncement(text) {
+  const box = document.getElementById('announceBox');
+  if (!box) return;
+  if (text) { box.textContent = 'إعلان: ' + text; box.hidden = false; }
+  else box.hidden = true;
+}
 const raiseBtn = document.getElementById('raiseHand');
 raiseBtn.addEventListener('click', () => {
   handUp = !handUp;
@@ -254,6 +263,7 @@ function connect() {
         break;
 
       case 'state':
+        setAnnouncement(msg.announcement);
         board.setStrokes(msg.strokes || []);
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));
@@ -319,6 +329,23 @@ function connect() {
         renderQuiz();
         break;
 
+      case 'announce':
+        setAnnouncement(msg.text);
+        break;
+
+      case 'muted':
+        showStatus(msg.muted ? 'المعلم كتمك مؤقتًا.' : 'تم فك الكتم.');
+        if (msg.muted) {
+          const box = document.getElementById('shortAnswerBox');
+          if (box) box.hidden = true;
+        }
+        break;
+
+      case 'kicked':
+        kicked = true;
+        showError('المعلم أخرجك من الغرفة.');
+        break;
+
       case 'error':
         if (msg.message === 'room_not_found') {
           showError('الكود غير صحيح أو الغرفة انتهت. رجع للصفحة الرئيسية واكتب الكود من جديد.');
@@ -328,6 +355,7 @@ function connect() {
   });
 
   socket.addEventListener('close', () => {
+    if (kicked) return; // لو المعلم طرده مش بنحاول ندخله تاني
     showStatus('انقطع الاتصال… نحاول إعادة الاتصال.');
     setTimeout(connect, 2000);
   });

@@ -33,6 +33,8 @@ async function drag(page, box, x1, y1, x2, y2) {
   await student.goto(BASE + '/student.html?code=' + code + '&name=' + encodeURIComponent('سارة'), { waitUntil: 'networkidle2' });
   await sleep(1200);
 
+  await teacher.evaluate(() => document.getElementById('board').scrollIntoView({ block: 'center' }));
+  await sleep(400);
   const tBox = await canvasBox(teacher);
 
   // 1) مستطيل
@@ -86,6 +88,8 @@ async function drag(page, box, x1, y1, x2, y2) {
   await teacher.click('#lockToggle');
   await teacher.click('#allowDraw');
   await sleep(600);
+  await student.evaluate(() => document.getElementById('board').scrollIntoView({ block: 'center' }));
+  await sleep(400);
   const sBox = await canvasBox(student);
   await drag(student, sBox, 0.3, 0.5, 0.6, 0.6);
   await sleep(500);

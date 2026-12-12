@@ -54,6 +54,7 @@ function createRoom() {
     locked: false,            // السبورة مقفولة مؤقتًا وقت الشرح
     allowStudentDraw: false,  // هل سمح المعلم للطلاب بالرسم؟
     quiz: null,               // سؤال الكويز الحالي إن وُجد
+    announcement: '',         // إعلان مثبت للطلاب
     quizHistory: [],          // كل الأسئلة اللي اتعرضت في الحصة
     scores: new Map()         // نتيجة كل طالب: إجابات صح
   };
@@ -140,6 +141,7 @@ function studentList(room) {
     joinedAt: s.joinedAt,
     connected: s.connected,
     color: s.color,
+    muted: Boolean(s.muted),
     handUp: Boolean(s.handUp)
   }));
 }
@@ -156,6 +158,7 @@ function sendState(ws, room) {
     strokes: room.strokes,
     grid: room.grid,
     locked: room.locked,
+    announcement: room.announcement,
     allowStudentDraw: room.allowStudentDraw
   };
 
@@ -409,6 +412,38 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- إعلان للطلاب ----
+    if (msg.type === 'announce' && ws.role === 'teacher') {
+      room.announcement = String(msg.text || '').slice(0, 300);
+      broadcast(room, { type: 'announce', text: room.announcement });
+      return;
+    }
+
+    // ---- كتم طالب أو فك الكتم ----
+    if (msg.type === 'mute' && ws.role === 'teacher') {
+      const student = room.students.get(String(msg.id));
+      if (!student) return;
+      student.muted = Boolean(msg.muted);
+      if (student.socket) send(student.socket, { type: 'muted', muted: student.muted });
+      broadcastPresence(room);
+      return;
+    }
+
+    // ---- طرد طالب من الغرفة ----
+    if (msg.type === 'kick' && ws.role === 'teacher') {
+      const id = String(msg.id);
+      const student = room.students.get(id);
+      if (!student) return;
+      if (student.socket) {
+        send(student.socket, { type: 'kicked' });
+        student.socket.close();
+      }
+      room.students.delete(id);
+      room.scores.delete(id);
+      broadcastPresence(room);
+      return;
+    }
+
     if (msg.type === 'set-draw' && ws.role === 'teacher') {
       room.allowStudentDraw = Boolean(msg.allow);
       broadcast(room, { type: 'draw-permission', allow: room.allowStudentDraw });
@@ -455,6 +490,9 @@ wss.on('connection', (ws) => {
       const quiz = room.quiz;
       if (!quiz || quiz.revealed) return;
       if (quiz.answers.has(ws.clientId)) return; // إجابة واحدة فقط لكل طالب
+
+      const answerer = room.students.get(ws.clientId);
+      if (answerer && answerer.muted) return; // الطالب المكتوم مايقدرش يجاوب
 
       let answer;
       if (quiz.kind === 'short') {
@@ -528,7 +566,7 @@ wss.on('connection', (ws) => {
     // ---- رفع الإيد للمشاركة ----
     if (msg.type === 'raise' && ws.role === 'student') {
       const student = room.students.get(ws.clientId);
-      if (!student) return;
+      if (!student || student.muted) return;
       student.handUp = Boolean(msg.up);
       send(room.teacher, { type: 'raise', id: student.id, name: student.name, up: student.handUp });
       broadcastPresence(room);
