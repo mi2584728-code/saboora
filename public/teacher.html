@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.5.1">
+  <meta name="app-version" content="1.5.2">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
@@ -140,6 +140,15 @@
           <label class="check"><input type="checkbox" id="spotlightToggle"> تظليل (تركيز على نقطة)</label>
         </div>
       </div>
+
+      <div class="card" id="chatCard">
+        <h2 style="font-size:16px">دردشة الغرفة</h2>
+        <div id="chatList" class="small" style="max-height:180px;overflow:auto"></div>
+        <div class="btn-row" style="margin-top:8px">
+          <input type="text" id="chatInput" maxlength="200" placeholder="اكتب رسالة قصيرة…">
+          <button class="btn ghost" id="chatSend" style="width:auto">إرسال</button>
+        </div>
+      </div>
     </section>
 
     <!-- ================= الكويز ================= -->
@@ -236,7 +245,20 @@
     <!-- ================= الحضور ================= -->
     <section class="panel" id="attendPanel">
       <div class="card">
-        <h2>قائمة الحضور</h2>
+        <h2>خطة الحصة</h2>
+        <p class="hint">٤ خطوات بالترتيب: شرح، كويز، تلخيص، واجب. علّم على اللي خلصته.</p>
+        <ol id="planList" class="small" style="line-height:2">
+          <li><label class="check"><input type="checkbox" class="plan-step" data-step="1"> شرح على السبورة</label>
+            <button class="btn ghost" style="width:auto" data-goto="boardPanel">روح للسبورة</button></li>
+          <li><label class="check"><input type="checkbox" class="plan-step" data-step="2"> كويز سريع</label>
+            <button class="btn ghost" style="width:auto" data-goto="quizPanel">روح للكويز</button></li>
+          <li><label class="check"><input type="checkbox" class="plan-step" data-step="3"> تلخيص للطلبة</label>
+            <button class="btn ghost" style="width:auto" id="planSummary">ابعت الملخص</button></li>
+          <li><label class="check"><input type="checkbox" class="plan-step" data-step="4"> واجب آخر الحصة</label>
+            <button class="btn ghost" style="width:auto" id="planHomework">روح للواجب</button></li>
+        </ol>
+
+        <h2 style="margin-top:18px">قائمة الحضور</h2>
         <p class="hint">تُبنى تلقائيًا من الطلاب الذين دخلوا الغرفة. يمكنك تصديرها كملف CSV يفتح في إكسل.</p>
         <div id="raisedBox" class="notice info" hidden></div>
         <div id="attemptsBox" class="notice info" hidden></div>

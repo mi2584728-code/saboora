@@ -62,6 +62,7 @@ function createRoom() {
     notes: '',                // ملاحظات المعلم على الحصة
     homework: '',             // واجب آخر الحصة
     summary: [],              // ملخص الحصة اللي اتبعت للطلبة
+    chat: [],                 // آخر رسائل الدردشة
     events: [],               // سجل أحداث مختصر (للمعلم)
     closed: false,            // قفل الدخول بعد بدء الحصة
     password: '',             // كلمة سر اختيارية للغرفة
@@ -188,6 +189,7 @@ function sendState(ws, room) {
     notes: room.notes || '',
     homework: room.homework || '',
     summary: room.summary || [],
+    chat: room.chat.slice(-30),
     hasPassword: Boolean(room.password),
     allowStudentDraw: room.allowStudentDraw,
     spotlight: room.spotlight
@@ -559,6 +561,24 @@ wss.on('connection', (ws) => {
       if (room.homework) points.push('الواجب: ' + room.homework.slice(0, 120));
       room.summary = points.slice(0, 3);
       broadcast(room, { type: 'summary', points: room.summary });
+      return;
+    }
+
+    // ---- دردشة قصيرة جوه الغرفة ----
+    if (msg.type === 'chat') {
+      const text = String(msg.text || '').trim().slice(0, 200);
+      if (!text) return;
+      const student = room.students.get(ws.clientId);
+      if (student && student.muted) return; // المكتوم مايتكلمش
+      const entry = {
+        name: ws.role === 'teacher' ? 'المعلم' : (student ? student.name : 'طالب'),
+        role: ws.role,
+        text,
+        at: Date.now()
+      };
+      room.chat.push(entry);
+      if (room.chat.length > 100) room.chat = room.chat.slice(-100);
+      broadcast(room, { type: 'chat', ...entry });
       return;
     }
 

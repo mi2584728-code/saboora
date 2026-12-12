@@ -34,6 +34,28 @@ let myAnswer = null;
 let currentQuiz = null;
 let quizTimer = null;
 
+// دردشة الغرفة
+function renderChat(entry) {
+  const list = document.getElementById('chatList');
+  const row = document.createElement('div');
+  row.style.margin = '4px 0';
+  row.textContent = entry.name + ': ' + entry.text;
+  if (entry.role === 'teacher') row.style.fontWeight = '600';
+  list.appendChild(row);
+  list.scrollTop = list.scrollHeight;
+}
+
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  send({ type: 'chat', text });
+  input.value = '';
+}
+
+document.getElementById('chatSend').addEventListener('click', sendChat);
+document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+
 // ملخص الحصة: ٣ نقاط بيبعتها المعلم في آخر الحصة
 function showSummary(points) {
   const card = document.getElementById('summaryCard');
@@ -399,6 +421,7 @@ function connect() {
         break;
 
       // ---- الكويز ----
+      case 'chat': renderChat(msg); break;
       case 'summary':
         showSummary(msg.points);
         break;

@@ -371,6 +371,71 @@ document.getElementById('startQueue').addEventListener('click', () => {
   sendQuiz(next);
 });
 
+// ---------- خطة الحصة: شرح، كويز، تلخيص، واجب ----------
+function planKey() { return 'plan:' + code; }
+
+function readPlan() {
+  try { return JSON.parse(localStorage.getItem(planKey()) || '{}'); } catch { return {}; }
+}
+
+function savePlan(plan) {
+  localStorage.setItem(planKey(), JSON.stringify(plan));
+}
+
+// نرجّع الخطوات المحفوظة على الشيك بوكس
+function renderPlan() {
+  const plan = readPlan();
+  document.querySelectorAll('.plan-step').forEach((box) => {
+    box.checked = Boolean(plan[box.dataset.step]);
+  });
+}
+
+document.querySelectorAll('.plan-step').forEach((box) => {
+  box.addEventListener('change', () => {
+    const plan = readPlan();
+    plan[box.dataset.step] = box.checked;
+    savePlan(plan);
+  });
+});
+
+document.querySelectorAll('[data-goto]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const panel = btn.dataset.goto;
+    const tab = document.querySelector('.tab[data-panel="' + panel + '"]');
+    if (tab) tab.click();
+  });
+});
+
+renderPlan();   // نرجّع علامات الخطة المحفوظة
+
+document.getElementById('planSummary').addEventListener('click', () => send({ type: 'summary' }));
+document.getElementById('planHomework').addEventListener('click', () => {
+  const box = document.getElementById('homeworkText');
+  if (box) { box.scrollIntoView({ block: 'center' }); box.focus(); }
+});
+
+// ---------- دردشة الغرفة ----------
+function renderChat(entry) {
+  const list = document.getElementById('chatList');
+  const row = document.createElement('div');
+  row.style.margin = '4px 0';
+  row.textContent = entry.name + ': ' + entry.text;
+  if (entry.role === 'teacher') row.style.fontWeight = '600';
+  list.appendChild(row);
+  list.scrollTop = list.scrollHeight;
+}
+
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  send({ type: 'chat', text });
+  input.value = '';
+}
+
+document.getElementById('chatSend').addEventListener('click', sendChat);
+document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+
 // ---------- مراجعة سريعة: ٣ أسئلة من البنك في أول الحصة ----------
 document.getElementById('warmupBtn').addEventListener('click', () => {
   const bank = readBank();
@@ -1162,6 +1227,7 @@ function connect() {
       case 'draw-end': board.remoteEnd(msg.id); break;
       case 'item-add': board.addItem(msg.item); break;
       case 'item-delete': board.removeItem(msg.id); break;
+      case 'chat': renderChat(msg); break;
       case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y); break;
       case 'spotlight':
         board.setSpotlight({ on: msg.on, x: msg.x, y: msg.y, radius: msg.radius });
