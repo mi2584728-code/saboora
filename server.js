@@ -48,7 +48,10 @@ function createRoom() {
     createdAt: Date.now(),
     teacher: null,            // اتصال المعلم
     students: new Map(),      // معرف الطالب -> بيانات الطالب
-    strokes: [],              // كل خطوط السبورة (حتى يراها من يدخل متأخرًا)
+    strokes: [],              // كل عناصر السبورة (حتى يراها من يدخل متأخرًا)
+    future: [],               // عناصر محذوفة للتراجع عنها (إعادة)
+    grid: false,              // شبكة خلفية على السبورة
+    locked: false,            // السبورة مقفولة مؤقتًا وقت الشرح
     allowStudentDraw: false,  // هل سمح المعلم للطلاب بالرسم؟
     quiz: null                // سؤال الكويز الحالي إن وُجد
   };
@@ -133,7 +136,8 @@ function studentList(room) {
     id: s.id,
     name: s.name,
     joinedAt: s.joinedAt,
-    connected: s.connected
+    connected: s.connected,
+    color: s.color
   }));
 }
 
@@ -147,6 +151,8 @@ function sendState(ws, room) {
     type: 'state',
     code: room.code,
     strokes: room.strokes,
+    grid: room.grid,
+    locked: room.locked,
     allowStudentDraw: room.allowStudentDraw
   };
 
@@ -179,6 +185,7 @@ function sendState(ws, room) {
 
 // هل يحق لهذا الاتصال أن يرسم الآن؟
 function canDraw(room, ws) {
+  if (room.locked) return false;              // القفل يمنع الجميع
   if (ws.role === 'teacher') return true;
   return ws.role === 'student' && room.allowStudentDraw;
 }
@@ -214,8 +221,16 @@ wss.on('connection', (ws) => {
         let student = room.students.get(clientId);
 
         if (!student) {
-          // طالب جديد: يُسجَّل في الحضور
-          student = { id: clientId, name, joinedAt: Date.now(), connected: true, socket: ws };
+          // طالب جديد: يُسجَّل في الحضور، وله لون ثابت في الرسم المشترك
+          const palette = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2'];
+          student = {
+            id: clientId,
+            name,
+            joinedAt: Date.now(),
+            connected: true,
+            socket: ws,
+            color: palette[room.students.size % palette.length]
+          };
           room.students.set(clientId, student);
         } else {
           // نفس الطالب عاد بعد انقطاع أو تحديث الصفحة: لا نكرره في الحضور
@@ -228,7 +243,7 @@ wss.on('connection', (ws) => {
         ws.room = room;
         ws.clientId = clientId;
 
-        send(ws, { type: 'joined', role: 'student', code: room.code, studentId: clientId });
+        send(ws, { type: 'joined', role: 'student', code: room.code, studentId: clientId, color: student.color });
         sendState(ws, room);
         broadcastPresence(room);
       }
@@ -240,12 +255,21 @@ wss.on('connection', (ws) => {
 
     // ---- السبورة ----
     if (msg.type === 'draw-start' && msg.stroke && canDraw(room, ws)) {
+      const tools = ['pen', 'eraser', 'line', 'rect', 'ellipse'];
+      const isShape = ['line', 'rect', 'ellipse'].includes(msg.stroke.tool);
       const stroke = {
         id: String(msg.stroke.id),
-        tool: msg.stroke.tool === 'eraser' ? 'eraser' : 'pen',
-        color: typeof msg.stroke.color === 'string' ? msg.stroke.color : '#111827',
-        width: Number(msg.stroke.width) || 4,
-        points: Array.isArray(msg.stroke.points) ? msg.stroke.points.slice(0, 1) : []
+        kind: 'stroke',
+        tool: tools.includes(msg.stroke.tool) ? msg.stroke.tool : 'pen',
+        // الطالب يرسم بلونه المخصص، والمعلم باللون اللي اختاره
+        color: ws.role === 'student'
+          ? (room.students.get(ws.clientId)?.color || '#111827')
+          : (typeof msg.stroke.color === 'string' ? msg.stroke.color : '#111827'),
+        width: Number(msg.stroke.width) || 0.004,
+        points: Array.isArray(msg.stroke.points)
+          ? msg.stroke.points.slice(0, isShape ? 2 : 1)
+          : [],
+        author: ws.role === 'student' ? ws.clientId : 'teacher'
       };
       room.strokes.push(stroke);
       if (room.strokes.length > 4000) room.strokes.splice(0, 500); // حد للذاكرة
@@ -255,9 +279,13 @@ wss.on('connection', (ws) => {
 
     if (msg.type === 'draw-move') {
       const stroke = room.strokes.find((s) => s.id === msg.id);
-      if (stroke && Array.isArray(msg.points)) {
-        stroke.points.push(...msg.points);
-        broadcast(room, { type: 'draw-move', id: msg.id, points: msg.points }, ws);
+      if (stroke && Array.isArray(msg.points) && canDraw(room, ws)) {
+        // حد أقصى لنقاط الخط الواحد (item 19): يمنع خطوط ضخمة تبطّئ الهواتف
+        const room_ = 2000 - stroke.points.length;
+        if (room_ > 0) {
+          stroke.points.push(...msg.points.slice(0, room_));
+          broadcast(room, { type: 'draw-move', id: msg.id, points: msg.points.slice(0, room_) }, ws);
+        }
       }
       return;
     }
@@ -273,11 +301,85 @@ wss.on('connection', (ws) => {
       return;
     }
 
-    if (msg.type === 'undo' && ws.role === 'teacher') {
-      room.strokes.pop();
-      // بعد الحذف نرسل السبورة كاملة: أبسط وأضمن طريقة للتزامن
-      broadcast(room, { type: 'redraw', strokes: room.strokes }, ws);
-      send(ws, { type: 'redraw', strokes: room.strokes });
+    if (msg.type === 'undo') {
+      if (ws.role === 'teacher') {
+        const last = room.strokes.pop();
+        if (!last) return;
+        room.future.push(last);
+        broadcast(room, { type: 'redraw', strokes: room.strokes });
+        return;
+      }
+      // الطالب يتراجع عن آخر خط رسمه هو فقط
+      if (ws.role === 'student' && canDraw(room, ws)) {
+        for (let i = room.strokes.length - 1; i >= 0; i--) {
+          if (room.strokes[i].author === ws.clientId) {
+            room.strokes.splice(i, 1);
+            broadcast(room, { type: 'redraw', strokes: room.strokes });
+            return;
+          }
+        }
+      }
+      return;
+    }
+
+    if (msg.type === 'redo' && ws.role === 'teacher') {
+      const item = room.future.pop();
+      if (!item) return;
+      room.strokes.push(item);
+      broadcast(room, { type: 'redraw', strokes: room.strokes });
+      return;
+    }
+
+    // ---- عنصر نصي على السبورة ----
+    if (msg.type === 'item-add' && msg.item && msg.item.kind === 'text' && canDraw(room, ws)) {
+      const item = {
+        id: String(msg.item.id || crypto.randomUUID()),
+        kind: 'text',
+        x: Number(msg.item.x) || 0,
+        y: Number(msg.item.y) || 0,
+        text: String(msg.item.text || '').slice(0, 200),
+        color: typeof msg.item.color === 'string' ? msg.item.color : '#111827',
+        size: Number(msg.item.size) || 0.045,
+        author: ws.role === 'student' ? ws.clientId : 'teacher'
+      };
+      room.strokes.push(item);
+      broadcast(room, { type: 'item-add', item });
+      return;
+    }
+
+    // ---- ممحاة جزئية: حذف عنصر واحد ----
+    if (msg.type === 'item-delete') {
+      const index = room.strokes.findIndex((i) => i.id === msg.id);
+      if (index === -1) return;
+      const item = room.strokes[index];
+      // الطالب يمسح رسمه هو فقط، وبعد إذن الرسم
+      if (ws.role === 'student' && (item.author !== ws.clientId || !canDraw(room, ws))) return;
+      if (ws.role === 'teacher' && room.locked) return;
+      room.strokes.splice(index, 1);
+      broadcast(room, { type: 'item-delete', id: item.id });
+      return;
+    }
+
+    // ---- قفل السبورة والشبكة ----
+    if (msg.type === 'board-flag' && ws.role === 'teacher') {
+      if (typeof msg.locked === 'boolean') room.locked = msg.locked;
+      if (typeof msg.grid === 'boolean') room.grid = msg.grid;
+      broadcast(room, { type: 'board-flags', locked: room.locked, grid: room.grid });
+      return;
+    }
+
+    // ---- مؤشر الرسم (يوضح مكان قلم المعلم) ----
+    if (msg.type === 'cursor') {
+      const x = Number(msg.x);
+      const y = Number(msg.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      const student = room.students.get(ws.clientId);
+      broadcast(room, {
+        type: 'cursor',
+        x: Math.min(1, Math.max(0, x)),
+        y: Math.min(1, Math.max(0, y)),
+        name: ws.role === 'teacher' ? 'المعلم' : (student ? student.name : 'طالب')
+      }, ws);
       return;
     }
 

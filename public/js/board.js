@@ -1,32 +1,42 @@
 // ============================================================
 // السبورة المشتركة
-// هذا الملف يستخدمه المعلم والطالب معًا.
-// فكرته: كل خط نحفظه ككائن { id, tool, color, width, points }
-// والنقاط محفوظة كنسب من 0 إلى 1 (وليست بكسلات)
-// حتى تظهر السبورة بنفس الشكل على أي شاشة، كبيرة أو صغيرة.
+// يستخدمها المعلم والطالب معًا.
+// كل عنصر على السبورة كائن واحد من نوعين:
+//   stroke: { id, kind:'stroke', tool, color, width, points, author }
+//   text:   { id, kind:'text', x, y, text, color, size, author }
+// والنقاط محفوظة كنسب من 0 إلى 1 (وليست بكسلات) حتى تظهر السبورة
+// بنفس الشكل على أي شاشة، كبيرة أو صغيرة.
+// الأدوات: قلم، ممحاة، مستقيم، مستطيل، دائرة، نص.
 // ============================================================
 
 class Board {
   constructor(canvas, options = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.strokes = [];                 // كل الخطوط (محليًا وعن بعد)
+    this.items = [];                 // كل عناصر السبورة
     this.canDraw = options.canDraw || (() => false);
     this.onStrokeStart = options.onStrokeStart || (() => {});
     this.onStrokeMove = options.onStrokeMove || (() => {});
     this.onStrokeEnd = options.onStrokeEnd || (() => {});
+    this.onItemAdd = options.onItemAdd || (() => {});
+    this.onItemDelete = options.onItemDelete || (() => {});
+    this.onCursor = options.onCursor || (() => {});
+
     this.color = '#111827';
-    this.size = 4;                     // سُمك القلم بالبكسل
-    this.tool = 'pen';
-    this.drawing = null;               // الخط الذي يرسمه المستخدم الآن
+    this.size = 4;                   // سُمك القلم بالبكسل
+    this.tool = 'pen';               // pen | eraser | line | rect | ellipse | text
+    this.drawing = null;             // العنصر الذي يرسمه المستخدم الآن
+    this.startPoint = null;
+    this.grid = false;               // شبكة خلفية
+    this.locked = false;             // السبورة مقفولة
+    this.remoteCursors = new Map();  // مؤشرات الآخرين
 
     this.setupCanvas();
-    this.redraw();          // نبدأ بلوحة بيضاء نظيفة
+    this.redraw();                   // نبدأ بلوحة بيضاء نظيفة
     this.bindPointer();
     window.addEventListener('resize', () => { this.setupCanvas(); this.redraw(); });
 
     // نراقب حجم السبورة: لو اتغير (تكبير الشاشة أو تحميل التنسيقات بعد البداية)
-    // نعيد ضبط المقاس حتى تظهر السبورة صح على الهاتف والكمبيوتر
     if (window.ResizeObserver) {
       this.observer = new ResizeObserver(() => {
         const width = this.canvas.getBoundingClientRect().width;
@@ -42,23 +52,20 @@ class Board {
   // ضبط دقة الكانفس حسب حجم الشاشة (حتى لا تكون الخطوط ضبابية)
   setupCanvas() {
     const rect = this.canvas.getBoundingClientRect();
-    // إذا كان التبويب مخفيًا فلا عرض للسبورة: نحتفظ بالمقاس القديم
-    if (!rect.width) return;
+    if (!rect.width) return;         // التبويب مخفي: نحتفظ بالمقاس القديم
     const dpr = window.devicePixelRatio || 1;
-    // نحدد الارتفاع بنسبة من العرض: 4:3 على الهاتف، 16:9 على الشاشة الكبيرة
-    const ratio = rect.width < 600 ? 1.15 : 0.6;
+    const ratio = rect.width < 600 ? 1.15 : 0.6; // 4:3 على الهاتف، 16:9 على الكمبيوتر
     const height = Math.round(rect.width * ratio);
 
     this.canvas.style.height = height + 'px';
     this.canvas.width = Math.round(rect.width * dpr);
     this.canvas.height = Math.round(height * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // نرسم بوحدات CSS
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.width = rect.width;
     this.height = height;
     this.lastWidth = rect.width;
   }
 
-  // تحويل موضع الإصبع/الماوس إلى نسبة من 0 إلى 1
   toPoint(event) {
     const rect = this.canvas.getBoundingClientRect();
     return [
@@ -67,84 +74,227 @@ class Board {
     ];
   }
 
+  // البحث عن العنصر الأقرب لنقطة الضغط (للممحاة الجزئية)
+  hitTest(point) {
+    const threshold = 0.03; // حوالي ٣٪ من عرض السبورة
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const item = this.items[i];
+      if (item.kind === 'text') {
+        const w = (item.text.length * item.size * 0.6);
+        if (Math.abs(point[0] - item.x) < w + 0.03 && Math.abs(point[1] - item.y) < item.size * 1.4) return item;
+        continue;
+      }
+      const points = item.points || [];
+      if (points.length === 1) {
+        if (Math.hypot(point[0] - points[0][0], point[1] - points[0][1]) < threshold) return item;
+        continue;
+      }
+      if (item.tool === 'line' && points.length >= 2) {
+        if (this.distanceToSegment(point, points[0], points[points.length - 1]) < threshold) return item;
+        continue;
+      }
+      if ((item.tool === 'rect' || item.tool === 'ellipse') && points.length >= 2) {
+        const [x1, y1] = points[0];
+        const [x2, y2] = points[points.length - 1];
+        const left = Math.min(x1, x2) - threshold;
+        const right = Math.max(x1, x2) + threshold;
+        const top = Math.min(y1, y2) - threshold;
+        const bottom = Math.max(y1, y2) + threshold;
+        if (point[0] >= left && point[0] <= right && point[1] >= top && point[1] <= bottom) return item;
+        continue;
+      }
+      for (const p of points) {
+        if (Math.hypot(point[0] - p[0], point[1] - p[1]) < threshold) return item;
+      }
+    }
+    return null;
+  }
+
+  // المسافة من نقطة إلى قطعة مستقيمة (لاختبار الضغط على خط)
+  distanceToSegment(p, a, b) {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    if (dx === 0 && dy === 0) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+    let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy);
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+  }
+
   bindPointer() {
     const canvas = this.canvas;
 
     canvas.addEventListener('pointerdown', (event) => {
-      if (!this.canDraw()) return;      // الطالب لا يرسم إلا بإذن المعلم
+      if (!this.canDraw() || this.locked) return;
       canvas.setPointerCapture(event.pointerId);
       const point = this.toPoint(event);
 
+      // الممحاة الجزئية: تمسح الخط اللي تحت الإصبع فقط
+      if (this.tool === 'eraser') {
+        const hit = this.hitTest(point);
+        if (hit) {
+          this.items = this.items.filter((i) => i.id !== hit.id);
+          this.redraw();
+          this.onItemDelete(hit.id);
+        }
+        return;
+      }
+
+      // أداة النص: نطلب النص من المستخدم ثم نرسله كعنصر
+      if (this.tool === 'text') {
+        const text = prompt('اكتب النص الذي تريد إضافته:');
+        if (text && text.trim()) {
+          this.onItemAdd({
+            id: 't' + Math.random().toString(36).slice(2) + Date.now().toString(36),
+            kind: 'text',
+            x: point[0],
+            y: point[1],
+            text: text.trim().slice(0, 200),
+            color: this.color,
+            size: this.size / this.width * 4
+          });
+        }
+        return;
+      }
+
+      this.startPoint = point;
       this.drawing = {
         id: Math.random().toString(36).slice(2) + Date.now().toString(36),
+        kind: 'stroke',
         tool: this.tool,
         color: this.color,
-        // نحفظ السُمك كنسبة من عرض السبورة (مثل النقاط) حتى يتناسب مع أي شاشة
+        // نحفظ السُمك كنسبة من عرض السبورة حتى يتناسب مع أي شاشة
         width: this.size / this.width,
         points: [point]
       };
 
-      this.strokes.push(this.drawing);
-      this.drawStroke(this.drawing);
-      this.onStrokeStart(this.drawing);
+      // الأشكال الهندسية لا ترسل إلا في النهاية (نعرضها كمعاينة محلية)
+      if (this.tool === 'pen' || this.tool === 'eraser') {
+        this.items.push(this.drawing);
+        this.drawItem(this.drawing);
+        this.onStrokeStart(this.drawing);
+      }
     });
 
     canvas.addEventListener('pointermove', (event) => {
-      if (!this.drawing) return;
       const point = this.toPoint(event);
-      const points = this.drawing.points;
-      const last = points[points.length - 1];
+      this.onCursor(point[0], point[1]);
 
-      // نرسل النقاط على دفعات صغيرة حتى تكون الحركة مباشرة وخفيفة
-      const dx = point[0] - last[0];
-      const dy = point[1] - last[1];
-      if (Math.hypot(dx, dy) < 0.004) return;
+      if (!this.drawing) return;
 
-      points.push(point);
-      this.drawSegment(this.drawing, last, point);
-      this.onStrokeMove(this.drawing.id, [point]);
+      if (this.tool === 'pen' || this.tool === 'eraser') {
+        const points = this.drawing.points;
+        const last = points[points.length - 1];
+        // تجاهل الحركات الصغيرة جدًا: رسم أنعم ورسائل أقل
+        if (Math.hypot(point[0] - last[0], point[1] - last[1]) < 0.004) return;
+        points.push(point);
+        this.drawSegment(this.drawing, last, point);
+        this.onStrokeMove(this.drawing.id, [point]);
+      } else {
+        // معاينة الشكل أثناء السحب
+        this.drawing.points[1] = point;
+        this.redraw();
+        this.drawItem(this.drawing);
+      }
     });
 
-    const finish = () => {
+    const finish = (event) => {
       if (!this.drawing) return;
-      this.onStrokeEnd(this.drawing.id);
+      const shape = this.drawing;
       this.drawing = null;
+
+      if (this.tool === 'pen' || this.tool === 'eraser') {
+        this.onStrokeEnd(shape.id);
+        return;
+      }
+
+      // شكل هندسي: نرسله بنقطتين (البداية والنهاية)
+      const end = this.toPoint(event);
+      shape.points = [this.startPoint, end];
+      // شكل صغير جدًا = ضغطة بالغلط
+      if (Math.abs(end[0] - this.startPoint[0]) < 0.01 &&
+          Math.abs(end[1] - this.startPoint[1]) < 0.01) {
+        this.redraw();
+        return;
+      }
+      this.items.push(shape);
+      this.redraw();
+      this.onStrokeStart(shape);   // نستخدم نفس مسار الإرسال
+      this.onStrokeEnd(shape.id);
     };
 
     canvas.addEventListener('pointerup', finish);
     canvas.addEventListener('pointercancel', finish);
-    canvas.addEventListener('pointerleave', finish);
+    canvas.addEventListener('pointerleave', (event) => {
+      if (this.drawing && this.drawing.kind === 'stroke' && this.tool === 'pen') finish(event);
+    });
   }
 
   // ---------- الرسم ----------
 
-  lineWidthFor(stroke) {
-    // العرض محفوظ كنسبة من عرض السبورة، فنحوّله لبكسل حسب حجم شاشتنا
-    return Math.max(1, stroke.width * this.width);
+  lineWidthFor(item) {
+    return Math.max(1, item.width * this.width);
   }
 
-  drawStroke(stroke) {
-    if (stroke.points.length === 0) return;
-    if (stroke.points.length === 1) {
-      // نقطة واحدة: نرسم دائرة صغيرة
-      const [x, y] = stroke.points[0];
-      const radius = this.lineWidthFor(stroke) / 2;
-      this.ctx.beginPath();
-      this.ctx.fillStyle = stroke.tool === 'eraser' ? '#ffffff' : stroke.color;
-      this.ctx.arc(x * this.width, y * this.height, radius, 0, Math.PI * 2);
-      this.ctx.fill();
+  drawItem(item) {
+    if (item.kind === 'text') return this.drawText(item);
+    const points = item.points || [];
+    if (points.length === 0) return;
+
+    const ctx = this.ctx;
+    const color = item.tool === 'eraser' ? '#ffffff' : item.color;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = this.lineWidthFor(item);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (item.tool === 'pen' || item.tool === 'eraser') {
+      if (points.length === 1) {
+        const [x, y] = points[0];
+        ctx.beginPath();
+        ctx.arc(x * this.width, y * this.height, ctx.lineWidth / 2, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+      for (let i = 1; i < points.length; i++) this.drawSegment(item, points[i - 1], points[i]);
       return;
     }
-    for (let i = 1; i < stroke.points.length; i++) {
-      this.drawSegment(stroke, stroke.points[i - 1], stroke.points[i]);
+
+    // الأشكال: نرسم من أول نقطة إلى آخر نقطة
+    const [x1, y1] = points[0];
+    const [x2, y2] = points[points.length - 1];
+    const left = Math.min(x1, x2) * this.width;
+    const top = Math.min(y1, y2) * this.height;
+    const w = Math.abs(x2 - x1) * this.width;
+    const h = Math.abs(y2 - y1) * this.height;
+
+    ctx.beginPath();
+    if (item.tool === 'line') {
+      ctx.moveTo(x1 * this.width, y1 * this.height);
+      ctx.lineTo(x2 * this.width, y2 * this.height);
+    } else if (item.tool === 'rect') {
+      ctx.rect(left, top, w, h);
+    } else if (item.tool === 'ellipse') {
+      ctx.ellipse(left + w / 2, top + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
     }
+    ctx.stroke();
   }
 
-  drawSegment(stroke, from, to) {
+  drawText(item) {
+    const ctx = this.ctx;
+    const size = Math.max(10, item.size * this.height);
+    ctx.fillStyle = item.color;
+    ctx.font = size + 'px "Segoe UI", "Tahoma", "Noto Sans Arabic", sans-serif';
+    ctx.textBaseline = 'top';
+    ctx.direction = 'rtl';
+    ctx.fillText(item.text, item.x * this.width, item.y * this.height);
+  }
+
+  drawSegment(item, from, to) {
     const ctx = this.ctx;
     ctx.beginPath();
-    ctx.strokeStyle = stroke.tool === 'eraser' ? '#ffffff' : stroke.color;
-    ctx.lineWidth = this.lineWidthFor(stroke);
+    ctx.strokeStyle = item.tool === 'eraser' ? '#ffffff' : item.color;
+    ctx.lineWidth = this.lineWidthFor(item);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.moveTo(from[0] * this.width, from[1] * this.height);
@@ -152,45 +302,100 @@ class Board {
     ctx.stroke();
   }
 
-  // إعادة رسم كل شيء (بعد تغيير حجم الشاشة أو بعد "تراجع")
+  drawGrid() {
+    if (!this.grid) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = '#e5e7eb';
+    ctx.lineWidth = 1;
+    const step = this.width / 16;
+    for (let x = step; x < this.width; x += step) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.height); ctx.stroke();
+    }
+    for (let y = step; y < this.height; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.width, y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawCursors() {
+    for (const cursor of this.remoteCursors.values()) {
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.fillStyle = '#dc2626';
+      ctx.arc(cursor.x * this.width, cursor.y * this.height, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#111827';
+      ctx.font = '11px "Segoe UI", "Tahoma", sans-serif';
+      ctx.fillText(cursor.name, cursor.x * this.width + 8, cursor.y * this.height - 8);
+      ctx.restore();
+    }
+  }
+
   redraw() {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.ctx.fillStyle = '#ffffff';
     this.ctx.fillRect(0, 0, this.width, this.height);
-    for (const stroke of this.strokes) this.drawStroke(stroke);
+    this.drawGrid();
+    for (const item of this.items) this.drawItem(item);
+    this.drawCursors();
   }
 
   clear() {
-    this.strokes = [];
+    this.items = [];
     this.redraw();
   }
 
-  // ---------- استقبال الرسم من الآخرين ----------
+  // ---------- استقبال ما يرسمه الآخرون ----------
 
-  remoteStart(stroke) {
-    this.strokes.push(stroke);
-    this.drawStroke(stroke);
+  remoteStart(item) {
+    this.items.push(item);
+    this.drawItem(item);
   }
 
   remoteMove(id, points) {
-    const stroke = this.strokes.find((s) => s.id === id);
-    if (!stroke) return;
-    const before = stroke.points[stroke.points.length - 1];
-    stroke.points.push(...points);
+    const item = this.items.find((i) => i.id === id);
+    if (!item) return;
+    const before = item.points[item.points.length - 1];
+    item.points.push(...points);
     for (let i = 0; i < points.length; i++) {
       const from = i === 0 ? before : points[i - 1];
-      this.drawSegment(stroke, from, points[i]);
+      this.drawSegment(item, from, points[i]);
     }
   }
 
   remoteEnd() { /* لا شيء مطلوب حاليًا */ }
 
-  setStrokes(strokes) {
-    this.strokes = strokes;
+  addItem(item) {
+    this.items.push(item);
+    this.drawItem(item);
+  }
+
+  removeItem(id) {
+    this.items = this.items.filter((i) => i.id !== id);
     this.redraw();
   }
 
-  setColor(color) { this.color = color; this.tool = 'pen'; }
+  setStrokes(items) {
+    this.items = items || [];
+    this.redraw();
+  }
+
+  setGrid(on) { this.grid = Boolean(on); this.redraw(); }
+  setLocked(on) { this.locked = Boolean(on); }
+
+  setRemoteCursor(name, x, y) {
+    this.remoteCursors.set(name, { name, x, y });
+    this.redraw();
+  }
+
+  // صورة PNG من السبورة الحالية
+  toPng() {
+    return this.canvas.toDataURL('image/png');
+  }
+
+  setColor(color) { this.color = color; if (this.tool === 'eraser') this.tool = 'pen'; }
   setSize(size) { this.size = size; }
   setTool(tool) { this.tool = tool; }
 }

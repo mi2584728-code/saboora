@@ -52,11 +52,25 @@ document.querySelectorAll('.tab').forEach((tab) => {
 // ---------- السبورة ----------
 
 const board = new Board(document.getElementById('board'), {
-  canDraw: () => allowDraw, // الطالب يرسم فقط إذا سمح المعلم
+  canDraw: () => allowDraw && !board.locked, // الطالب يرسم فقط إذا سمح المعلم
   onStrokeStart: (stroke) => send({ type: 'draw-start', stroke }),
   onStrokeMove: (id, points) => send({ type: 'draw-move', id, points }),
-  onStrokeEnd: (id) => send({ type: 'draw-end', id })
+  onStrokeEnd: (id) => send({ type: 'draw-end', id }),
+  onItemAdd: (item) => send({ type: 'item-add', item }),
+  onItemDelete: (id) => send({ type: 'item-delete', id }),
+  onCursor: (x, y) => send({ type: 'cursor', x, y })
 });
+
+// أدوات الطالب: قلم، ممحاة، نص، وتراجع عن آخر خط رسمه
+document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    board.setTool(btn.dataset.tool);
+  });
+});
+
+document.getElementById('studentUndo').addEventListener('click', () => send({ type: 'undo' }));
 
 // ---------- الكويز ----------
 
@@ -155,6 +169,8 @@ function connect() {
 
       case 'state':
         board.setStrokes(msg.strokes || []);
+        board.setGrid(Boolean(msg.grid));
+        board.setLocked(Boolean(msg.locked));
         setDrawPermission(msg.allowStudentDraw);
         currentQuiz = msg.quiz
           ? { text: msg.quiz.text, options: msg.quiz.options, revealed: msg.quiz.revealed, correct: msg.quiz.correct }
@@ -167,6 +183,13 @@ function connect() {
       case 'draw-start': board.remoteStart(msg.stroke); break;
       case 'draw-move': board.remoteMove(msg.id, msg.points); break;
       case 'draw-end': board.remoteEnd(msg.id); break;
+      case 'item-add': board.addItem(msg.item); break;
+      case 'item-delete': board.removeItem(msg.id); break;
+      case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y); break;
+      case 'board-flags':
+        board.setGrid(Boolean(msg.grid));
+        board.setLocked(Boolean(msg.locked));
+        break;
       case 'clear': board.clear(); break;
       case 'redraw': board.setStrokes(msg.strokes); break;
 
@@ -221,6 +244,8 @@ function connect() {
 
 function setDrawPermission(allowed) {
   allowDraw = Boolean(allowed);
+  const tools = document.getElementById('studentTools');
+  if (tools) tools.hidden = !allowDraw;
   boardHint.textContent = allowDraw
     ? 'المعلم سمح لك بالرسم. ارسم بإصبعك على السبورة.'
     : 'السبورة تظهر لك مباشرة. الرسم للمعلم فقط.';

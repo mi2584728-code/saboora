@@ -38,31 +38,42 @@
     <section class="panel active" id="boardPanel">
       <div class="card">
         <div class="tools">
-          <button class="swatch active" data-color="#111827" style="background:#111827"></button>
-          <button class="swatch" data-color="#dc2626" style="background:#dc2626"></button>
-          <button class="swatch" data-color="#2563eb" style="background:#2563eb"></button>
-          <button class="swatch" data-color="#16a34a" style="background:#16a34a"></button>
-          <button class="swatch" data-color="#f59e0b" style="background:#f59e0b"></button>
+          <button class="tool-btn active" data-tool="pen">قلم</button>
+          <button class="tool-btn" data-tool="eraser">ممحاة</button>
+          <button class="tool-btn" data-tool="line">مستقيم</button>
+          <button class="tool-btn" data-tool="rect">مستطيل</button>
+          <button class="tool-btn" data-tool="ellipse">دائرة</button>
+          <button class="tool-btn" data-tool="text">نص</button>
+        </div>
+
+        <div class="tools">
+          <button class="swatch active" data-color="#111827" style="background:#111827" aria-label="أسود"></button>
+          <button class="swatch" data-color="#dc2626" style="background:#dc2626" aria-label="أحمر"></button>
+          <button class="swatch" data-color="#2563eb" style="background:#2563eb" aria-label="أزرق"></button>
+          <button class="swatch" data-color="#16a34a" style="background:#16a34a" aria-label="أخضر"></button>
+          <button class="swatch" data-color="#f59e0b" style="background:#f59e0b" aria-label="برتقالي"></button>
 
           <button class="tool-btn active" data-size="4">رفيع</button>
           <button class="tool-btn" data-size="10">متوسط</button>
           <button class="tool-btn" data-size="22">عريض</button>
-          <button class="tool-btn" id="eraserBtn">ممحاة</button>
         </div>
 
         <div class="board-shell">
-          <canvas id="board"></canvas>
+          <canvas id="board" tabindex="0" aria-label="سبورة الفصل"></canvas>
         </div>
 
         <div class="btn-row" style="margin-top:12px">
           <button class="btn secondary" id="undoBtn">تراجع</button>
+          <button class="btn secondary" id="redoBtn">إعادة</button>
+          <button class="btn ghost" id="savePngBtn">حفظ صورة</button>
           <button class="btn danger" id="clearBtn">مسح السبورة</button>
         </div>
 
-        <label style="display:flex;align-items:center;gap:10px;margin-top:16px">
-          <input type="checkbox" id="allowDraw" style="width:20px;height:20px">
-          <span>السماح للطلاب بالرسم على السبورة</span>
-        </label>
+        <div class="tools" style="margin-top:16px">
+          <label class="check"><input type="checkbox" id="gridToggle"> شبكة خلفية</label>
+          <label class="check"><input type="checkbox" id="lockToggle"> قفل السبورة</label>
+          <label class="check"><input type="checkbox" id="allowDraw"> السماح للطلاب بالرسم</label>
+        </div>
       </div>
     </section>
 

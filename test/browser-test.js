@@ -157,7 +157,7 @@ const paintedPixels = () => {
   await sleep(800);
   console.log('DEBUG checkbox:', await teacher.$eval('#allowDraw', (el) => el.checked),
     'student allowDraw:', await student.evaluate(() => (typeof allowDraw !== 'undefined' ? allowDraw : 'undefined')),
-    'teacher strokes:', await teacher.evaluate(() => board.strokes.length),
+    'teacher strokes:', await teacher.evaluate(() => board.items.length),
     'ink before:', before);
   await student.click('.tab[data-panel="boardPanel"]');
   await sleep(500);
@@ -177,7 +177,7 @@ const paintedPixels = () => {
   await student.mouse.up();
   await sleep(800);
   const after = await teacher.evaluate(paintedPixels);
-  console.log('DEBUG teacher strokes after:', await teacher.evaluate(() => board.strokes.length), 'ink after:', after);
+  console.log('DEBUG teacher strokes after:', await teacher.evaluate(() => board.items.length), 'ink after:', after);
   check('student can draw on the teacher board after permission', after > before, before + ' -> ' + after);
   await teacher.screenshot({ path: path.join(SHOTS, PREFIX + '-teacher-board-student-drawing.png') });
 

@@ -33,20 +33,29 @@ document.querySelectorAll('.tab').forEach((tab) => {
 // ---------- السبورة ----------
 
 const board = new Board(document.getElementById('board'), {
-  canDraw: () => true, // المعلم يرسم دائمًا
+  canDraw: () => true, // المعلم يرسم دائمًا (إلا لو قفل السبورة)
   onStrokeStart: (stroke) => send({ type: 'draw-start', stroke }),
   onStrokeMove: (id, points) => send({ type: 'draw-move', id, points }),
-  onStrokeEnd: (id) => send({ type: 'draw-end', id })
+  onStrokeEnd: (id) => send({ type: 'draw-end', id }),
+  onItemAdd: (item) => send({ type: 'item-add', item }),
+  onItemDelete: (id) => send({ type: 'item-delete', id }),
+  onCursor: (x, y) => send({ type: 'cursor', x, y })
+});
+
+// اختيار الأداة: قلم، ممحاة، مستقيم، مستطيل، دائرة، نص
+document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    board.setTool(btn.dataset.tool);
+  });
 });
 
 document.querySelectorAll('.swatch').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.swatch').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
-    document.getElementById('eraserBtn').classList.remove('active');
     board.setColor(btn.dataset.color);
-    // نختار سُمكًا مناسبًا للون بعد الممحاة
-    board.setSize(Number(document.querySelector('.tool-btn.active[data-size]')?.dataset.size || 4));
   });
 });
 
@@ -54,22 +63,19 @@ document.querySelectorAll('.tool-btn[data-size]').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tool-btn[data-size]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
-    document.getElementById('eraserBtn').classList.remove('active');
     board.setSize(Number(btn.dataset.size));
   });
 });
 
-document.getElementById('eraserBtn').addEventListener('click', (event) => {
-  const btn = event.currentTarget;
-  btn.classList.toggle('active');
-  board.setTool(btn.classList.contains('active') ? 'eraser' : 'pen');
-  if (btn.classList.contains('active')) board.setSize(22);
-});
+document.getElementById('undoBtn').addEventListener('click', () => send({ type: 'undo' }));
+document.getElementById('redoBtn').addEventListener('click', () => send({ type: 'redo' }));
 
-document.getElementById('undoBtn').addEventListener('click', () => {
-  board.strokes.pop();
-  board.redraw();
-  send({ type: 'undo' });
+// حفظ السبورة كصورة PNG
+document.getElementById('savePngBtn').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = board.toPng();
+  link.download = 'السبورة-' + code + '.png';
+  link.click();
 });
 
 document.getElementById('clearBtn').addEventListener('click', () => {
@@ -83,6 +89,16 @@ document.getElementById('allowDraw').addEventListener('change', (event) => {
   showStatus(event.target.checked
     ? 'الطلاب يمكنهم الرسم الآن.'
     : 'الرسم مقصور على المعلم.');
+});
+
+// شبكة خلفية وقفل السبورة
+document.getElementById('gridToggle').addEventListener('change', (event) => {
+  send({ type: 'board-flag', grid: event.target.checked });
+});
+
+document.getElementById('lockToggle').addEventListener('change', (event) => {
+  send({ type: 'board-flag', locked: event.target.checked });
+  showStatus(event.target.checked ? 'السبورة مقفولة الآن.' : 'السبورة مفتوحة للرسم.');
 });
 
 // ---------- الكويز ----------
@@ -299,6 +315,10 @@ function connect() {
       case 'state':
         codeChip.textContent = msg.code;
         board.setStrokes(msg.strokes || []);
+        board.setGrid(Boolean(msg.grid));
+        board.setLocked(Boolean(msg.locked));
+        document.getElementById('gridToggle').checked = Boolean(msg.grid);
+        document.getElementById('lockToggle').checked = Boolean(msg.locked);
         document.getElementById('allowDraw').checked = Boolean(msg.allowStudentDraw);
         students = msg.students || [];
         renderAttendance();
@@ -325,6 +345,15 @@ function connect() {
       case 'draw-start': board.remoteStart(msg.stroke); break;
       case 'draw-move': board.remoteMove(msg.id, msg.points); break;
       case 'draw-end': board.remoteEnd(msg.id); break;
+      case 'item-add': board.addItem(msg.item); break;
+      case 'item-delete': board.removeItem(msg.id); break;
+      case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y); break;
+      case 'board-flags':
+        board.setGrid(Boolean(msg.grid));
+        board.setLocked(Boolean(msg.locked));
+        document.getElementById('gridToggle').checked = Boolean(msg.grid);
+        document.getElementById('lockToggle').checked = Boolean(msg.locked);
+        break;
       case 'clear': board.clear(); break;
       case 'redraw': board.setStrokes(msg.strokes); break;
 

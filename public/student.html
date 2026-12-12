@@ -28,8 +28,14 @@
     <section class="panel active" id="boardPanel">
       <div class="card">
         <p class="hint" id="boardHint">السبورة تظهر لك مباشرة. الرسم للمعلم فقط.</p>
+        <div class="tools" id="studentTools" hidden>
+          <button class="tool-btn active" data-tool="pen">قلم</button>
+          <button class="tool-btn" data-tool="eraser">ممحاة</button>
+          <button class="tool-btn" data-tool="text">نص</button>
+          <button class="tool-btn" id="studentUndo">تراجع</button>
+        </div>
         <div class="board-shell">
-          <canvas id="board"></canvas>
+          <canvas id="board" tabindex="0" aria-label="سبورة الفصل"></canvas>
         </div>
       </div>
     </section>

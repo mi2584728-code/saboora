@@ -284,3 +284,22 @@ canvas { display: block; width: 100%; touch-action: none; }
   .topbar h1 { font-size: 19px; }
   .card { padding: 22px; }
 }
+
+/* ---------- خيارات السبورة (شبكة / قفل / سماح الرسم) ---------- */
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.check input { width: 20px; height: 20px; }
+
+/* حلقة تركيز واضحة لمستخدمي الكيبورد */
+button:focus-visible, input:focus-visible, canvas:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
