@@ -34,6 +34,38 @@ let myAnswer = null;
 let currentQuiz = null;
 let quizTimer = null;
 
+// جودة الاتصال: كل ٥ ثواني بنقيس زمن الرد
+let pingTimer = null;
+
+function startPingWatch() {
+  const badge = document.getElementById('connBadge');
+  if (!badge) return;
+  clearInterval(pingTimer);
+  pingTimer = setInterval(() => {
+    if (!socket || socket.readyState !== 1) {
+      badge.textContent = '● أوفلاين';
+      badge.style.color = '#dc2626';
+      return;
+    }
+    send({ type: 'ping', t: Date.now() });
+  }, 5000);
+}
+
+function showLatency(ms) {
+  const badge = document.getElementById('connBadge');
+  if (!badge) return;
+  if (ms < 300) { badge.textContent = '● اتصال ممتاز'; badge.style.color = '#16a34a'; }
+  else if (ms < 900) { badge.textContent = '● اتصال متوسط'; badge.style.color = '#f59e0b'; }
+  else { badge.textContent = '● اتصال ضعيف'; badge.style.color = '#dc2626'; }
+}
+
+// لما الطالب يرجع للتاب بنطلب الحالة كلها تاني
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && socket && socket.readyState === 1) {
+    send({ type: 'resync' });
+  }
+});
+
 // دردشة الغرفة
 function renderChat(entry) {
   const list = document.getElementById('chatList');
@@ -376,6 +408,7 @@ function connect() {
     setReadOnly(false);
     send({ type: 'join', role: 'student', code, name: name || 'طالب', clientId, password: roomPassword });
     errorBox.hidden = true;
+    startPingWatch();
   });
 
   socket.addEventListener('message', (event) => {
@@ -421,6 +454,7 @@ function connect() {
         break;
 
       // ---- الكويز ----
+      case 'pong': showLatency(Date.now() - Number(msg.t || 0)); break;
       case 'page':
         board.setStrokes(msg.strokes);
         document.getElementById('boardHint').textContent = 'السبورة تظهر لك مباشرة. صفحة ' + (msg.index + 1) + ' من ' + msg.count + '.';

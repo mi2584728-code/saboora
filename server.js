@@ -121,6 +121,19 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
 
   // إنشاء غرفة جديدة
+  // إحصاءات بسيطة للسيرفر (عدد الغرف والطلاب والذاكرة) — من غير أي بيانات شخصية
+  if (req.method === 'GET' && url.pathname === '/api/stats') {
+    let students = 0;
+    for (const room of rooms.values()) students += room.students.size;
+    const mem = process.memoryUsage();
+    return sendJson(res, 200, {
+      rooms: rooms.size,
+      students,
+      memoryMB: Math.round((mem.rss / 1024 / 1024) * 10) / 10,
+      uptimeMinutes: Math.round(process.uptime() / 60)
+    });
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/rooms') {
     // حد أقصى لعدد الغرف المتزامنة (حماية الذاكرة على الخطة المجانية)
     if (rooms.size >= 200) return sendJson(res, 503, { error: 'too_many_rooms' });
@@ -353,6 +366,18 @@ wss.on('connection', (ws) => {
     }
 
     const room = ws.room;
+
+    // قياس جودة الاتصال: المتصفح بيبعت ping والسيرفر بيرد pong فورًا
+    if (msg.type === 'ping') {
+      send(ws, { type: 'pong', t: msg.t });
+      return;
+    }
+
+    // إعادة إرسال الحالة: لما التاب يرجع للشاشة أو النت ترجع
+    if (msg.type === 'resync') {
+      if (room) sendState(ws, room);
+      return;
+    }
     if (!room) return;
 
     // ---- السبورة ----

@@ -371,6 +371,39 @@ document.getElementById('startQueue').addEventListener('click', () => {
   sendQuiz(next);
 });
 
+// ---------- جودة الاتصال + إعادة المزامنة ----------
+// كل ٥ ثواني بنقيس زمن الرد: أقل من ٣٠٠ مللي ممتاز، أقل من ٩٠٠ متوسط، غير كده ضعيف
+let pingTimer = null;
+
+function startPingWatch(badgeId) {
+  const badge = document.getElementById(badgeId);
+  if (!badge) return;
+  clearInterval(pingTimer);
+  pingTimer = setInterval(() => {
+    if (!socket || socket.readyState !== 1) {
+      badge.textContent = '● أوفلاين';
+      badge.style.color = '#dc2626';
+      return;
+    }
+    send({ type: 'ping', t: Date.now() });
+  }, 5000);
+}
+
+function showLatency(ms) {
+  const badge = document.getElementById('connBadge');
+  if (!badge) return;
+  if (ms < 300) { badge.textContent = '● اتصال ممتاز'; badge.style.color = '#16a34a'; }
+  else if (ms < 900) { badge.textContent = '● اتصال متوسط'; badge.style.color = '#f59e0b'; }
+  else { badge.textContent = '● اتصال ضعيف'; badge.style.color = '#dc2626'; }
+}
+
+// لما التاب يرجع للشاشة بنطلب الحالة كلها تاني (يمكن الطالب فاته حاجة)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && socket && socket.readyState === 1) {
+    send({ type: 'resync' });
+  }
+});
+
 // ---------- تصدير PDF (من غير أي مكتبة: صفحة طباعة فيها الصور والجداول) ----------
 // بنرسم كل صفحة سبورة على كانفس مخفي ونحوّلها صورة
 function renderPagesAsImages(pages, done) {
@@ -1194,6 +1227,7 @@ function connect() {
   socket.addEventListener('open', () => {
     send({ type: 'join', role: 'teacher', code });
     errorBox.hidden = true;
+    startPingWatch('connBadge');
   });
 
   socket.addEventListener('message', (event) => {
@@ -1307,6 +1341,7 @@ function connect() {
       case 'draw-end': board.remoteEnd(msg.id); break;
       case 'item-add': board.addItem(msg.item); break;
       case 'item-delete': board.removeItem(msg.id); break;
+      case 'pong': showLatency(Date.now() - Number(msg.t || 0)); break;
       case 'pages':
         renderPagesAsImages(msg.pages || [], (images) => {
           const body = '<h1>سبورة الغرفة ' + code + '</h1>'
