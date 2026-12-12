@@ -829,6 +829,10 @@ wss.on('connection', (ws) => {
         endsAt: seconds ? Date.now() + seconds * 1000 : 0,
         startedAt: Date.now(),
         answerTimes: new Map(),
+        // صورة مع السؤال (اختيارية) — بنتحقق إنها صورة وحجمها معقول
+        image: typeof msg.image === 'string' && msg.image.startsWith('data:image/') && msg.image.length < 250000
+          ? msg.image
+          : null,
         only: only && only.length ? only : null
       };
 
@@ -839,7 +843,8 @@ wss.on('connection', (ws) => {
         options,
         seconds,
         endsAt: room.quiz.endsAt,
-        only: room.quiz.only
+        only: room.quiz.only,
+        image: room.quiz.image
       });
       send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: 0 });
       return;

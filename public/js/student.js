@@ -312,6 +312,15 @@ function renderQuiz() {
   quizEmpty.hidden = true;
   quizCard.hidden = false;
   quizQuestion.textContent = currentQuiz.text;
+  // صورة السؤال (لو المعلم حط واحدة)
+  const quizImageEl = document.getElementById('quizImage');
+  if (currentQuiz.image) {
+    quizImageEl.src = currentQuiz.image;
+    quizImageEl.hidden = false;
+  } else {
+    quizImageEl.hidden = true;
+    quizImageEl.src = '';
+  }
   quizOptions.innerHTML = '';
 
   const shortBox = document.getElementById('shortAnswerBox');
@@ -481,7 +490,7 @@ function connect() {
           quizEmpty.querySelector('.hint').textContent = 'المعلم بيبعت سؤال لزمايلك اللي غلطوا. استنى السؤال الجاي.';
           break;
         }
-        currentQuiz = { kind: msg.kind || 'mcq', text: msg.text, options: msg.options, revealed: false, correct: null };
+        currentQuiz = { kind: msg.kind || 'mcq', text: msg.text, options: msg.options, revealed: false, correct: null, image: msg.image || null };
         myAnswer = null;
         renderQuiz();
         startQuizTimer(msg.endsAt);

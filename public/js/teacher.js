@@ -282,6 +282,62 @@ quizKind.addEventListener('change', () => {
   optionsWrap.style.opacity = kind === 'tf' ? '0.5' : '1';
 });
 
+// صورة مع السؤال: بنصغّرها في المتصفح وبنبعت نسخة صغيرة
+let quizImage = null;
+
+document.getElementById('quizImageBtn').addEventListener('click', () => {
+  document.getElementById('quizImageFile').click();
+});
+
+document.getElementById('quizImageClear').addEventListener('click', () => {
+  quizImage = null;
+  document.getElementById('quizImagePreview').hidden = true;
+  document.getElementById('quizImagePreview').src = '';
+  document.getElementById('quizImageClear').hidden = true;
+});
+
+document.getElementById('quizImageFile').addEventListener('change', async (event) => {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { alert('الملف لازم يكون صورة.'); return; }
+
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = reject;
+    image.src = dataUrl;
+  });
+
+  let maxWidth = 800;
+  let quality = 0.7;
+  let out = dataUrl;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const scale = Math.min(1, maxWidth / img.naturalWidth);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    out = canvas.toDataURL('image/jpeg', quality);
+    if (out.length < 220000) break;
+    maxWidth = Math.round(maxWidth * 0.75);
+    quality = Math.max(0.45, quality - 0.1);
+  }
+  if (out.length > 240000) { alert('الصورة كبيرة جدًا، جرّب صورة أصغر.'); return; }
+
+  quizImage = out;
+  const preview = document.getElementById('quizImagePreview');
+  preview.src = out;
+  preview.hidden = false;
+  document.getElementById('quizImageClear').hidden = false;
+});
+
 // نقرأ السؤال من الفورم ونرجّع إعداداته (أو null لو فيه خطأ)
 function readQuizForm() {
   const kind = quizKind.value;
@@ -311,7 +367,7 @@ function readQuizForm() {
     correct = correctPosition;
   }
 
-  return { kind, text, options, correct, seconds: Number(document.getElementById('quizSeconds').value) || 0 };
+  return { kind, text, options, correct, seconds: Number(document.getElementById('quizSeconds').value) || 0, image: quizImage };
 }
 
 let lastQuizConfig = null;   // آخر سؤال اتبعت، عشان نعيده للغلطانيين
@@ -328,6 +384,7 @@ function sendQuiz(config, only) {
     options: config.options,
     correct: config.correct,
     seconds: config.seconds || 0,
+    image: config.image || null,
     only: Array.isArray(only) && only.length ? only : null
   });
   startQuizBtn.disabled = true;

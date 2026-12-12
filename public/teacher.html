@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.6.4">
+  <meta name="app-version" content="1.6.5">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.6.4">
+  <link rel="stylesheet" href="/css/style.css?v=1.6.5">
 </head>
 <body>
 
@@ -175,6 +175,12 @@
 
         <label for="qText">نص السؤال</label>
         <textarea id="qText" rows="2" placeholder="مثال: ما ناتج ٧ × ٨؟"></textarea>
+        <div class="btn-row" style="margin:6px 0">
+          <button class="btn ghost" id="quizImageBtn" style="width:auto">صورة مع السؤال</button>
+          <input type="file" id="quizImageFile" accept="image/*" hidden>
+          <button class="btn ghost" id="quizImageClear" style="width:auto" hidden>شيل الصورة</button>
+        </div>
+        <img id="quizImagePreview" alt="صورة السؤال" hidden style="max-width:100%;border-radius:10px;border:1px solid #d1d5db">
 
         <div id="optionsWrap">
         <label>الخيارات</label>
@@ -303,7 +309,7 @@
 
   </main>
 
-  <script src="/js/board.js?v=1.6.4"></script>
-  <script src="/js/teacher.js?v=1.6.4"></script>
+  <script src="/js/board.js?v=1.6.5"></script>
+  <script src="/js/teacher.js?v=1.6.5"></script>
 </body>
 </html>
