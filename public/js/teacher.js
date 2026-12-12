@@ -585,6 +585,7 @@ document.getElementById('clearArchive').addEventListener('click', () => {
 });
 
 function renderArchive() {
+  renderMonthlySummary();
   const box = document.getElementById('archiveList');
   if (!box) return;
   const query = (document.getElementById('archiveSearch').value || '').trim();
@@ -615,6 +616,55 @@ function renderArchive() {
 }
 
 document.getElementById('archiveSearch').addEventListener('input', renderArchive);
+
+// ---------- تقرير شهري (من الأرشيف) ----------
+function renderMonthlySummary() {
+  const box = document.getElementById('archiveSummary');
+  if (!box) return;
+  const list = readArchive();
+  const monthAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const recent = list.filter((entry) => new Date(entry.at).getTime() >= monthAgo);
+  if (!recent.length) { box.hidden = true; return; }
+  const names = new Set();
+  for (const entry of recent) for (const name of entry.students || []) names.add(name);
+  box.hidden = false;
+  box.textContent = 'آخر ٣٠ يوم: ' + recent.length + ' حصة، و' + names.size + ' طالب مختلف.';
+}
+
+// ---------- ملخص لولي الأمر ----------
+document.getElementById('makeParentSummary').addEventListener('click', () => {
+  const wanted = document.getElementById('parentStudent').value.trim();
+  if (!wanted) return alert('اكتب اسم الطالب.');
+  const list = readArchive().filter((entry) => (entry.students || []).some((n) => n.includes(wanted)));
+  const out = document.getElementById('parentSummary');
+  if (!list.length) {
+    out.value = 'مفيش حصص محفوظة للطالب «' + wanted + '» في الأرشيف.';
+    return;
+  }
+  const lines = list.slice(-6).map((entry) => {
+    const date = new Date(entry.at).toLocaleDateString('ar-EG');
+    const qs = entry.questions || [];
+    const right = qs.reduce((sum, q) => sum + (q.correct || 0), 0);
+    const answered = qs.reduce((sum, q) => sum + (q.answered || 0), 0);
+    return '- ' + date + ' (غرفة ' + entry.code + '): ' + qs.length + ' سؤال، ' + right + ' إجابة صح من ' + answered + '.';
+  });
+  out.value = 'ملخص متابعة الطالب «' + wanted + '»\n' +
+    'عدد الحصص: ' + list.length + '\n' +
+    lines.join('\n') +
+    (list[list.length - 1].homework ? '\nالواجب الأخير: ' + list[list.length - 1].homework : '');
+});
+
+document.getElementById('copyParentSummary').addEventListener('click', async () => {
+  const text = document.getElementById('parentSummary').value.trim();
+  if (!text) return alert('اعمل الملخص الأول.');
+  try {
+    await navigator.clipboard.writeText(text);
+    alert('الملخص اتنسخ.');
+  } catch {
+    alert('المتصفح منع النسخ. حدّد النص وانسخه يدوي.');
+  }
+});
+
 renderArchive();
 
 // ---------- خطة الحصة: شرح، كويز، تلخيص، واجب ----------
@@ -1478,8 +1528,13 @@ function connect() {
       case 'item-add': board.addItem(msg.item); break;
       case 'item-delete': board.removeItem(msg.id); break;
       case 'stroke-replace': board.replaceStroke(msg.id, msg.points); break;
+      case 'join-failures':
+        // طالب فشل يدخل ٣ مرات: ننبّه المعلم باسمه
+        showStatus('طالب اسمه «' + msg.name + '» فشل يدخل ' + msg.count + ' مرات (' + msg.reason + ').');
+        break;
       case 'room-old':
-        errorBox.textContent = 'الغرفة فاضلة مفتوحة من ' + msg.hours + ' ساعات. اقفل الحصة وافتح غرفة جديدة.';
+        const span = msg.hours >= 1 ? (msg.hours + ' ساعات') : (msg.minutes + ' دقيقة');
+        errorBox.textContent = 'الغرفة فاضلة مفتوحة من ' + span + '. اقفل الحصة وافتح غرفة جديدة.';
         errorBox.hidden = false;
         break;
       case 'pong': showLatency(Date.now() - Number(msg.t || 0)); break;

@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.7.1">
+  <meta name="app-version" content="1.7.2">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.7.1">
+  <link rel="stylesheet" href="/css/style.css?v=1.7.2">
 </head>
 <body>
 
@@ -280,7 +280,16 @@
           <button class="btn ghost" id="clearArchive">امسح الأرشيف</button>
         </div>
         <input type="text" id="archiveSearch" placeholder="ابحث باسم طالب أو كود غرفة…" style="margin-bottom:8px">
+        <div id="archiveSummary" class="notice info" hidden></div>
         <div id="archiveList" class="small"></div>
+
+        <label for="parentStudent" style="margin-top:12px">ملخص لولي الأمر</label>
+        <div class="btn-row" style="margin:6px 0">
+          <input type="text" id="parentStudent" placeholder="اسم الطالب">
+          <button class="btn ghost" id="makeParentSummary" style="width:auto">اعمل الملخص</button>
+        </div>
+        <textarea id="parentSummary" rows="6" placeholder="الملخص هيظهر هنا…" readonly></textarea>
+        <button class="btn ghost" id="copyParentSummary" style="margin-top:8px">انسخ الملخص</button>
 
         <h2 style="margin-top:18px">قائمة الحضور</h2>
         <p class="hint">تُبنى تلقائيًا من الطلاب الذين دخلوا الغرفة. يمكنك تصديرها كملف CSV يفتح في إكسل.</p>
@@ -318,7 +327,7 @@
 
   </main>
 
-  <script src="/js/board.js?v=1.7.1"></script>
-  <script src="/js/teacher.js?v=1.7.1"></script>
+  <script src="/js/board.js?v=1.7.2"></script>
+  <script src="/js/teacher.js?v=1.7.2"></script>
 </body>
 </html>

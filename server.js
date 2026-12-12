@@ -318,14 +318,29 @@ wss.on('connection', (ws) => {
 
       const name = String(msg.name || '').trim().slice(0, 30) || 'طالب';
 
+      // نعدّ محاولات الدخول الفاشلة لكل غرفة، ونبلّغ المعلم لو وصلت ٣
+      const noteFailedJoin = (reason) => {
+        room.failedJoins = (room.failedJoins || 0) + 1;
+        if (room.failedJoins % 3 === 0 && room.teacher && room.teacher.readyState === 1) {
+          send(room.teacher, {
+            type: 'join-failures',
+            count: room.failedJoins,
+            reason,
+            name
+          });
+        }
+      };
+
       // كلمة سر الغرفة (لو المعلم حطها)
       if (msg.role !== 'teacher' && room.password && String(msg.password || '') !== room.password) {
+        noteFailedJoin('كلمة سر غلط');
         send(ws, { type: 'error', message: 'room_password' });
         return;
       }
 
       // قفل الدخول: الطلاب الجدد ممنوعين، والمعلم يدخل عادي
       if (msg.role !== 'teacher' && room.closed && !room.students.has(String(msg.clientId || ''))) {
+        noteFailedJoin('الدخول مقفول');
         return send(ws, { type: 'error', message: 'room_closed' });
       }
 
@@ -1010,15 +1025,18 @@ setInterval(() => {
 }, 30000);
 
 // تنبيه المعلم لو الغرفة فاضلة مفتوحة أكتر من ٦ ساعات
-const LONG_ROOM_MS = 6 * 60 * 60 * 1000;
+// مدة الغرفة الطويلة (افتراضي ٦ ساعات) — قابلة للتظبيط من متغير بيئة للاختبار
+const LONG_ROOM_MS = Number(process.env.LONG_ROOM_MINUTES || 360) * 60 * 1000;
+const LONG_ROOM_CHECK_MS = Number(process.env.LONG_ROOM_CHECK_MS || 30 * 60 * 1000);
 setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
     if (now - room.createdAt > LONG_ROOM_MS && room.teacher && room.teacher.readyState === 1) {
-      send(room.teacher, { type: 'room-old', hours: Math.round((now - room.createdAt) / 3600000) });
+      const hours = Math.round((now - room.createdAt) / 3600000);
+      send(room.teacher, { type: 'room-old', hours, minutes: Math.round((now - room.createdAt) / 60000) });
     }
   }
-}, 30 * 60 * 1000);
+}, LONG_ROOM_CHECK_MS);
 
 // تنظيف الغرف القديمة كل ساعة
 setInterval(() => {
