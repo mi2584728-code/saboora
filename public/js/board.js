@@ -63,7 +63,8 @@ class Board {
         id: Math.random().toString(36).slice(2) + Date.now().toString(36),
         tool: this.tool,
         color: this.color,
-        width: this.size,
+        // نحفظ السُمك كنسبة من عرض السبورة (مثل النقاط) حتى يتناسب مع أي شاشة
+        width: this.size / this.width,
         points: [point]
       };
 
