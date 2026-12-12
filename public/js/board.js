@@ -36,10 +36,13 @@ class Board {
     this.images = new Map();         // صور محمّلة للسبورة: id -> HTMLImageElement
     this.lastSeq = 0;                // آخر رقم تسلسل استقبلناه (لمنع الرسائل المتأخرة)
     this.onStrokeReplace = options.onStrokeReplace || (() => {});
+    this.cacheKey = options.cacheKey || null;   // مفتاح حفظ السبورة على الجهاز
+    this.cacheTimer = null;
     this.lastPoint = [0.5, 0.5];     // آخر مكان وقف عنده المؤشر
 
     this.setupCanvas();
-    this.redraw();                   // نبدأ بلوحة بيضاء نظيفة
+    this.loadCache();                // نرجّع آخر نسخة محفوظة على الجهاز لو موجودة
+    this.redraw();
     this.bindPointer();
     window.addEventListener('resize', () => { this.setupCanvas(); this.redraw(); });
 
@@ -229,6 +232,7 @@ class Board {
             this.onStrokeReplace(shape.id, simplified);
           }
         }
+        this.saveCache();
         this.onStrokeEnd(shape.id);
         return;
       }
@@ -312,6 +316,33 @@ class Board {
       }
     }
     return points.filter((_, i) => keep[i]);
+  }
+
+  // ---------- حفظ مؤقت على الجهاز ----------
+  // الهدف: لو النت قطع أو الصفحة اتعملها تحديث، السبورة تفضل ظاهرة
+  loadCache() {
+    if (!this.cacheKey) return;
+    try {
+      const raw = localStorage.getItem(this.cacheKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (Array.isArray(saved) && saved.length) {
+        this.items = saved;
+        for (const item of this.items) this.ensureImage(item);
+      }
+    } catch { /* نسخة تالفة: بنتجاهلها */ }
+  }
+
+  saveCache() {
+    if (!this.cacheKey) return;
+    clearTimeout(this.cacheTimer);
+    this.cacheTimer = setTimeout(() => {
+      try {
+        const json = JSON.stringify(this.items);
+        // حد للحجم: الصور الكبيرة ممكن تتعدى مساحة التخزين
+        if (json.length < 1500000) localStorage.setItem(this.cacheKey, json);
+      } catch { /* المساحة مليانة: بنكمل من غير حفظ */ }
+    }, 800);
   }
 
   // ---------- الرسم ----------
@@ -535,6 +566,7 @@ class Board {
 
   clear() {
     this.items = [];
+    this.saveCache();
     this.redraw();
   }
 
@@ -543,6 +575,7 @@ class Board {
   remoteStart(item) {
     this.items.push(item);
     this.drawItem(item);
+    this.saveCache();
   }
 
   remoteMove(id, points) {
@@ -554,32 +587,37 @@ class Board {
       const from = i === 0 ? before : points[i - 1];
       this.drawSegment(item, from, points[i]);
     }
+    this.saveCache();
   }
 
-  remoteEnd() { /* لا شيء مطلوب حاليًا */ }
+  remoteEnd() { this.saveCache(); }
 
   // خط اتبسط عند صاحبه: نستبدل نقاطه ونعيد الرسم
   replaceStroke(id, points) {
     const item = this.items.find((i) => i.id === id);
     if (!item) return;
     item.points = points;
+    this.saveCache();
     this.redraw();
   }
 
   addItem(item) {
     this.items.push(item);
+    this.saveCache();
     if (item.kind === 'image') this.ensureImage(item);
     this.drawItem(item);
   }
 
   removeItem(id) {
     this.items = this.items.filter((i) => i.id !== id);
+    this.saveCache();
     this.redraw();
   }
 
   setStrokes(items) {
     this.items = items || [];
     for (const item of this.items) this.ensureImage(item);
+    this.saveCache();
     this.redraw();
   }
 

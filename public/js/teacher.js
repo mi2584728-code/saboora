@@ -51,6 +51,7 @@ const board = new Board(document.getElementById('board'), {
     }
   },
   // أداة التحديد: نحفظ الجزء المحدد كصورة
+  cacheKey: 'boardCache:' + code + ':teacher',
   onStrokeReplace: (id, points) => send({ type: 'stroke-replace', id, points }),
   onSelect: (dataUrl) => {
     const link = document.createElement('a');

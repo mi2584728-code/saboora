@@ -160,6 +160,7 @@ const board = new Board(document.getElementById('board'), {
   onStrokeStart: (stroke) => send({ type: 'draw-start', stroke }),
   onStrokeMove: (id, points) => send({ type: 'draw-move', id, points }),
   onStrokeEnd: (id) => send({ type: 'draw-end', id }),
+  cacheKey: 'boardCache:' + code + ':student',
   onStrokeReplace: (id, points) => send({ type: 'stroke-replace', id, points }),
   onItemAdd: (item) => send({ type: 'item-add', item }),
   onItemDelete: (id) => send({ type: 'item-delete', id }),
