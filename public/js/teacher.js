@@ -134,6 +134,65 @@ document.getElementById('savePngBtn').addEventListener('click', () => {
   link.click();
 });
 
+// صورة على السبورة: بنصغّرها في المتصفح الأول عشان تتبعت بسرعة وتوصل للطلاب فورًا
+document.getElementById('uploadImageBtn').addEventListener('click', () => {
+  document.getElementById('boardImageFile').click();
+});
+
+document.getElementById('boardImageFile').addEventListener('change', async (event) => {
+  const file = event.target.files && event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { alert('الملف لازم يكون صورة.'); return; }
+
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = reject;
+    image.src = dataUrl;
+  });
+
+  // أقصى عرض ١١٠٠ بكسل وأقصى حجم ~٣٠٠ كيلو بايت
+  let maxWidth = 1100;
+  let quality = 0.72;
+  let out = dataUrl;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const scale = Math.min(1, maxWidth / img.naturalWidth);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    out = canvas.toDataURL('image/jpeg', quality);
+    if (out.length < 300000) break;
+    maxWidth = Math.round(maxWidth * 0.75);
+    quality = Math.max(0.45, quality - 0.1);
+  }
+  if (out.length > 320000) { alert('الصورة كبيرة جدًا، جرّب صورة أصغر.'); return; }
+
+  // نحافظ على نسبة الصورة جوه السبورة
+  const boxW = 0.62;
+  const boxH = boxW * (img.naturalHeight / img.naturalWidth) * (board.width / board.height);
+  send({
+    type: 'item-add',
+    item: {
+      id: 'img' + Math.random().toString(36).slice(2) + Date.now().toString(36),
+      kind: 'image',
+      x: 0.19,
+      y: Math.max(0.02, 0.5 - boxH / 2),
+      w: boxW,
+      h: Math.min(0.9, boxH),
+      src: out
+    }
+  });
+});
+
 document.getElementById('clearBtn').addEventListener('click', () => {
   if (!confirm('هل تريد مسح السبورة عند الجميع؟')) return;
   board.clear();

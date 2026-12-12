@@ -1,0 +1,31 @@
+const puppeteer = require('puppeteer-core');
+const fs = require('fs');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const BASE = 'http://127.0.0.1:3200';
+(async () => {
+  const code = await fetch(BASE + '/api/rooms', { method: 'POST' }).then((r) => r.json()).then((d) => d.code);
+  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'], defaultViewport: { width: 1280, height: 900 } });
+  const t = await b.newPage();
+  await t.goto(BASE + '/teacher.html?code=' + code, { waitUntil: 'networkidle2' });
+  await sleep(1300);
+  const png = await t.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 500; c.height = 320;
+    const x = c.getContext('2d');
+    x.fillStyle = '#e0f2fe'; x.fillRect(0, 0, 500, 320);
+    x.strokeStyle = '#0369a1'; x.lineWidth = 4;
+    x.strokeRect(60, 60, 380, 200);
+    x.fillStyle = '#0c4a6e'; x.font = '28px sans-serif';
+    x.fillText('مثلث قائم', 150, 160);
+    return c.toDataURL('image/png');
+  });
+  fs.writeFileSync('/tmp/shot-img.png', Buffer.from(png.split(',')[1], 'base64'));
+  const input = await t.$('#boardImageFile');
+  await input.uploadFile('/tmp/shot-img.png');
+  await t.evaluate(() => document.getElementById('boardImageFile').dispatchEvent(new Event('change', { bubbles: true })));
+  await sleep(2000);
+  await t.evaluate(() => document.getElementById('board').scrollIntoView({ block: 'center' }));
+  await sleep(400);
+  const panel = await t.$('#boardPanel');
+  await panel.screenshot({ path: '/tmp/board-with-image.png' });
+  await b.close();
+})().catch((e) => { console.error('ERR', e.message); process.exit(1); });

@@ -256,7 +256,7 @@ wss.on('connection', (ws) => {
 
   ws.on('message', (raw) => {
     // حد أقصى لحجم الرسالة الواحدة (حماية من رسائل ضخمة)
-    if (raw.length > 100000) return;
+    if (raw.length > 400000) return;   // سقف أعلى شوية عشان صور السبورة
     // حد أقصى للرسائل في الثانية لكل اتصال
     const now = Date.now();
     if (now - ws.messageWindow > 1000) { ws.messageWindow = now; ws.messageCount = 0; }
@@ -426,6 +426,25 @@ wss.on('connection', (ws) => {
         color: typeof msg.item.color === 'string' ? msg.item.color : '#111827',
         size: Number(msg.item.size) || 0.045,
         author: ws.role === 'student' ? ws.clientId : 'teacher'
+      };
+      room.strokes.push(item);
+      broadcast(room, { type: 'item-add', item });
+      return;
+    }
+
+    // ---- صورة على السبورة (المعلم فقط) ----
+    if (msg.type === 'item-add' && msg.item && msg.item.kind === 'image' && ws.role === 'teacher') {
+      const src = String(msg.item.src || '');
+      if (!src.startsWith('data:image/') || src.length > 320000) return;
+      const item = {
+        id: String(msg.item.id || crypto.randomUUID()),
+        kind: 'image',
+        x: Number(msg.item.x) || 0.1,
+        y: Number(msg.item.y) || 0.1,
+        w: Number(msg.item.w) || 0.6,
+        h: Number(msg.item.h) || 0.4,
+        src,
+        author: 'teacher'
       };
       room.strokes.push(item);
       broadcast(room, { type: 'item-add', item });

@@ -33,6 +33,7 @@ class Board {
     this.remoteCursors = new Map();  // مؤشرات الآخرين
     this.spotlight = null;           // وضع التظليل: { on, x, y, radius }
     this.pendingText = null;         // رمز أو نص جاهز، بيتحط بالضغط على السبورة
+    this.images = new Map();         // صور محمّلة للسبورة: id -> HTMLImageElement
     this.lastPoint = [0.5, 0.5];     // آخر مكان وقف عنده المؤشر
 
     this.setupCanvas();
@@ -261,6 +262,7 @@ class Board {
 
   drawItem(item) {
     if (item.kind === 'text') return this.drawText(item);
+    if (item.kind === 'image') return this.drawImage(item);
     const points = item.points || [];
     if (points.length === 0) return;
 
@@ -302,6 +304,30 @@ class Board {
       ctx.ellipse(left + w / 2, top + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
     }
     ctx.stroke();
+  }
+
+  // صورة على السبورة: بنحمّلها مرة واحدة وبعدين نرسمها في مكانها
+  drawImage(item) {
+    const img = this.images.get(item.id);
+    if (!img || !img.complete || !img.naturalWidth) {
+      this.ensureImage(item);
+      return;
+    }
+    this.ctx.drawImage(
+      img,
+      item.x * this.width,
+      item.y * this.height,
+      (item.w || 0.6) * this.width,
+      (item.h || 0.4) * this.height
+    );
+  }
+
+  ensureImage(item) {
+    if (!item || item.kind !== 'image' || this.images.has(item.id)) return;
+    const img = new Image();
+    img.onload = () => this.redraw();
+    img.src = item.src;
+    this.images.set(item.id, img);
   }
 
   drawText(item) {
@@ -446,6 +472,7 @@ class Board {
 
   addItem(item) {
     this.items.push(item);
+    if (item.kind === 'image') this.ensureImage(item);
     this.drawItem(item);
   }
 
@@ -456,6 +483,7 @@ class Board {
 
   setStrokes(items) {
     this.items = items || [];
+    for (const item of this.items) this.ensureImage(item);
     this.redraw();
   }
 
