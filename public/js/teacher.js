@@ -683,6 +683,12 @@ document.getElementById('copyLink').addEventListener('click', async () => {
   }
 });
 
+// مشاركة رابط الغرفة على واتساب (رابط جاهز، المعلم هو اللي بيبعته)
+document.getElementById('shareWhatsapp').addEventListener('click', () => {
+  const text = 'انضم لحصة سبورة: ' + studentUrl() + ' — كود الغرفة: ' + code;
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+});
+
 document.getElementById('copyCode').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(code);
