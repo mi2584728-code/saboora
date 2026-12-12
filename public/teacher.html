@@ -95,6 +95,14 @@
           <input type="text" class="opt" data-index="3" placeholder="الخيار الرابع">
         </div>
 
+        <label for="quizSeconds">مؤقت السؤال</label>
+        <select id="quizSeconds">
+          <option value="0">بدون مؤقت</option>
+          <option value="15">١٥ ثانية</option>
+          <option value="30">٣٠ ثانية</option>
+          <option value="60">٦٠ ثانية</option>
+        </select>
+
         <label for="correctIndex">الإجابة الصحيحة</label>
         <select id="correctIndex">
           <option value="0">الخيار الأول</option>
@@ -116,6 +124,7 @@
 
         <div id="bankBox" style="margin-top:14px" hidden>
           <label>بنك الأسئلة</label>
+          <input type="text" id="bankSearch" placeholder="ابحث في البنك…" style="margin-bottom:8px">
           <div id="bankList"></div>
         </div>
       </div>
@@ -123,7 +132,10 @@
       <div class="card" id="liveResults" hidden>
         <h2>النتائج المباشرة</h2>
         <p class="hint" id="answeredLine">لم يجب أحد بعد.</p>
+        <div id="timerLine" class="notice info" hidden></div>
         <div id="bars"></div>
+        <div id="detailBox" style="margin-top:14px"></div>
+        <button class="btn ghost" id="exportQuiz" style="margin-top:10px" hidden>تصدير نتائج الكويز CSV</button>
       </div>
     </section>
 

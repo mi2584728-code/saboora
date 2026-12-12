@@ -130,7 +130,8 @@ startQuizBtn.addEventListener('click', () => {
     type: 'quiz-start',
     text,
     options: filled.map((o) => o.text),
-    correct: correctPosition
+    correct: correctPosition,
+    seconds: Number(document.getElementById('quizSeconds').value) || 0
   });
 
   startQuizBtn.disabled = true;
@@ -148,6 +149,7 @@ function readBank() {
 function writeBank(list) {
   localStorage.setItem('questionBank', JSON.stringify(list));
   renderBank();
+document.getElementById('bankSearch').addEventListener('input', renderBank);
 }
 
 function renderBank() {
@@ -158,7 +160,9 @@ function renderBank() {
   if (list.length === 0) { box.hidden = true; return; }
   box.hidden = false;
   holder.innerHTML = '';
+  const term = (document.getElementById('bankSearch')?.value || '').trim();
   list.forEach((q, index) => {
+    if (term && !q.text.includes(term)) return;
     const row = document.createElement('div');
     row.className = 'attendee';
     const label = document.createElement('span');
@@ -215,6 +219,7 @@ document.getElementById('quickPoll').addEventListener('click', () => {
 });
 
 renderBank();
+document.getElementById('bankSearch').addEventListener('input', renderBank);
 
 revealBtn.addEventListener('click', () => {
   send({ type: 'quiz-reveal' });
@@ -227,6 +232,9 @@ endQuizBtn.addEventListener('click', () => {
 });
 
 function resetQuizUI() {
+  clearInterval(quizTimer);
+  document.getElementById('timerLine').hidden = true;
+  renderDetail([]);
   startQuizBtn.disabled = false;
   revealBtn.disabled = true;
   endQuizBtn.disabled = true;
@@ -237,6 +245,63 @@ function resetQuizUI() {
   document.querySelectorAll('.opt').forEach((i) => { i.value = ''; });
   currentQuiz = null;
 }
+
+// مؤقت السؤال: نعد تنازليًا على شاشة المعلم، وعند الصفر نكشف الإجابة
+let quizTimer = null;
+let lastQuizDetail = [];
+let lastQuiz = null;
+
+function startTimer(endsAt) {
+  clearInterval(quizTimer);
+  const line = document.getElementById('timerLine');
+  if (!endsAt) { line.hidden = true; return; }
+  line.hidden = false;
+
+  const tick = () => {
+    const left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+    line.textContent = 'الوقت المتبقي: ' + left + ' ثانية';
+    if (left === 0) {
+      clearInterval(quizTimer);
+      line.textContent = 'انتهى وقت السؤال.';
+      if (!revealBtn.disabled) revealBtn.click();
+    }
+  };
+  tick();
+  quizTimer = setInterval(tick, 1000);
+}
+
+// جدول إجابات الطلاب + تصدير CSV
+function renderDetail(detail) {
+  lastQuizDetail = detail || [];
+  const box = document.getElementById('detailBox');
+  const exportBtn = document.getElementById('exportQuiz');
+  if (!lastQuizDetail.length) {
+    box.innerHTML = '';
+    exportBtn.hidden = true;
+    return;
+  }
+  const rows = lastQuizDetail.map((d) => {
+    const label = lastQuiz ? lastQuiz.options[d.choice] : ('خيار ' + (d.choice + 1));
+    return '<div class="attendee"><span>' + escapeHtml(d.name) + '</span><span class="small">' + escapeHtml(label) + '</span></div>';
+  });
+  box.innerHTML = rows.join('');
+  exportBtn.hidden = false;
+}
+
+document.getElementById('exportQuiz').addEventListener('click', () => {
+  if (!lastQuizDetail.length) return;
+  const rows = [['الطالب', 'الإجابة']];
+  lastQuizDetail.forEach((d) => {
+    rows.push([d.name, lastQuiz ? lastQuiz.options[d.choice] : String(d.choice + 1)]);
+  });
+  const csv = rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'نتائج-الكويز-' + code + '.csv';
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
 
 // رسم أعمدة النتائج: عمود لكل خيار، وطوله بنسبة عدد الإجابات
 function renderResults(counts, totalAnswered, revealed, correct) {
@@ -468,6 +533,8 @@ function connect() {
       // ---- الكويز ----
       case 'quiz-start':
         currentQuiz = { text: msg.text, options: msg.options };
+        lastQuiz = currentQuiz;
+        startTimer(msg.endsAt);
         qText.value = msg.text;
         [...document.querySelectorAll('.opt')].forEach((input, i) => {
           input.value = msg.options[i] || '';
@@ -479,9 +546,11 @@ function connect() {
 
       case 'quiz-counts':
         renderResults(msg.counts, msg.answered, false, null);
+        if (msg.detail) renderDetail(msg.detail);
         break;
 
       case 'quiz-reveal':
+        clearInterval(quizTimer);
         renderResults(msg.counts, msg.counts.reduce((a, b) => a + b, 0), true, msg.correct);
         break;
 

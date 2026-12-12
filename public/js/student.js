@@ -31,6 +31,26 @@ let socket = null;
 let allowDraw = false;
 let myAnswer = null;
 let currentQuiz = null;
+let quizTimer = null;
+
+// مؤقت السؤال على شاشة الطالب
+function startQuizTimer(endsAt) {
+  clearInterval(quizTimer);
+  const el = document.getElementById('quizTimer');
+  if (!endsAt) { el.hidden = true; return; }
+  el.hidden = false;
+  const tick = () => {
+    const left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+    el.textContent = 'باقي ' + left + ' ثانية';
+    if (left === 0) {
+      clearInterval(quizTimer);
+      el.textContent = 'انتهى وقت السؤال.';
+      renderQuiz(); // نقفل الخيارات لو لسه مفتوحة
+    }
+  };
+  tick();
+  quizTimer = setInterval(tick, 1000);
+}
 
 studentNameEl.textContent = name || 'طالب';
 codeChip.textContent = code || '—';
@@ -212,6 +232,7 @@ function connect() {
         currentQuiz = { text: msg.text, options: msg.options, revealed: false, correct: null };
         myAnswer = null;
         renderQuiz();
+        startQuizTimer(msg.endsAt);
         // شارة "جديد" تظهر فقط إذا كان الطالب في تبويب السبورة
         quizBadge.hidden = document.getElementById('quizPanel').classList.contains('active');
         // ننبّه الطالب أن سؤالًا وصل
@@ -225,6 +246,8 @@ function connect() {
 
       case 'quiz-reveal':
         quizBadge.hidden = true;
+        clearInterval(quizTimer);
+        document.getElementById('quizTimer').hidden = true;
         if (currentQuiz) {
           currentQuiz.revealed = true;
           currentQuiz.correct = msg.correct;
@@ -233,6 +256,8 @@ function connect() {
         break;
 
       case 'quiz-end':
+        clearInterval(quizTimer);
+        document.getElementById('quizTimer').hidden = true;
         currentQuiz = null;
         myAnswer = null;
         renderQuiz();

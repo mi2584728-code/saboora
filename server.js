@@ -184,6 +184,14 @@ function sendState(ws, room) {
   }
 }
 
+// تفاصيل إجابات الطلاب: الاسم والخيار (للمعلم فقط)
+function quizDetail(room, quiz) {
+  return [...quiz.answers.entries()].map(([id, choice]) => ({
+    name: (room.students.get(id) || {}).name || 'طالب',
+    choice
+  }));
+}
+
 // هل يحق لهذا الاتصال أن يرسم الآن؟
 function canDraw(room, ws) {
   if (room.locked) return false;              // القفل يمنع الجميع
@@ -397,6 +405,7 @@ wss.on('connection', (ws) => {
       const options = Array.isArray(msg.options) ? msg.options.slice(0, 4).map(String) : [];
       if (!msg.text || options.length < 2) return;
 
+      const seconds = Math.max(0, Math.min(600, Number(msg.seconds) || 0));
       room.quiz = {
         id: crypto.randomUUID(),
         text: String(msg.text).slice(0, 300),
@@ -404,10 +413,18 @@ wss.on('connection', (ws) => {
         correct: Number.isInteger(msg.correct) ? msg.correct : 0,
         counts: options.map(() => 0),
         answers: new Map(),
-        revealed: false
+        revealed: false,
+        seconds,
+        endsAt: seconds ? Date.now() + seconds * 1000 : 0
       };
 
-      broadcast(room, { type: 'quiz-start', text: room.quiz.text, options });
+      broadcast(room, {
+        type: 'quiz-start',
+        text: room.quiz.text,
+        options,
+        seconds,
+        endsAt: room.quiz.endsAt
+      });
       send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: 0 });
       return;
     }
@@ -423,7 +440,12 @@ wss.on('connection', (ws) => {
       quiz.counts[choice] += 1;
 
       send(ws, { type: 'quiz-answered', choice });
-      send(room.teacher, { type: 'quiz-counts', counts: quiz.counts, answered: quiz.answers.size });
+      send(room.teacher, {
+        type: 'quiz-counts',
+        counts: quiz.counts,
+        answered: quiz.answers.size,
+        detail: quizDetail(room, quiz)
+      });
       return;
     }
 
