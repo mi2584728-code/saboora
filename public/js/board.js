@@ -34,6 +34,8 @@ class Board {
     this.spotlight = null;           // وضع التظليل: { on, x, y, radius }
     this.pendingText = null;         // رمز أو نص جاهز، بيتحط بالضغط على السبورة
     this.images = new Map();         // صور محمّلة للسبورة: id -> HTMLImageElement
+    this.lastSeq = 0;                // آخر رقم تسلسل استقبلناه (لمنع الرسائل المتأخرة)
+    this.onStrokeReplace = options.onStrokeReplace || (() => {});
     this.lastPoint = [0.5, 0.5];     // آخر مكان وقف عنده المؤشر
 
     this.setupCanvas();
@@ -218,6 +220,15 @@ class Board {
       this.drawing = null;
 
       if (this.tool === 'pen' || this.tool === 'eraser') {
+        // ضغط الخط: لو النقاط كتير بنبعت نسخة مبسّطة للطلاب (نفس الشكل، بيانات أقل)
+        if (this.tool === 'pen' && shape.points.length > 24) {
+          const simplified = this.simplifyPoints(shape.points);
+          if (simplified.length < shape.points.length) {
+            shape.points = simplified;
+            this.redraw();
+            this.onStrokeReplace(shape.id, simplified);
+          }
+        }
         this.onStrokeEnd(shape.id);
         return;
       }
@@ -252,6 +263,55 @@ class Board {
     canvas.addEventListener('pointerleave', (event) => {
       if (this.drawing && this.drawing.kind === 'stroke' && this.tool === 'pen') finish(event);
     });
+  }
+
+  // نقبل الرسالة لو رقمها أحدث من آخر رقم وصلنا (الرسائل القديمة بتترمي)
+  acceptSeq(seq) {
+    if (typeof seq !== 'number') return true;
+    if (seq <= this.lastSeq) return false;
+    this.lastSeq = seq;
+    return true;
+  }
+
+  // تبسيط الخط: بنشيل النقاط اللي مش بتغيّر شكل الخط (RDP)
+  simplifyPoints(points, tolerance = 0.0015) {
+    if (points.length < 3) return points;
+
+    const sqDist = (p, a, b) => {
+      let x = a[0];
+      let y = a[1];
+      let dx = b[0] - x;
+      let dy = b[1] - y;
+      if (dx !== 0 || dy !== 0) {
+        const t = ((p[0] - x) * dx + (p[1] - y) * dy) / (dx * dx + dy * dy);
+        if (t > 1) { x = b[0]; y = b[1]; }
+        else if (t > 0) { x += dx * t; y += dy * t; }
+      }
+      dx = p[0] - x;
+      dy = p[1] - y;
+      return dx * dx + dy * dy;
+    };
+
+    const keep = new Array(points.length).fill(false);
+    keep[0] = true;
+    keep[points.length - 1] = true;
+    const stack = [[0, points.length - 1]];
+    const tolSq = tolerance * tolerance;
+
+    while (stack.length) {
+      const [first, last] = stack.pop();
+      let maxDist = 0;
+      let index = -1;
+      for (let i = first + 1; i < last; i++) {
+        const d = sqDist(points[i], points[first], points[last]);
+        if (d > maxDist) { maxDist = d; index = i; }
+      }
+      if (maxDist > tolSq && index > 0) {
+        keep[index] = true;
+        stack.push([first, index], [index, last]);
+      }
+    }
+    return points.filter((_, i) => keep[i]);
   }
 
   // ---------- الرسم ----------
@@ -497,6 +557,14 @@ class Board {
   }
 
   remoteEnd() { /* لا شيء مطلوب حاليًا */ }
+
+  // خط اتبسط عند صاحبه: نستبدل نقاطه ونعيد الرسم
+  replaceStroke(id, points) {
+    const item = this.items.find((i) => i.id === id);
+    if (!item) return;
+    item.points = points;
+    this.redraw();
+  }
 
   addItem(item) {
     this.items.push(item);

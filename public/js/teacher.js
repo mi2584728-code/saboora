@@ -51,6 +51,7 @@ const board = new Board(document.getElementById('board'), {
     }
   },
   // أداة التحديد: نحفظ الجزء المحدد كصورة
+  onStrokeReplace: (id, points) => send({ type: 'stroke-replace', id, points }),
   onSelect: (dataUrl) => {
     const link = document.createElement('a');
     link.href = dataUrl;
@@ -1233,6 +1234,9 @@ function connect() {
   socket.addEventListener('message', (event) => {
     const msg = JSON.parse(event.data);
 
+    // نرمي أي رسالة سبورة قديمة وصلت متأخرة
+    if (typeof msg.seq === 'number' && !board.acceptSeq(msg.seq)) return;
+
     switch (msg.type) {
       case 'joined':
         codeChip.textContent = msg.code;
@@ -1341,6 +1345,11 @@ function connect() {
       case 'draw-end': board.remoteEnd(msg.id); break;
       case 'item-add': board.addItem(msg.item); break;
       case 'item-delete': board.removeItem(msg.id); break;
+      case 'stroke-replace': board.replaceStroke(msg.id, msg.points); break;
+      case 'room-old':
+        errorBox.textContent = 'الغرفة فاضلة مفتوحة من ' + msg.hours + ' ساعات. اقفل الحصة وافتح غرفة جديدة.';
+        errorBox.hidden = false;
+        break;
       case 'pong': showLatency(Date.now() - Number(msg.t || 0)); break;
       case 'pages':
         renderPagesAsImages(msg.pages || [], (images) => {

@@ -63,6 +63,7 @@ function createRoom() {
     homework: '',             // واجب آخر الحصة
     summary: [],              // ملخص الحصة اللي اتبعت للطلبة
     chat: [],                 // آخر رسائل الدردشة
+    seq: 0,                   // ترتيب رسائل السبورة (لمنع القديم اللي بيوصل متأخر)
     pageIndex: 0,             // صفحة السبورة الحالية
     pages: null,              // صفحات السبورة (كل صفحة مصفوفة عناصر)
     events: [],               // سجل أحداث مختصر (للمعلم)
@@ -76,6 +77,12 @@ function createRoom() {
   room.pages = [room.strokes];
   rooms.set(code, room);
   return room;
+}
+
+// بنزوّد رقم تسلسل على رسائل السبورة، فالعميل يقدر يرفض اللي يوصل متأخر
+function withSeq(room, msg) {
+  room.seq += 1;
+  return { ...msg, seq: room.seq };
 }
 
 // ---------- HTTP: الملفات الثابتة + إنشاء غرفة ----------
@@ -400,7 +407,7 @@ wss.on('connection', (ws) => {
       };
       room.strokes.push(stroke);
       if (room.strokes.length > 4000) room.strokes.splice(0, 500); // حد للذاكرة
-      broadcast(room, { type: 'draw-start', stroke }, ws);
+      broadcast(room, withSeq(room, { type: 'draw-start', stroke }), ws);
       return;
     }
 
@@ -411,9 +418,23 @@ wss.on('connection', (ws) => {
         const room_ = 2000 - stroke.points.length;
         if (room_ > 0) {
           stroke.points.push(...msg.points.slice(0, room_));
-          broadcast(room, { type: 'draw-move', id: msg.id, points: msg.points.slice(0, room_) }, ws);
+          broadcast(room, withSeq(room, { type: 'draw-move', id: msg.id, points: msg.points.slice(0, room_) }), ws);
         }
       }
+      return;
+    }
+
+    // ---- ضغط الخط: بعد الرسم بنستبدل النقاط بنسخة مبسّطة ----
+    if (msg.type === 'stroke-replace' && Array.isArray(msg.points)) {
+      const stroke = room.strokes.find((s) => s.id === msg.id);
+      if (!stroke) return;
+      // صاحب الخط أو المعلم بس
+      if (ws.role === 'student' && stroke.author !== ws.clientId) return;
+      if (ws.role === 'teacher' && room.locked) return;
+      const points = msg.points.slice(0, 2000).map((p) => [Number(p[0]) || 0, Number(p[1]) || 0]);
+      if (points.length < 2) return;
+      stroke.points = points;
+      broadcast(room, withSeq(room, { type: 'stroke-replace', id: stroke.id, points }), ws);
       return;
     }
 
@@ -433,7 +454,7 @@ wss.on('connection', (ws) => {
         const last = room.strokes.pop();
         if (!last) return;
         room.future.push(last);
-        broadcast(room, { type: 'redraw', strokes: room.strokes });
+        broadcast(room, withSeq(room, { type: 'redraw', strokes: room.strokes }));
         return;
       }
       // الطالب يتراجع عن آخر خط رسمه هو فقط
@@ -441,7 +462,7 @@ wss.on('connection', (ws) => {
         for (let i = room.strokes.length - 1; i >= 0; i--) {
           if (room.strokes[i].author === ws.clientId) {
             room.strokes.splice(i, 1);
-            broadcast(room, { type: 'redraw', strokes: room.strokes });
+            broadcast(room, withSeq(room, { type: 'redraw', strokes: room.strokes }));
             return;
           }
         }
@@ -453,12 +474,14 @@ wss.on('connection', (ws) => {
       const item = room.future.pop();
       if (!item) return;
       room.strokes.push(item);
-      broadcast(room, { type: 'redraw', strokes: room.strokes });
+      broadcast(room, withSeq(room, { type: 'redraw', strokes: room.strokes }));
       return;
     }
 
     // ---- عنصر نصي على السبورة ----
     if (msg.type === 'item-add' && msg.item && msg.item.kind === 'text' && canDraw(room, ws)) {
+      // منع التكرار: لو نفس العنصر وصل تاني (إعادة إرسال) مش بنضيفه مرتين
+      if (msg.item.id && room.strokes.some((i) => i.id === String(msg.item.id))) return;
       const item = {
         id: String(msg.item.id || crypto.randomUUID()),
         kind: 'text',
@@ -470,7 +493,7 @@ wss.on('connection', (ws) => {
         author: ws.role === 'student' ? ws.clientId : 'teacher'
       };
       room.strokes.push(item);
-      broadcast(room, { type: 'item-add', item });
+      broadcast(room, withSeq(room, { type: 'item-add', item }));
       return;
     }
 
@@ -478,6 +501,7 @@ wss.on('connection', (ws) => {
     if (msg.type === 'item-add' && msg.item && msg.item.kind === 'image' && ws.role === 'teacher') {
       const src = String(msg.item.src || '');
       if (!src.startsWith('data:image/') || src.length > 320000) return;
+      if (msg.item.id && room.strokes.some((i) => i.id === String(msg.item.id))) return;
       const item = {
         id: String(msg.item.id || crypto.randomUUID()),
         kind: 'image',
@@ -489,12 +513,13 @@ wss.on('connection', (ws) => {
         author: 'teacher'
       };
       room.strokes.push(item);
-      broadcast(room, { type: 'item-add', item });
+      broadcast(room, withSeq(room, { type: 'item-add', item }));
       return;
     }
 
     // ---- جدول على السبورة (المعلم فقط) ----
     if (msg.type === 'item-add' && msg.item && msg.item.kind === 'table' && ws.role === 'teacher') {
+      if (msg.item.id && room.strokes.some((i) => i.id === String(msg.item.id))) return;
       const item = {
         id: String(msg.item.id || crypto.randomUUID()),
         kind: 'table',
@@ -509,7 +534,7 @@ wss.on('connection', (ws) => {
         author: 'teacher'
       };
       room.strokes.push(item);
-      broadcast(room, { type: 'item-add', item });
+      broadcast(room, withSeq(room, { type: 'item-add', item }));
       return;
     }
 
@@ -522,7 +547,7 @@ wss.on('connection', (ws) => {
       if (ws.role === 'student' && (item.author !== ws.clientId || !canDraw(room, ws))) return;
       if (ws.role === 'teacher' && room.locked) return;
       room.strokes.splice(index, 1);
-      broadcast(room, { type: 'item-delete', id: item.id });
+      broadcast(room, withSeq(room, { type: 'item-delete', id: item.id }));
       return;
     }
 
@@ -969,6 +994,17 @@ setInterval(() => {
     ws.ping();
   }
 }, 30000);
+
+// تنبيه المعلم لو الغرفة فاضلة مفتوحة أكتر من ٦ ساعات
+const LONG_ROOM_MS = 6 * 60 * 60 * 1000;
+setInterval(() => {
+  const now = Date.now();
+  for (const room of rooms.values()) {
+    if (now - room.createdAt > LONG_ROOM_MS && room.teacher && room.teacher.readyState === 1) {
+      send(room.teacher, { type: 'room-old', hours: Math.round((now - room.createdAt) / 3600000) });
+    }
+  }
+}, 30 * 60 * 1000);
 
 // تنظيف الغرف القديمة كل ساعة
 setInterval(() => {

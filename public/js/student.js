@@ -160,6 +160,7 @@ const board = new Board(document.getElementById('board'), {
   onStrokeStart: (stroke) => send({ type: 'draw-start', stroke }),
   onStrokeMove: (id, points) => send({ type: 'draw-move', id, points }),
   onStrokeEnd: (id) => send({ type: 'draw-end', id }),
+  onStrokeReplace: (id, points) => send({ type: 'stroke-replace', id, points }),
   onItemAdd: (item) => send({ type: 'item-add', item }),
   onItemDelete: (id) => send({ type: 'item-delete', id }),
   onCursor: (x, y) => send({ type: 'cursor', x, y })
@@ -414,6 +415,9 @@ function connect() {
   socket.addEventListener('message', (event) => {
     const msg = JSON.parse(event.data);
 
+    // نرمي أي رسالة سبورة قديمة وصلت متأخرة
+    if (typeof msg.seq === 'number' && !board.acceptSeq(msg.seq)) return;
+
     switch (msg.type) {
       case 'joined':
         showStatus('أنت داخل الفصل الآن.');
@@ -454,6 +458,7 @@ function connect() {
         break;
 
       // ---- الكويز ----
+      case 'stroke-replace': board.replaceStroke(msg.id, msg.points); break;
       case 'pong': showLatency(Date.now() - Number(msg.t || 0)); break;
       case 'page':
         board.setStrokes(msg.strokes);
