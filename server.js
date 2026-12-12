@@ -59,6 +59,7 @@ function createRoom() {
     quiz: null,               // سؤال الكويز الحالي إن وُجد
     announcement: '',         // إعلان مثبت للطلاب
     notes: '',                // ملاحظات المعلم على الحصة
+    events: [],               // سجل أحداث مختصر (للمعلم)
     closed: false,            // قفل الدخول بعد بدء الحصة
     password: '',             // كلمة سر اختيارية للغرفة
     attempts: [],             // محاولات دخول فاشلة (للمعلم)
@@ -112,6 +113,8 @@ const server = http.createServer((req, res) => {
 
   // إنشاء غرفة جديدة
   if (req.method === 'POST' && url.pathname === '/api/rooms') {
+    // حد أقصى لعدد الغرف المتزامنة (حماية الذاكرة على الخطة المجانية)
+    if (rooms.size >= 200) return sendJson(res, 503, { error: 'too_many_rooms' });
     const room = createRoom();
     return sendJson(res, 200, { code: room.code });
   }
@@ -156,6 +159,12 @@ function studentList(room) {
     muted: Boolean(s.muted),
     handUp: Boolean(s.handUp)
   }));
+}
+
+// نضيف حدثًا لسجل الغرفة (آخر ٥٠ حدث)
+function logEvent(room, text) {
+  room.events.push({ at: Date.now(), text });
+  if (room.events.length > 50) room.events.shift();
 }
 
 function broadcastPresence(room) {
@@ -239,7 +248,17 @@ wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
 
+  ws.messageCount = 0;
+  ws.messageWindow = Date.now();
+
   ws.on('message', (raw) => {
+    // حد أقصى لحجم الرسالة الواحدة (حماية من رسائل ضخمة)
+    if (raw.length > 100000) return;
+    // حد أقصى للرسائل في الثانية لكل اتصال
+    const now = Date.now();
+    if (now - ws.messageWindow > 1000) { ws.messageWindow = now; ws.messageCount = 0; }
+    if (++ws.messageCount > 120) return;
+
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
     if (!msg || typeof msg.type !== 'string') return;
@@ -307,6 +326,7 @@ wss.on('connection', (ws) => {
         sendState(ws, room);
         broadcastPresence(room);
         // إشعار للمعلم بدخول طالب جديد
+        logEvent(room, name + ' دخل الفصل');
         send(room.teacher, { type: 'toast', text: name + ' دخل الفصل' });
       }
       return;
@@ -466,6 +486,12 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- سجل الأحداث ----
+    if (msg.type === 'get-events' && ws.role === 'teacher') {
+      send(ws, { type: 'events', list: room.events.slice(-20) });
+      return;
+    }
+
     // ---- تعليم الحضور يدويًا (حاضر/غايب) ----
     if (msg.type === 'mark-attendance' && ws.role === 'teacher') {
       const student = room.students.get(String(msg.id));
@@ -496,7 +522,8 @@ wss.on('connection', (ws) => {
           itemsCount: room.strokes.length,
           strokes: room.strokes,
           quizHistory: room.quizHistory,
-          attempts: failedAttempts.slice(-50)
+          attempts: failedAttempts.slice(-50),
+          events: room.events.slice(-50)
         }
       });
       return;
@@ -728,6 +755,7 @@ wss.on('connection', (ws) => {
         student.leftAt = Date.now();
         student.socket = null;
         broadcastPresence(room);
+        logEvent(room, student.name + ' خرج من الفصل');
         send(room.teacher, { type: 'toast', text: student.name + ' خرج من الفصل' });
       }
     }

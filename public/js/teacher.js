@@ -669,6 +669,11 @@ document.getElementById('savePassword').addEventListener('click', () => {
   showStatus(value ? 'تم حفظ كلمة السر. الطلاب لازم يكتبوها.' : 'تم إلغاء كلمة السر.');
 });
 
+// سجل أحداث الغرفة
+document.getElementById('showEvents').addEventListener('click', () => {
+  send({ type: 'get-events' });
+});
+
 // سجل محاولات الدخول
 document.getElementById('showAttempts').addEventListener('click', () => {
   send({ type: 'get-attempts' });
@@ -902,6 +907,15 @@ function connect() {
         link.click();
         URL.revokeObjectURL(link.href);
         showStatus('تم تصدير بيانات الغرفة.');
+        break;
+      }
+
+      case 'events': {
+        const box = document.getElementById('eventsBox');
+        box.hidden = false;
+        box.innerHTML = '<strong>آخر الأحداث:</strong><br>' + (msg.list || []).map((e) =>
+          new Date(e.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' — ' + escapeHtml(e.text)
+        ).join('<br>');
         break;
       }
 
