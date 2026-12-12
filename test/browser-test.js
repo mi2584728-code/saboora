@@ -73,6 +73,9 @@ const paintedPixels = () => {
   check('teacher attendance list shows the student', attendName.includes('سارة'), attendName);
 
   // ---- المعلم يرسم على السبورة ----
+  // لازم ننزل بالسبورة في الشاشة الأول، وإلا الإحداثيات تطلع برة الشاشة والرسم ما يوصلش
+  await teacher.evaluate(() => document.getElementById('board').scrollIntoView({ block: 'center' }));
+  await sleep(400);
   const box = await teacher.$eval('#board', (el) => {
     const r = el.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };
