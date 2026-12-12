@@ -48,14 +48,52 @@ document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
     document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     board.setTool(btn.dataset.tool);
+    savePenSettings();
   });
 });
+
+// حفظ إعدادات القلم على الجهاز (اللون والسُمك والأداة)
+function savePenSettings() {
+  try {
+    localStorage.setItem('penSettings', JSON.stringify({
+      color: board.color,
+      size: board.size,
+      tool: board.tool
+    }));
+  } catch { /* التخزين قد يكون مقفولًا */ }
+}
+
+function loadPenSettings() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('penSettings') || 'null'); } catch { saved = null; }
+  if (!saved) return;
+
+  if (saved.color) {
+    board.setColor(saved.color);
+    document.querySelectorAll('.swatch').forEach((b) => {
+      b.classList.toggle('active', b.dataset.color === saved.color);
+    });
+  }
+  if (saved.size) {
+    board.setSize(saved.size);
+    document.querySelectorAll('.tool-btn[data-size]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.size) === Number(saved.size));
+    });
+  }
+  if (saved.tool) {
+    board.setTool(saved.tool);
+    document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tool === saved.tool);
+    });
+  }
+}
 
 document.querySelectorAll('.swatch').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.swatch').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     board.setColor(btn.dataset.color);
+    savePenSettings();
   });
 });
 
@@ -64,6 +102,7 @@ document.querySelectorAll('.tool-btn[data-size]').forEach((btn) => {
     document.querySelectorAll('.tool-btn[data-size]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     board.setSize(Number(btn.dataset.size));
+    savePenSettings();
   });
 });
 
@@ -578,6 +617,8 @@ function escapeHtml(text) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[ch]));
 }
+
+loadPenSettings();
 
 if (!code) {
   showError('لا يوجد كود في الرابط. أنشئ غرفة جديدة من الصفحة الرئيسية.');

@@ -102,6 +102,39 @@ raiseBtn.addEventListener('click', () => {
   raiseBtn.classList.toggle('ok', handUp);
 });
 
+// ---------- تكبير السبورة وملء الشاشة وحفظ صورة ----------
+
+let zoom = 1;
+
+document.getElementById('zoomIn').addEventListener('click', () => {
+  zoom = Math.min(3, zoom + 0.5);
+  board.canvas.style.width = Math.round(zoom * 100) + '%';
+  document.getElementById('boardShell').style.overflow = 'auto';
+});
+
+document.getElementById('zoomOut').addEventListener('click', () => {
+  zoom = Math.max(1, zoom - 0.5);
+  board.canvas.style.width = Math.round(zoom * 100) + '%';
+  document.getElementById('boardShell').style.overflow = zoom > 1 ? 'auto' : 'hidden';
+});
+
+document.getElementById('fullscreenBtn').addEventListener('click', async () => {
+  const shell = document.getElementById('boardShell');
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await shell.requestFullscreen();
+  } catch {
+    showStatus('المتصفح لا يسمح بملء الشاشة هنا.');
+  }
+});
+
+document.getElementById('downloadBoard').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = board.toPng();
+  link.download = 'السبورة-' + code + '.png';
+  link.click();
+});
+
 // ---------- الكويز ----------
 
 function renderQuiz() {

@@ -35,7 +35,13 @@
           <button class="tool-btn" data-tool="text">نص</button>
           <button class="tool-btn" id="studentUndo">تراجع</button>
         </div>
-        <div class="board-shell">
+        <div class="tools" id="viewTools">
+          <button class="tool-btn" id="zoomIn">تكبير +</button>
+          <button class="tool-btn" id="zoomOut">تصغير −</button>
+          <button class="tool-btn" id="fullscreenBtn">ملء الشاشة</button>
+          <button class="tool-btn" id="downloadBoard">حفظ السبورة</button>
+        </div>
+        <div class="board-shell" id="boardShell">
           <canvas id="board" tabindex="0" aria-label="سبورة الفصل"></canvas>
         </div>
       </div>
