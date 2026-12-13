@@ -51,16 +51,10 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
   });
   check('الرسائل المتأخرة بتترفض والجديدة بتتقبل', JSON.stringify(order) === '[true,false,true]', JSON.stringify(order));
 
-  // ٣) منع تكرار نفس العنصر: نبعت نفس النص مرتين بنفس المعرف
-  const ws = new WebSocket(BASE.replace('http', 'ws') + '/ws');
-  await new Promise((r) => ws.on('open', r));
-  ws.send(JSON.stringify({ type: 'join', role: 'teacher', code }));
-  await sleep(400);
+  // ٣) منع تكرار نفس العنصر: نبعت نفس النص مرتين بنفس المعرف من نفس المعلم
   const item = { id: 'dup-test-1', kind: 'text', x: 0.5, y: 0.5, text: 'مرة واحدة بس', color: '#111827', size: 0.06 };
-  ws.send(JSON.stringify({ type: 'item-add', item }));
-  ws.send(JSON.stringify({ type: 'item-add', item }));
+  await t.evaluate((it) => { send({ type: 'item-add', item: it }); send({ type: 'item-add', item: it }); }, item);
   await sleep(900);
-  ws.close();
   const dupes = await s.evaluate(() => board.items.filter((i) => i.id === 'dup-test-1').length);
   check('العنصر المكرر اتضاف مرة واحدة', dupes === 1, 'count=' + dupes);
 

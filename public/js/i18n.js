@@ -14,7 +14,10 @@
       if (el.dataset.placeholderEn) {
         el.placeholder = lang === 'en' ? el.dataset.placeholderEn : el.dataset.placeholderAr;
       }
-      if (el.dataset.en) el.textContent = lang === 'en' ? el.dataset.en : el.dataset.ar;
+      // بنغيّر النص بس لو العنصر مفيهوش عناصر جواه، عشان مانمسحش شارات زي «جديد»
+      if (el.dataset.en && el.children.length === 0) {
+        el.textContent = lang === 'en' ? el.dataset.en : el.dataset.ar;
+      }
     });
 
     document.documentElement.lang = lang;
