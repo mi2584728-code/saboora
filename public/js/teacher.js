@@ -1508,7 +1508,8 @@ function startLessonTimer(minutes) {
   // بنبعته للسيرفر كمان: الطالب بيشوف باقي الوقت، والمؤقت بيفضل لو المعلم عمل ريفريش
   send({ type: 'lesson-timer', minutes });
   localStorage.setItem('lessonEnd:' + code, String(end));
-  warnedFive = false;
+  // لو المعلم حدد ٥ دقايق أو أقل، تنبيه «باقي ٥ دقايق» مالوش معنى — بيتفعّل على طول
+  warnedFive = minutes <= 5;
   if (lessonTimerId) clearInterval(lessonTimerId);
   lessonTimerId = setInterval(renderLessonClock, 1000);
   renderLessonClock();
@@ -3288,7 +3289,7 @@ function connect() {
         // مؤقت الحصة: لو الغرفة فيها وقت نهاية معروف، نستخدمه هو
         if (typeof msg.lessonEnd === 'number' && msg.lessonEnd > 0) {
           lessonEndServer = msg.lessonEnd;
-          warnedFive = false;
+          warnedFive = (msg.lessonEnd - Date.now()) <= 5 * 60000;
           if (!lessonTimerId) lessonTimerId = setInterval(renderLessonClock, 1000);
           renderLessonClock();
         }
@@ -3345,7 +3346,7 @@ function connect() {
 
       case 'lesson-timer':
         lessonEndServer = msg.endsAt || 0;
-        warnedFive = false;
+        warnedFive = (lessonEndServer - Date.now()) <= 5 * 60000;
         if (!lessonTimerId) lessonTimerId = setInterval(renderLessonClock, 1000);
         renderLessonClock();
         break;
