@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.11.1">
+  <meta name="app-version" content="1.12.0">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.11.1">
+  <link rel="stylesheet" href="/css/style.css?v=1.12.0">
 </head>
 <body>
 
@@ -218,6 +218,9 @@
           <option value="60">٦٠ ثانية</option>
         </select>
 
+        <label for="quizPoints">نقاط السؤال (١ لـ ١٠)</label>
+        <input type="number" id="quizPoints" min="1" max="10" step="1" value="2" inputmode="numeric">
+
         <label for="correctIndex">الإجابة الصحيحة</label>
         <select id="correctIndex">
           <option value="0">الخيار الأول</option>
@@ -238,6 +241,7 @@
           <button class="btn ghost" id="warmupBtn">مراجعة سريعة (٣ أسئلة)</button>
           <button class="btn ghost" id="retryWrong" hidden>أعد السؤال للغلطانيين</button>
           <button class="btn ghost" id="saveToBank">حفظ السؤال في البنك</button>
+          <button class="btn ghost" id="hideNames">إخفاء الأسماء</button>
           <button class="btn ghost" id="quickPoll">تصويت سريع (أوافق / لا أوافق)</button>
           <button class="btn ghost" id="exportBank">تصدير بنك الأسئلة</button>
           <button class="btn ghost" id="importBank">استيراد بنك الأسئلة</button>
@@ -260,6 +264,7 @@
       <div class="card" id="liveResults" hidden>
         <h2>النتائج المباشرة</h2>
         <p class="hint" id="answeredLine">لم يجب أحد بعد.</p>
+        <p class="notice info" id="classPct" hidden></p>
         <div id="timerLine" class="notice info" hidden></div>
         <div id="bars"></div>
         <div id="detailBox" style="margin-top:14px"></div>
@@ -366,7 +371,7 @@
   </main>
 
   <script src="/js/i18n.js?v=1.9.2"></script>
-  <script src="/js/board.js?v=1.11.1"></script>
-  <script src="/js/teacher.js?v=1.11.1"></script>
+  <script src="/js/board.js?v=1.12.0"></script>
+  <script src="/js/teacher.js?v=1.12.0"></script>
 </body>
 </html>

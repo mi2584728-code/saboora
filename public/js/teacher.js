@@ -368,11 +368,14 @@ function readQuizForm() {
     correct = correctPosition;
   }
 
-  return { kind, text, options, correct, seconds: Number(document.getElementById('quizSeconds').value) || 0, image: quizImage };
+  const pointsInput = document.getElementById('quizPoints');
+  const points = Math.max(1, Math.min(10, Number(pointsInput && pointsInput.value) || 2));
+  return { kind, text, options, correct, seconds: Number(document.getElementById('quizSeconds').value) || 0, image: quizImage, points };
 }
 
 let lastQuizConfig = null;   // آخر سؤال اتبعت، عشان نعيده للغلطانيين
 let lastDetail = [];         // تفصيل إجابات الطلاب على آخر سؤال
+let lastBoard = [];          // آخر لوحة نتائج وصلت (عشان إخفاء الأسماء يعيد الرسم)
 
 // إرسال سؤال. only = مصفوفة معرفات طلاب (لو عايزين السؤال لناس معيّنة)
 function sendQuiz(config, only) {
@@ -385,6 +388,7 @@ function sendQuiz(config, only) {
     options: config.options,
     correct: config.correct,
     seconds: config.seconds || 0,
+    points: config.points || 2,
     image: config.image || null,
     only: Array.isArray(only) && only.length ? only : null
   });
@@ -945,7 +949,16 @@ function readBank() {
 
 function writeBank(list) {
   localStorage.setItem('questionBank', JSON.stringify(list));
-  renderBank();
+  // زرار إخفاء الأسماء: بيعرض النتائج بأرقام بدل الأسماء
+document.getElementById('hideNames').addEventListener('click', (e) => {
+  hideNames = !hideNames;
+  e.currentTarget.textContent = hideNames ? 'إظهار الأسماء' : 'إخفاء الأسماء';
+  renderDetail(lastDetail);
+  renderLeaderboard(lastBoard);
+  renderReport(lastBoard, lastHistory);
+});
+
+renderBank();
 document.getElementById('bankSearch').addEventListener('input', renderBank);
 
 // تصدير البنك كملف JSON
@@ -1109,6 +1122,9 @@ function resetQuizUI() {
   liveResults.hidden = true;
   barsEl.innerHTML = '';
   answeredLine.textContent = 'لم يجب أحد بعد.';
+  const pctBox = document.getElementById('classPct');
+  if (pctBox) { pctBox.hidden = true; pctBox.textContent = ''; }
+  nameAlias.clear();
   qText.value = '';
   document.querySelectorAll('.opt').forEach((i) => { i.value = ''; });
   currentQuiz = null;
@@ -1150,6 +1166,16 @@ function startTimer(endsAt) {
   quizTimer = setInterval(tick, 1000);
 }
 
+// إخفاء الأسماء: بنستبدل كل اسم برقم ثابت عشان نعرض النتائج على البروجيكتور
+let hideNames = false;
+const nameAlias = new Map();
+
+function aliasName(name) {
+  if (!hideNames) return escapeHtml(name);
+  if (!nameAlias.has(name)) nameAlias.set(name, 'طالب ' + (nameAlias.size + 1));
+  return nameAlias.get(name);
+}
+
 // جدول إجابات الطلاب + تصدير CSV
 function renderDetail(detail) {
   lastQuizDetail = detail || [];
@@ -1164,7 +1190,7 @@ function renderDetail(detail) {
     const label = d.text !== null && d.text !== undefined
       ? d.text
       : (lastQuiz ? (lastQuiz.options[d.choice] || ('خيار ' + (d.choice + 1))) : ('خيار ' + (d.choice + 1)));
-    return '<div class="attendee"><span>' + escapeHtml(d.name) + '</span><span class="small">' + escapeHtml(label) + '</span></div>';
+    return '<div class="attendee"><span>' + aliasName(d.name) + '</span><span class="small">' + escapeHtml(label) + '</span></div>';
   });
   box.innerHTML = rows.join('');
   exportBtn.hidden = false;
@@ -1177,7 +1203,7 @@ function renderLeaderboard(list) {
   if (!list || !list.length) { box.innerHTML = ''; return; }
   box.innerHTML = '<h3 style="margin:0 0 8px;font-size:16px">لوحة النتائج</h3>' +
     list.slice(0, 5).map((row, i) =>
-      '<div class="attendee"><span>' + (i + 1) + '. ' + escapeHtml(row.name) + '</span>' +
+      '<div class="attendee"><span>' + (i + 1) + '. ' + aliasName(row.name) + '</span>' +
       '<span class="small">' + row.correct + ' صح من ' + row.answered + '</span></div>'
     ).join('');
 }
@@ -1192,7 +1218,7 @@ function renderReport(scores, history) {
   let html = '<h3 style="margin:0 0 8px;font-size:16px">تقرير الحصة</h3>';
   if (rows.length) {
     html += '<div class="attendee"><strong>الطالب</strong><strong>صح / جاوب</strong></div>' +
-      rows.map((r) => '<div class="attendee"><span>' + escapeHtml(r.name) + '</span><span class="small">' +
+      rows.map((r) => '<div class="attendee"><span>' + aliasName(r.name) + '</span><span class="small">' +
         r.correct + ' / ' + r.answered + '</span></div>').join('');
   }
   if ((history || []).length) {
@@ -1860,7 +1886,7 @@ function connect() {
 
       case 'quiz-counts':
         renderResults(msg.counts, msg.answered, false, null);
-        if (msg.leaderboard) renderReport(msg.leaderboard, msg.history);
+        if (msg.leaderboard) { lastBoard = msg.leaderboard; renderReport(msg.leaderboard, msg.history); }
         if (msg.detail) { lastDetail = msg.detail; renderDetail(msg.detail); }
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
         if (msg.history) renderHistory(msg.history);
@@ -1870,6 +1896,15 @@ function connect() {
         clearInterval(quizTimer);
         document.getElementById('retryWrong').hidden = !(lastDetail.some((d) => d.correct === false));
         renderResults(msg.counts, msg.counts.reduce((a, b) => a + b, 0), true, msg.correct);
+        // نسبة الفصل اللي جاوبت صح
+        const rightCount = msg.counts[msg.correct] || 0;
+        const classSize = msg.classSize || msg.counts.reduce((a, b) => a + b, 0);
+        const pctBox = document.getElementById('classPct');
+        if (pctBox && classSize) {
+          pctBox.hidden = false;
+          pctBox.textContent = 'نسبة الفصل اللي جاوب صح: ' + Math.round((rightCount / classSize) * 100) +
+            '٪ (' + rightCount + ' من ' + classSize + ' طالب).';
+        }
         break;
 
       case 'quiz-end':

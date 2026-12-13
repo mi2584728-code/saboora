@@ -294,7 +294,9 @@ function sendState(ws, room) {
         counts: room.quiz.counts,
         answered: room.quiz.answers.size,
         revealed: room.quiz.revealed,
-        correct: room.quiz.revealed ? room.quiz.correct : null
+        correct: room.quiz.revealed ? room.quiz.correct : null,
+        classSize: room.students.size,
+        points: room.quiz.points || 2
       } : null,
       leaderboard: leaderboard(room),
       history: room.quizHistory
@@ -958,6 +960,8 @@ wss.on('connection', (ws) => {
       if (kind !== 'short' && options.length < 2) return;
 
       const seconds = Math.max(0, Math.min(600, Number(msg.seconds) || 0));
+      // نقاط السؤال: المعلم يقدر يخلي السؤال بصعوبة أعلى (من ١ لـ ١٠ نقاط)
+      const points = Math.max(1, Math.min(10, Number(msg.points) || 2));
       // سؤال لناس معيّنة بس (إعادة السؤال للغلطانيين)
       const only = Array.isArray(msg.only)
         ? msg.only.map(String).filter((id) => room.students.has(id)).slice(0, 200)
@@ -972,6 +976,7 @@ wss.on('connection', (ws) => {
         answers: new Map(),
         revealed: false,
         seconds,
+        points,
         endsAt: seconds ? Date.now() + seconds * 1000 : 0,
         startedAt: Date.now(),
         answerTimes: new Map(),
@@ -992,7 +997,7 @@ wss.on('connection', (ws) => {
         only: room.quiz.only,
         image: room.quiz.image
       });
-      send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: 0 });
+      send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: 0, classSize: room.students.size });
       return;
     }
 
@@ -1052,7 +1057,7 @@ wss.on('connection', (ws) => {
         score.name = (room.students.get(id) || {}).name || score.name;
         room.scores.set(id, score);
         const student = room.students.get(id);
-        if (student && isCorrect) student.points = (student.points || 0) + 2;
+        if (student && isCorrect) student.points = (student.points || 0) + (quiz.points || 2);
       }
 
       // نضيف السؤال لسجل الحصة
@@ -1068,11 +1073,19 @@ wss.on('connection', (ws) => {
         avgSeconds: Math.round(avgMs / 1000)
       });
 
-      broadcast(room, { type: 'quiz-reveal', correct: quiz.correct, counts: quiz.counts });
+      broadcast(room, {
+        type: 'quiz-reveal',
+        correct: quiz.correct,
+        counts: quiz.counts,
+        classSize: room.students.size,
+        points: quiz.points || 2
+      });
       send(ws, {
         type: 'quiz-counts',
         counts: quiz.counts,
         answered: quiz.answers.size,
+        classSize: room.students.size,
+        points: quiz.points || 2,
         detail: quizDetail(room, quiz),
         leaderboard: leaderboard(room),
         history: room.quizHistory
