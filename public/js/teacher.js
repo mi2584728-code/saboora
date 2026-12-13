@@ -1008,6 +1008,37 @@ document.getElementById('colorItem').addEventListener('click', () => {
   showStatus('العنصر بقى بلون القلم الحالي.');
 });
 
+// ---------- محاذاة العنصر المحدد (بند ٣٩٥) ----------
+[['alignLeft', 'left'], ['alignCenterX', 'centerX'], ['alignRight', 'right'],
+ ['alignTop', 'top'], ['alignMiddle', 'middle'], ['alignBottom', 'bottom']].forEach(([id, where]) => {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const item = board.alignSelected(where);
+    if (!item) return alert('اختار عنصر الأول (أداة التحديد).');
+    sendItemUpdate(item);
+    showStatus('العنصر اتحاذى.');
+  });
+});
+
+// ---------- إعادة تشغيل حركة الرسم (بند ٤١٧) ----------
+const replayBtn = document.getElementById('replayBoard');
+if (replayBtn) {
+  replayBtn.addEventListener('click', () => {
+    if (board.replaying) {
+      board.stopReplay();
+      replayBtn.textContent = 'إعادة تشغيل حركة الرسم';
+      return;
+    }
+    const ok = board.replay({
+      onDone: () => { replayBtn.textContent = 'إعادة تشغيل حركة الرسم'; showStatus('خلصت إعادة الرسم.'); }
+    });
+    if (!ok) return alert('مفيش رسم على السبورة يتعاد.');
+    replayBtn.textContent = 'إيقاف الإعادة';
+    showStatus('بنعيد حركة الرسم بالترتيب…');
+  });
+}
+
 document.getElementById('frontItem').addEventListener('click', () => {
   const item = board.moveSelected(999);
   if (!item) return alert('اختار عنصر الأول.');

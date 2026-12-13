@@ -30,6 +30,7 @@ class Board {
     this.startPoint = null;
     this.grid = false;               // شبكة خلفية
     this.gridSize = 16;              // عدد المربعات في العرض (بند ٤٠٠)
+    this.sessionStart = Date.now();  // بداية الجلسة، عشان نعرف ترتيب وزمن كل رسمة (بند ٤١٧)
     this.locked = false;             // السبورة مقفولة
     this.remoteCursors = new Map();  // مؤشرات الآخرين
     this.spotlight = null;           // وضع التظليل: { on, x, y, radius }
@@ -225,7 +226,9 @@ class Board {
         color: this.color,
         // نحفظ السُمك كنسبة من عرض السبورة حتى يتناسب مع أي شاشة
         width: this.size / this.width,
-        points: [point]
+        points: [point],
+        // وقت الرسمة بالنسبة لبداية الجلسة (بند ٤١٧: إعادة تشغيل حركة الرسم)
+        t: Date.now() - this.sessionStart
       };
 
       // الأشكال الهندسية لا ترسل إلا في النهاية (نعرضها كمعاينة محلية)
@@ -838,6 +841,86 @@ class Board {
     this.items.splice(target, 0, item);
     this.redraw();
     return item;
+  }
+
+  // محاذاة العنصر المحدد مع حدود السبورة (بند ٣٩٥)
+  // where: left / centerX / right / top / middle / bottom
+  alignSelected(where) {
+    const item = this.getSelected();
+    if (!item) return null;
+
+    // لو العنصر خط أو شكل، بنزحزح نقاطه
+    if (Array.isArray(item.points) && item.points.length) {
+      const xs = item.points.map((p) => p[0]);
+      const ys = item.points.map((p) => p[1]);
+      const minX = Math.min(...xs);
+      const maxX = Math.max(...xs);
+      const minY = Math.min(...ys);
+      const maxY = Math.max(...ys);
+      let dx = 0;
+      let dy = 0;
+      if (where === 'left') dx = 0.02 - minX;
+      if (where === 'right') dx = 0.98 - maxX;
+      if (where === 'centerX') dx = 0.5 - (minX + maxX) / 2;
+      if (where === 'top') dy = 0.02 - minY;
+      if (where === 'bottom') dy = 0.98 - maxY;
+      if (where === 'middle') dy = 0.5 - (minY + maxY) / 2;
+      item.points = item.points.map(([x, y]) => [x + dx, y + dy]);
+    } else {
+      const w = item.w || 0.2;
+      const h = item.h || 0.1;
+      if (where === 'left') item.x = 0.02;
+      if (where === 'right') item.x = 0.98 - w;
+      if (where === 'centerX') item.x = 0.5 - w / 2;
+      if (where === 'top') item.y = 0.02;
+      if (where === 'bottom') item.y = 0.98 - h;
+      if (where === 'middle') item.y = 0.5 - h / 2;
+    }
+    this.redraw();
+    return item;
+  }
+
+  // إعادة تشغيل حركة الرسم (بند ٤١٧): بنمسح الشاشة ونرسم بالترتيب
+  // بنفس الترتيب اللي اترسم بيه، وبسرعة متناسبة مع الوقت الحقيقي (بحد أقصى ٢٠ ثانية)
+  replay({ onDone, speed = 1 } = {}) {
+    if (this.replaying) return false;
+    const items = this.items.slice().sort((a, b) => (a.t || 0) - (b.t || 0));
+    if (!items.length) return false;
+    this.replaying = true;
+    const all = this.items;
+    this.items = [];
+    this.redraw();
+
+    const startT = items[0].t || 0;
+    const endT = items[items.length - 1].t || startT;
+    const span = Math.max(1, endT - startT);
+    const maxMs = 20000;
+    const scale = Math.min(1 / Math.max(0.1, speed), maxMs / span);
+
+    items.forEach((item) => {
+      const delay = Math.max(0, (item.t || startT) - startT) * scale;
+      item.__replayTimer = setTimeout(() => {
+        this.items.push(item);
+        this.redraw();
+      }, delay);
+    });
+
+    const total = span * scale + 300;
+    this.__replayEnd = setTimeout(() => {
+      this.items = all;
+      this.replaying = false;
+      this.redraw();
+      if (onDone) onDone();
+    }, total);
+    return true;
+  }
+
+  stopReplay() {
+    if (!this.replaying) return;
+    clearTimeout(this.__replayEnd);
+    this.items.forEach((item) => clearTimeout(item.__replayTimer));
+    this.replaying = false;
+    this.redraw();
   }
 
   // فلتر عرض (مش بيغيّر البيانات، بس بيخفي عناصر من الرسم)
