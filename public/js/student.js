@@ -104,6 +104,9 @@ function applyBrand(title, accent) {
   }
 }
 
+// الأجهزة اللي بتدعم لمسة واحدة بس (شاشات قديمة أو ماوس): الرسم بيشتغل عادي
+const singleTouch = typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints <= 1;
+
 // نخفي شاشة الانتظار أول ما الحالة توصل
 function hideWaiting() {
   const overlay = document.getElementById('waitingOverlay');
@@ -655,6 +658,7 @@ function setDrawPermission(allowed) {
   boardHint.textContent = allowDraw
     ? 'المعلم سمح لك بالرسم. ارسم بإصبعك على السبورة.'
     : 'السبورة تظهر لك مباشرة. الرسم للمعلم فقط.';
+  if (singleTouch) boardHint.textContent += ' جهازك بيدعم لمسة واحدة في المرة، وده كفاية للرسم والنقر.';
 }
 
 if (!code) {

@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.9.0">
+  <meta name="app-version" content="1.9.1">
   <meta name="theme-color" content="#0f172a">
   <title>الفصل — سبورة</title>
   <meta name="description" content="ادخل الفصل بكود الغرفة واسمك، وشوف السبورة والكويز لحظيًا.">
   <meta property="og:title" content="الفصل — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.9.0">
+  <link rel="stylesheet" href="/css/style.css?v=1.9.1">
 </head>
 <body>
 
@@ -17,6 +17,7 @@
     <span class="small" id="roomTitleChip" hidden></span>
     <span class="code-chip" id="codeChip">—</span>
     <span class="small" id="connBadge" title="جودة الاتصال" style="opacity:.85">●</span>
+    <button class="btn ghost" id="langToggle" style="width:auto;padding:6px 10px;font-size:13px">English</button>
   </header>
 
   <div id="waitingOverlay" class="waiting-overlay">
@@ -36,11 +37,11 @@
     <div id="liveAnnounce" aria-live="polite" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>
     <div class="notice info" id="announceBox" hidden></div>
     <div class="card" id="summaryCard" hidden>
-      <h2 style="font-size:16px">ملخص الحصة</h2>
+      <h2 style="font-size:16px" data-en="Lesson summary">ملخص الحصة</h2>
       <ul id="summaryList" class="small"></ul>
     </div>
     <div class="card" id="homeworkCard" hidden>
-      <h2 style="font-size:16px">واجب الحصة</h2>
+      <h2 style="font-size:16px" data-en="Homework">واجب الحصة</h2>
       <p id="homeworkText"></p>
       <label class="check"><input type="checkbox" id="homeworkDone"> خلصت الواجب</label>
     </div>
@@ -48,8 +49,8 @@
     <div class="notice error" id="errorBox" hidden></div>
 
     <nav class="tabs" role="tablist" aria-label="أقسام الحصة">
-      <button class="tab active" role="tab" aria-selected="true" aria-controls="boardPanel" data-panel="boardPanel">السبورة</button>
-      <button class="tab" role="tab" aria-selected="false" aria-controls="quizPanel" data-panel="quizPanel">الكويز <span class="counter" id="quizBadge" hidden>جديد</span></button>
+      <button class="tab active" role="tab" aria-selected="true" aria-controls="boardPanel" data-panel="boardPanel" data-en="Board">السبورة</button>
+      <button class="tab" role="tab" aria-selected="false" aria-controls="quizPanel" data-panel="quizPanel" data-en="Quiz">الكويز <span class="counter" id="quizBadge" hidden>جديد</span></button>
     </nav>
 
     <!-- ================= السبورة ================= -->
@@ -57,9 +58,9 @@
       <div class="card">
         <p class="hint" id="boardHint">السبورة تظهر لك مباشرة. الرسم للمعلم فقط.</p>
         <div class="btn-row" style="margin:0 0 12px">
-          <button class="btn ghost" id="raiseHand" aria-label="ارفع إيدك عشان المعلم يشوفك">إيد مرفوعة ✋</button>
-          <button class="btn ghost" id="confusedBtn">مش فاهم</button>
-          <button class="btn ghost" id="slowBtn">بطّل الشرح شوية</button>
+          <button class="btn ghost" id="raiseHand" aria-label="ارفع إيدك عشان المعلم يشوفك" data-en="Hand up ✋">إيد مرفوعة ✋</button>
+          <button class="btn ghost" id="confusedBtn" data-en="I do not get it">مش فاهم</button>
+          <button class="btn ghost" id="slowBtn" data-en="Slow down please">بطّل الشرح شوية</button>
         </div>
         <div class="tools" id="studentTools" hidden>
           <button class="tool-btn active" data-tool="pen">قلم</button>
@@ -70,8 +71,8 @@
         <div class="tools" id="viewTools">
           <button class="tool-btn" id="zoomIn">تكبير +</button>
           <button class="tool-btn" id="zoomOut">تصغير −</button>
-          <button class="tool-btn" id="fullscreenBtn" aria-label="تكبير السبورة على الشاشة كلها">ملء الشاشة</button>
-          <button class="tool-btn" id="downloadBoard" aria-label="نزّل السبورة صورة على جهازك">حفظ السبورة</button>
+          <button class="tool-btn" id="fullscreenBtn" aria-label="تكبير السبورة على الشاشة كلها" data-en="Full screen">ملء الشاشة</button>
+          <button class="tool-btn" id="downloadBoard" aria-label="نزّل السبورة صورة على جهازك" data-en="Save board">حفظ السبورة</button>
         </div>
         <div class="board-shell" id="boardShell">
           <canvas id="board" tabindex="0" aria-label="سبورة الفصل"></canvas>
@@ -80,7 +81,7 @@
     </section>
 
     <section class="card" id="chatCard">
-      <h2 style="font-size:16px">دردشة الغرفة</h2>
+      <h2 style="font-size:16px" data-en="Room chat">دردشة الغرفة</h2>
       <div id="chatList" class="small" style="max-height:160px;overflow:auto"></div>
       <div class="btn-row" style="margin-top:8px">
         <input type="text" id="chatInput" maxlength="200" placeholder="اكتب سؤالك للمعلم…">
@@ -89,7 +90,7 @@
     </section>
 
     <section class="card" id="notesCard">
-      <h2 style="font-size:16px"><label for="notes">ملاحظاتي</label></h2>
+      <h2 style="font-size:16px"><label for="notes" data-en="My notes">ملاحظاتي</label></h2>
       <textarea id="notes" rows="3" placeholder="اكتب ملاحظاتك أثناء الحصة…" aria-label="ملاحظاتي على الحصة"></textarea>
       <div class="small" id="notesSaved" hidden>تم الحفظ على جهازك.</div>
     </section>
@@ -97,7 +98,7 @@
     <!-- ================= الكويز ================= -->
     <section class="panel" id="quizPanel" role="tabpanel">
       <div class="card" id="quizEmpty">
-        <h2>لا يوجد سؤال الآن</h2>
+        <h2 data-en="No question right now">لا يوجد سؤال الآن</h2>
         <p class="hint">انتظر حتى يرسل المعلم سؤالًا، سيظهر هنا تلقائيًا.</p>
       </div>
 
@@ -116,7 +117,8 @@
 
   </main>
 
-  <script src="/js/board.js?v=1.9.0"></script>
-  <script src="/js/student.js?v=1.9.0"></script>
+  <script src="/js/i18n.js?v=1.9.1"></script>
+  <script src="/js/board.js?v=1.9.1"></script>
+  <script src="/js/student.js?v=1.9.1"></script>
 </body>
 </html>
