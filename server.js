@@ -47,6 +47,19 @@ function makeCode() {
 // عدد الغرف اللي كل جهاز عملها في آخر ١٠ دقايق (حماية من الإغراق)
 const roomCreations = new Map();
 
+// سجل أخطاء مركزي: آخر ٥٠ خطأ في الذاكرة (بيتقرأ بتوكن من متغير بيئة)
+const errorLog = [];
+
+function logError(where, error) {
+  errorLog.push({
+    at: new Date().toISOString(),
+    where: String(where || ''),
+    message: String((error && error.message) || error || '').slice(0, 500)
+  });
+  if (errorLog.length > 50) errorLog.shift();
+  console.error('[خطأ] ' + where + ' — ' + ((error && error.stack) || error));
+}
+
 function createRoom() {
   const code = makeCode();
   const room = {
@@ -190,6 +203,15 @@ const server = http.createServer((req, res) => {
   }
 
   // إحصاءات بسيطة للسيرفر (عدد الغرف والطلاب والذاكرة) — من غير أي بيانات شخصية
+  // سجل الأخطاء: محمي بتوكن في متغير بيئة (LOG_TOKEN)، ولو مش متظبط بيرجّع 404
+  if (req.method === 'GET' && url.pathname === '/api/logs') {
+    const token = process.env.LOG_TOKEN;
+    if (!token) return sendJson(res, 404, { error: 'not_found' });
+    const given = req.headers['x-log-token'] || url.searchParams.get('token');
+    if (given !== token) return sendJson(res, 401, { error: 'unauthorized' });
+    return sendJson(res, 200, { count: errorLog.length, errors: errorLog.slice().reverse() });
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/stats') {
     let students = 0;
     for (const room of rooms.values()) students += room.students.size;
@@ -1435,9 +1457,10 @@ setInterval(() => {
 
 // 169: سجل أخطاء — أي انهيار أو خطأ غير متوقع يتسجل بالوقت والسبب
 process.on('uncaughtException', (error) => {
-  console.error('[خطأ غير متوقع] ' + new Date().toISOString() + ' — ' + (error && error.stack ? error.stack : error));
+  logError('uncaughtException', error);
 });
 process.on('unhandledRejection', (reason) => {
+  logError('unhandledRejection', reason);
   console.error('[وعد مرفوض] ' + new Date().toISOString() + ' — ' + reason);
 });
 
