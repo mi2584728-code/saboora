@@ -183,7 +183,7 @@ function hideWaiting() {
   }
 
   setTimeout(() => {
-    if (overlay.hidden) return;
+    if (overlay.hidden || window.__gotServerMessage) return;
     if (hint) hint.textContent = 'لسه بندخل (السيرفر بيصحى). هتدخل لوحدك أول ما يرد — أو اضغط «جرّب تاني».';
     addRetry('جرّب تاني');
   }, 12000);
@@ -191,7 +191,7 @@ function hideWaiting() {
   const poll = setInterval(async () => {
     // لو المشكلة مش مشكلة سيرفر (كود غلط أو دخول مقفول) مفيش فايدة من الريفريش،
     // وكان بيعمل لوب ريفريش مالوش آخر. بنقف هنا ونسيب الرسالة للطالب.
-    if (window.__joinBlocked) { clearInterval(poll); return; }
+    if (window.__joinBlocked || window.__gotServerMessage) { clearInterval(poll); return; }
     if (overlay.hidden) { clearInterval(poll); return; }
     try {
       const res = await fetch('/api/health', { cache: 'no-store' });
@@ -203,7 +203,7 @@ function hideWaiting() {
   }, 4000);
 
   setTimeout(() => {
-    if (overlay.hidden || window.__joinBlocked) return;
+    if (overlay.hidden || window.__joinBlocked || window.__gotServerMessage) return;
     overlay.hidden = true;
     const bar = document.createElement('div');
     bar.className = 'notice warn';
@@ -1011,6 +1011,8 @@ function connect() {
 
   socket.addEventListener('message', (event) => {
     const msg = JSON.parse(event.data);
+    // أول رسالة من السيرفر معناها إن الاتصال شغال: مش محتاجين ريفريش للصفحة
+    window.__gotServerMessage = true;
 
     // نرمي أي رسالة سبورة قديمة وصلت متأخرة
     if (typeof msg.seq === 'number' && !board.acceptSeq(msg.seq)) return;
@@ -1027,6 +1029,8 @@ function connect() {
         break;
 
       case 'waiting':
+        // بنخفي شاشة «بندخل الفصل» عشان الطالب يشوف إنه مستني موافقة المعلم
+        hideWaiting();
         document.getElementById('approvalCard').hidden = false;
         showStatus('مستني موافقة المعلم…');
         break;
