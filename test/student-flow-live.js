@@ -44,12 +44,18 @@ async function clickReal(page, sel) {
   await s.waitForFunction(() => { const o = document.getElementById('waitingOverlay'); return !o || o.hidden; }, { timeout: 45000 });
   await sleep(1200);
 
+  await sleep(2500);   // نستنى الاتصال يستقر قبل أول ضغطة
   // ١) رفع الإيد — لازم يبان عند المعلم في تبويب السبورة
   await clickReal(s, '#raiseHand');
-  const handShown = await t.waitForFunction(() => {
-    const bar = document.getElementById('signalsBar');
-    return bar && !bar.hidden && /سارة/.test(bar.textContent);
-  }, { timeout: 15000 }).then(() => true).catch(() => false);
+  let handShown = false;
+  for (let i = 0; i < 50; i += 1) {
+    const st = await t.evaluate(() => {
+      const bar = document.getElementById('signalsBar');
+      return bar ? { hidden: bar.hidden, text: bar.textContent } : { hidden: true, text: '' };
+    }).catch(() => ({ hidden: true, text: '' }));
+    if (!st.hidden && /سارة/.test(st.text)) { handShown = true; break; }
+    await sleep(500);
+  }
   log('رفع الإيد وصل لشريط إشارات المعلم', handShown, handShown ? await t.$eval('#signalsBar', (e) => e.textContent.trim()) : 'مفيش إشارة');
   await shot(t, '11-signals-hand');
 
@@ -57,10 +63,12 @@ async function clickReal(page, sel) {
   await clickReal(s, '#confusedBtn');
   await sleep(900);
   await clickReal(s, '#slowBtn');
-  const both = await t.waitForFunction(() => {
-    const bar = document.getElementById('signalsBar');
-    return bar && /مش فاهم/.test(bar.textContent) && /بطّل الشرح/.test(bar.textContent);
-  }, { timeout: 15000 }).then(() => true).catch(() => false);
+  let both = false;
+  for (let i = 0; i < 50; i += 1) {
+    const txt = await t.$eval('#signalsBar', (e) => e.textContent).catch(() => '');
+    if (/مش فاهم/.test(txt) && /بطّل الشرح/.test(txt)) { both = true; break; }
+    await sleep(500);
+  }
   log('«مش فاهم» و«بطّل الشرح» ظاهرين للمعلم', both, both ? await t.$eval('#signalsBar', (e) => e.textContent.replace(/\s+/g, ' ').trim()) : 'ناقص');
   await shot(t, '12-signals-both');
   await shot(s, '13-student-signals');

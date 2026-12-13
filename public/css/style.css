@@ -780,6 +780,10 @@ body.sheet-open { overflow: hidden; }
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 10px;
+  /* ثابت فوق وهو بيسكرول: المعلم بيشرح وبيتنقل في السبورة، والإشارات لازم تفضل قدامه */
+  position: sticky;
+  top: 6px;
+  z-index: 70;
 }
 .signals-bar .signal-chip {
   display: inline-flex;
