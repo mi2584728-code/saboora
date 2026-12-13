@@ -244,6 +244,7 @@ function studentList(room) {
     muted: Boolean(s.muted),
     handUp: Boolean(s.handUp),
     points: s.points || 0,
+    role: s.role || 'speaker',
     hands: s.hands || 0,
     answers: s.answers || 0,
     behavior: s.behavior || []
@@ -342,7 +343,9 @@ function leaderboard(room) {
 function canDraw(room, ws) {
   if (room.locked) return false;              // القفل يمنع الجميع
   if (ws.role === 'teacher') return true;
-  return ws.role === 'student' && room.allowStudentDraw;
+  if (ws.role !== 'student' || !room.allowStudentDraw) return false;
+  const me = room.students.get(ws.clientId);
+  return !me || me.role !== 'listener';   // المستمع بيشوف بس
 }
 
 wss.on('connection', (ws) => {
@@ -394,6 +397,17 @@ wss.on('connection', (ws) => {
           });
         }
       };
+
+      // رابط دخول مؤقت: لو الطالب داخل بلينك، لازم التوكن يكون صح ولسه شغال
+      if (msg.role !== 'teacher' && msg.token) {
+        const tok = room.joinToken;
+        if (!tok || tok.token !== String(msg.token)) {
+          return send(ws, { type: 'error', message: 'link_invalid' });
+        }
+        if (tok.expiresAt && Date.now() > tok.expiresAt) {
+          return send(ws, { type: 'error', message: 'link_expired' });
+        }
+      }
 
       // كلمة سر الغرفة (لو المعلم حطها)
       if (msg.role !== 'teacher' && room.password && String(msg.password || '') !== room.password) {
@@ -1009,6 +1023,7 @@ wss.on('connection', (ws) => {
 
       const answerer = room.students.get(ws.clientId);
       if (answerer && answerer.muted) return; // الطالب المكتوم مايقدرش يجاوب
+      if (answerer && answerer.role === 'listener') return; // المستمع مايجاوبش
 
       let answer;
       if (quiz.kind === 'short') {
@@ -1037,6 +1052,34 @@ wss.on('connection', (ws) => {
         answered: quiz.answers.size,
         detail: quizDetail(room, quiz)
       });
+      return;
+    }
+
+    // رابط دخول مؤقت ينتهي بعد عدد دقايق (٠ = إلغاء الرابط)
+    if (msg.type === 'join-token' && ws.role === 'teacher') {
+      const minutes = Math.max(0, Math.min(600, Number(msg.minutes) || 0));
+      room.joinToken = minutes
+        ? { token: crypto.randomBytes(4).toString('hex'), expiresAt: Date.now() + minutes * 60000 }
+        : null;
+      logEvent(room, minutes ? 'رابط دخول مؤقت (' + minutes + ' دقيقة)' : 'إلغاء الرابط المؤقت');
+      send(ws, {
+        type: 'join-token',
+        token: room.joinToken ? room.joinToken.token : null,
+        expiresAt: room.joinToken ? room.joinToken.expiresAt : 0
+      });
+      return;
+    }
+
+    // دور الطالب: متحدث (يرسم ويجاوب) أو مستمع (يشوف بس)
+    if (msg.type === 'set-role' && ws.role === 'teacher') {
+      const student = room.students.get(String(msg.id || ''));
+      if (!student) return;
+      student.role = msg.role === 'listener' ? 'listener' : 'speaker';
+      logEvent(room, (student.role === 'listener' ? 'مستمع: ' : 'متحدث: ') + student.name);
+      if (student.socket && student.socket.readyState === 1) {
+        send(student.socket, { type: 'role', role: student.role });
+      }
+      send(ws, { type: 'presence', students: studentList(room) });
       return;
     }
 

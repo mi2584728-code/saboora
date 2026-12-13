@@ -7,6 +7,8 @@ const params = new URLSearchParams(location.search);
 const code = (params.get('code') || '').toUpperCase();
 let name = (params.get('name') || localStorage.getItem('studentName') || '').trim();
 const roomPassword = (params.get('pass') || '').trim();
+// رابط دخول مؤقت: التوكن جاي في الرابط وبينتهي بعد الحصة
+const joinToken = (params.get('t') || '').trim();
 
 const studentNameEl = document.getElementById('studentName');
 const codeChip = document.getElementById('codeChip');
@@ -30,6 +32,7 @@ if (!clientId) {
 
 let socket = null;
 let allowDraw = false;
+let myRole = 'speaker';   // speaker = يرسم ويجاوب، listener = يشوف بس
 let myAnswer = null;
 let currentQuiz = null;
 let quizTimer = null;
@@ -530,7 +533,15 @@ function connect() {
     setTimeout(flushOutbox, 50);   // بعد ما رسالة join تتبعت
     // لو النت لسه واقع فعليًا، مانشيلش شريط القراءة فقط
     setReadOnly(!navigator.onLine);
-    send({ type: 'join', role: 'student', code, name: name || 'طالب', clientId, password: roomPassword });
+    send({
+      type: 'join',
+      role: 'student',
+      code,
+      name: name || 'طالب',
+      clientId,
+      password: roomPassword,
+      token: joinToken || undefined
+    });
     errorBox.hidden = true;
     startPingWatch();
   });
@@ -567,6 +578,7 @@ function connect() {
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));
         setDrawPermission(msg.allowStudentDraw);
+        if (msg.role) applyRole(msg.role);
         currentQuiz = msg.quiz
           ? { kind: msg.quiz.kind || 'mcq', text: msg.quiz.text, options: msg.quiz.options, revealed: msg.quiz.revealed, correct: msg.quiz.correct }
           : null;
@@ -689,6 +701,12 @@ function connect() {
         if (msg.message === 'room_closed') {
           showError('الحصة بدأت والدخول مقفول. اطلب من المعلم يفتح الدخول.');
         }
+        if (msg.message === 'link_expired') {
+          showError('الرابط ده انتهى. اطلب من المعلم رابط جديد.');
+        }
+        if (msg.message === 'link_invalid') {
+          showError('الرابط مش صحيح. ارجع للصفحة الرئيسية واكتب الكود.');
+        }
         if (msg.message === 'join_rejected') {
           showError('المعلم مادخّلكش الغرفة. كلّم المعلم لو ده حصل بالغلط.');
         }
@@ -705,6 +723,25 @@ function connect() {
     setReadOnly(true);
     setTimeout(connect, 2000);
   });
+}
+
+// دور الطالب: مستمع = بيشوف بس
+function applyRole(role) {
+  myRole = role === 'listener' ? 'listener' : 'speaker';
+  document.body.classList.toggle('listener', myRole === 'listener');
+  let bar = document.getElementById('roleBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'roleBar';
+    bar.className = 'notice info';
+    bar.style.position = 'sticky';
+    bar.style.top = '0';
+    bar.style.zIndex = '45';
+    document.querySelector('main').prepend(bar);
+  }
+  bar.textContent = 'أنت مستمع في الحصة دي: بتشوف السبورة والأسئلة بس.';
+  bar.hidden = myRole !== 'listener';
+  if (myRole === 'listener') setDrawPermission(false);
 }
 
 function setDrawPermission(allowed) {

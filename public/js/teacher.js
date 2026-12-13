@@ -706,6 +706,8 @@ function renderArchive() {
 
   const filtered = !query ? list : list.filter((entry) =>
     entry.code.includes(query.toUpperCase()) ||
+    new Date(entry.at).toLocaleDateString('ar-EG').includes(query) ||
+    new Date(entry.at).toISOString().slice(0, 10).includes(query) ||
     (entry.students || []).some((name) => name.includes(query)) ||
     (entry.questions || []).some((q) => (q.text || '').includes(query))
   );
@@ -751,6 +753,68 @@ document.getElementById('archiveList').addEventListener('click', async (event) =
 });
 
 document.getElementById('archiveSearch').addEventListener('input', renderArchive);
+
+// ---------- تصدير Excel بكل الأوراق ----------
+// بنبني ملف XML Spreadsheet 2003، وExcel وLibreOffice بيفتحوه بأكتر من ورقة.
+function xmlCell(value) {
+  const text = String(value === null || value === undefined ? '' : value);
+  return '<Cell><Data ss:Type="String">' + text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') +
+    '</Data></Cell>';
+}
+
+function xmlSheet(name, header, rows) {
+  const head = '<Row>' + header.map(xmlCell).join('') + '</Row>';
+  const body = rows.map((r) => '<Row>' + r.map(xmlCell).join('') + '</Row>').join('');
+  return '<Worksheet ss:Name="' + name.replace(/[\\\/\?\*\[\]:]/g, '-').slice(0, 28) + '">' +
+    '<Table>' + head + body + '</Table></Worksheet>';
+}
+
+document.getElementById('exportExcel').addEventListener('click', () => {
+  const archive = readArchive();
+  const last = archive.length ? archive[archive.length - 1] : null;
+
+  const studentRows = students.map((s) => [
+    s.name,
+    s.role === 'listener' ? 'مستمع' : 'متحدث',
+    s.manual === 'present' ? 'حاضر' : s.manual === 'absent' ? 'غايب' : '',
+    s.points || 0,
+    new Date(s.joinedAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+  ]);
+
+  const questionRows = (lastHistory || []).map((q) => [
+    q.text,
+    q.answered || 0,
+    q.correctCount || 0,
+    q.answered ? Math.round((q.correctCount / q.answered) * 100) + '٪' : '—',
+    (q.avgSeconds || 0) + ' ث'
+  ]);
+
+  const archiveRows = archive.map((entry) => [
+    new Date(entry.at).toLocaleString('ar-EG'),
+    entry.code,
+    (entry.students || []).length,
+    (entry.questions || []).length,
+    entry.notes || '',
+    entry.homework || ''
+  ]);
+
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<?mso-application progid="Excel.Sheet"?>' +
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
+    'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+    xmlSheet('الطلاب', ['الطالب', 'الدور', 'الحضور', 'النقاط', 'وقت الدخول'], studentRows) +
+    xmlSheet('أسئلة الحصة', ['السؤال', 'جاوبوا', 'صح', 'النسبة', 'متوسط الزمن'], questionRows) +
+    xmlSheet('أرشيف الحصص', ['التاريخ', 'الكود', 'طلاب', 'أسئلة', 'ملاحظات', 'واجب'], archiveRows) +
+    '</Workbook>';
+
+  const blob = new Blob(['\uFEFF' + xml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'سبورة-كل-الأوراق-' + code + '.xls';
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
 
 // ---------- تقرير شهري (من الأرشيف) ----------
 function renderMonthlySummary() {
@@ -949,6 +1013,44 @@ document.getElementById('hideNames').addEventListener('click', (e) => {
   renderLeaderboard(lastBoard);
   renderReport(lastBoard, lastHistory);
 });
+
+// ---------- رابط دخول مؤقت ----------
+// بنبني اللينك من كود الغرفة والتوكن، وبيبطّل شغل بعد المدة اللي المعلم يحددها
+document.getElementById('tempLink').addEventListener('click', () => {
+  const answer = prompt('الرابط يشتغل كام دقيقة؟', '120');
+  if (answer === null) return;
+  const minutes = Math.max(1, Math.min(600, Number(answer) || 120));
+  send({ type: 'join-token', minutes });
+});
+
+document.getElementById('cancelLink').addEventListener('click', () => send({ type: 'join-token', minutes: 0 }));
+
+function renderTempLink(token, expiresAt) {
+  const box = document.getElementById('tempLinkBox');
+  const cancel = document.getElementById('cancelLink');
+  if (!token) {
+    box.hidden = true;
+    box.textContent = '';
+    cancel.hidden = true;
+    return;
+  }
+  const url = location.origin + '/student.html?code=' + code + '&t=' + token;
+  const until = expiresAt ? new Date(expiresAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : 'لحد إغلاق الغرفة';
+  box.hidden = false;
+  box.innerHTML = '<strong>رابط مؤقت:</strong> <span dir="ltr">' + escapeHtml(url) + '</span><br>' +
+    '<span class="small">شغال لحد ' + until + '.</span> ' +
+    '<button class="btn ghost" style="width:auto;margin-top:6px" id="copyTempLink">انسخ الرابط</button>';
+  const copy = document.getElementById('copyTempLink');
+  if (copy) {
+    copy.addEventListener('click', () => {
+      navigator.clipboard.writeText(url).then(
+        () => { copy.textContent = 'اتنسخ ✓'; },
+        () => { copy.textContent = 'انسخه بإيدك'; }
+      );
+    });
+  }
+  cancel.hidden = false;
+}
 
 // ---------- بنك الأسئلة (محفوظ في المتصفح) ----------
 
@@ -1376,6 +1478,15 @@ function renderAttendance() {
         (lastBehavior ? (lastBehavior.kind === 'positive' ? ' · +' : ' · −') + (lastBehavior.note || '') : '');
 
       const actions = document.createElement('span');
+      const roleBtn = document.createElement('button');
+      roleBtn.className = 'tool-btn';
+      roleBtn.textContent = student.role === 'listener' ? 'متحدث' : 'مستمع';
+      roleBtn.addEventListener('click', () => send({
+        type: 'set-role',
+        id: student.id,
+        role: student.role === 'listener' ? 'speaker' : 'listener'
+      }));
+
       const presentBtn = document.createElement('button');
       presentBtn.className = 'tool-btn';
       presentBtn.textContent = student.manual === 'present' ? 'حاضر ✓' : 'حاضر';
@@ -1433,6 +1544,7 @@ function renderAttendance() {
         if (confirm('طرد ' + student.name + ' من الغرفة؟')) send({ type: 'kick', id: student.id });
       });
       actions.appendChild(presentBtn);
+      actions.appendChild(roleBtn);
       actions.appendChild(absentBtn);
       actions.appendChild(muteBtn);
       actions.appendChild(dmBtn);
@@ -1883,6 +1995,10 @@ function connect() {
         liveResults.hidden = false;
         barsEl.innerHTML = '';
         answeredLine.textContent = 'لم يجب أحد بعد.';
+        break;
+
+      case 'join-token':
+        renderTempLink(msg.token, msg.expiresAt);
         break;
 
       case 'quiz-counts':
