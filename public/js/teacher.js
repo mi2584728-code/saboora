@@ -2439,6 +2439,92 @@ document.getElementById('copyCode').addEventListener('click', async () => {
 // (مهم على الخطة المجانية لأن السيرفر بياخد وقت لحد ما يصحى)
 const outbox = [];
 
+// ---------- مشاركة الشاشة (بند ٩) ----------
+// من غير أي مكتبة: المتصفح بياخد الشاشة بـ getDisplayMedia، والصورة بتمشي
+// مباشرة من جهاز المعلم لجهاز كل طالب (WebRTC)، والسيرفر بيمرّر العرض والجواب بس.
+let shareStream = null;
+const sharePeers = new Map();   // معرّف الطالب → RTCPeerConnection
+
+// العناصر دي تحت سكربت الصفحة، فبنجيبها وقت الاستخدام مش وقت التحميل
+const shareBtn = document.getElementById('shareScreen');
+const sharePreviewBox = () => document.getElementById('sharePreviewBox');
+const sharePreview = () => document.getElementById('sharePreview');
+
+function rtcConfig() {
+  // سيرفر STUN مجاني عشان الأجهزة تعرف توصل لبعض من ورا الراوتر
+  return { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+}
+
+async function offerTo(studentId) {
+  if (!shareStream || sharePeers.has(studentId)) return;
+  const pc = new RTCPeerConnection(rtcConfig());
+  sharePeers.set(studentId, pc);
+  shareStream.getTracks().forEach((track) => pc.addTrack(track, shareStream));
+  pc.onicecandidate = (event) => {
+    if (event.candidate) {
+      send({ type: 'rtc-ice', to: studentId, candidate: event.candidate });
+    }
+  };
+  pc.onconnectionstatechange = () => {
+    if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) {
+      sharePeers.delete(studentId);
+    }
+  };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  send({ type: 'rtc-offer', to: studentId, sdp: offer.sdp });
+}
+
+async function startShare() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    showStatus('المتصفح ده مش بيدعم مشاركة الشاشة.');
+    return;
+  }
+  try {
+    shareStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+  } catch (err) {
+    showStatus('مشاركة الشاشة اتلغت.');
+    return;
+  }
+  // لو المعلم قفل المشاركة من شريط المتصفح
+  shareStream.getVideoTracks().forEach((track) => {
+    track.addEventListener('ended', () => stopShare());
+  });
+  const preview = sharePreview();
+  if (preview) preview.srcObject = shareStream;
+  const box = sharePreviewBox();
+  if (box) box.hidden = false;
+  shareBtn.textContent = 'إيقاف مشاركة الشاشة';
+  shareBtn.setAttribute('aria-pressed', 'true');
+  students.filter((st) => st.connected).forEach((st) => offerTo(st.id));
+  showStatus('شاشتك بتظهر للطلاب دلوقتي.');
+}
+
+function stopShare(silent) {
+  if (!shareStream) return;
+  shareStream.getTracks().forEach((track) => track.stop());
+  shareStream = null;
+  sharePeers.forEach((pc) => pc.close());
+  sharePeers.clear();
+  const preview = sharePreview();
+  if (preview) preview.srcObject = null;
+  const box = sharePreviewBox();
+  if (box) box.hidden = true;
+  shareBtn.textContent = 'مشاركة شاشتي';
+  shareBtn.setAttribute('aria-pressed', 'false');
+  if (!silent) {
+    send({ type: 'rtc-stop' });
+    showStatus('مشاركة الشاشة وقفت.');
+  }
+}
+
+if (shareBtn) {
+  shareBtn.addEventListener('click', () => {
+    if (shareStream) stopShare();
+    else startShare();
+  });
+}
+
 function send(message) {
   if (socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(message));
@@ -2533,8 +2619,22 @@ function connect() {
         }
         break;
 
+      case 'rtc-answer': {
+        const pc = sharePeers.get(msg.from);
+        if (pc && msg.sdp) pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp }).catch(() => {});
+        break;
+      }
+
+      case 'rtc-ice': {
+        const pc = sharePeers.get(msg.from);
+        if (pc && msg.candidate) pc.addIceCandidate(msg.candidate).catch(() => {});
+        break;
+      }
+
       case 'presence':
         students = msg.students || [];
+        // لو طالب دخل والشرح شغال، بنبعتله الشاشة على طول
+        if (shareStream) students.filter((st) => st.connected).forEach((st) => offerTo(st.id));
         renderAttendance();
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
         if (msg.history) renderHistory(msg.history);

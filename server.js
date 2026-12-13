@@ -1097,6 +1097,39 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- مشاركة شاشة المعلم (WebRTC) ----
+    // السيرفر بيمرّر العرض والجواب وعناوين الاتصال بس؛ الصورة بتمشي مباشرة بين الجهازين
+    if (msg.type === 'rtc-offer' && ws.role === 'teacher') {
+      const student = room.students.get(String(msg.to || ''));
+      if (!student || !student.socket || student.socket.readyState !== 1) return;
+      send(student.socket, { type: 'rtc-offer', from: 'teacher', sdp: msg.sdp });
+      return;
+    }
+
+    if (msg.type === 'rtc-answer' && ws.role === 'student') {
+      if (!room.teacher || room.teacher.readyState !== 1) return;
+      send(room.teacher, { type: 'rtc-answer', from: ws.clientId, sdp: msg.sdp });
+      return;
+    }
+
+    if (msg.type === 'rtc-ice') {
+      // عناوين الاتصال: من المعلم لطالب محدد، ومن الطالب للمعلم
+      if (ws.role === 'teacher') {
+        const student = room.students.get(String(msg.to || ''));
+        if (!student || !student.socket || student.socket.readyState !== 1) return;
+        send(student.socket, { type: 'rtc-ice', from: 'teacher', candidate: msg.candidate });
+      } else if (ws.role === 'student' && room.teacher && room.teacher.readyState === 1) {
+        send(room.teacher, { type: 'rtc-ice', from: ws.clientId, candidate: msg.candidate });
+      }
+      return;
+    }
+
+    if (msg.type === 'rtc-stop' && ws.role === 'teacher') {
+      broadcast(room, { type: 'rtc-stop' });
+      logEvent(room, 'المعلم وقف مشاركة الشاشة');
+      return;
+    }
+
     // ---- إعلان للطلاب ----
     if (msg.type === 'announce' && ws.role === 'teacher') {
       room.announcement = String(msg.text || '').slice(0, 300);

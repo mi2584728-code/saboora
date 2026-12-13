@@ -890,6 +890,18 @@ function connect() {
         }
         break;
 
+      case 'rtc-offer':
+        handleTeacherOffer(msg.sdp).catch(() => hideTeacherScreen());
+        break;
+
+      case 'rtc-ice':
+        if (teacherPeer && msg.candidate) teacherPeer.addIceCandidate(msg.candidate).catch(() => {});
+        break;
+
+      case 'rtc-stop':
+        hideTeacherScreen();
+        break;
+
       case 'dm':
         showStatus('رسالة من المعلم: ' + msg.text);
         break;
@@ -982,6 +994,85 @@ function setLessonNotice(at, text) {
   };
   tick();
   lessonTimer = setInterval(tick, 15000);
+}
+
+// ---------- شاشة المعلم (بند ٩) ----------
+// الطالب بيستقبل صورة شاشة المعلم مباشرة من جهازه، من غير أي مكتبة
+let teacherPeer = null;
+let screenBox = null;
+
+function ensureScreenBox() {
+  if (screenBox) return screenBox;
+  screenBox = document.createElement('div');
+  screenBox.id = 'screenShareBox';
+  screenBox.className = 'screen-share';
+  screenBox.hidden = true;
+  const video = document.createElement('video');
+  video.id = 'teacherScreen';
+  video.autoplay = true;
+  video.playsInline = true;
+  video.muted = true;
+  const label = document.createElement('div');
+  label.className = 'small';
+  label.textContent = 'شاشة المعلم';
+  // زرار تصغير: الطالب يقدر يشيل الشاشة من قدام السبورة ويرجّعها
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'btn ghost small-btn';
+  toggle.id = 'screenShareToggle';
+  toggle.textContent = 'تصغير';
+  toggle.setAttribute('aria-label', 'تصغير شاشة المعلم');
+  toggle.addEventListener('click', () => {
+    const compact = screenBox.classList.toggle('compact');
+    toggle.textContent = compact ? 'تكبير' : 'تصغير';
+    toggle.setAttribute('aria-label', compact ? 'تكبير شاشة المعلم' : 'تصغير شاشة المعلم');
+  });
+  screenBox.appendChild(video);
+  screenBox.appendChild(label);
+  screenBox.appendChild(toggle);
+  document.body.appendChild(screenBox);
+  return screenBox;
+}
+
+async function handleTeacherOffer(sdp) {
+  if (!sdp) return;
+  ensureScreenBox();
+  if (teacherPeer) teacherPeer.close();
+  teacherPeer = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+
+  teacherPeer.ontrack = (event) => {
+    const video = document.getElementById('teacherScreen');
+    if (video) {
+      video.srcObject = event.streams[0];
+      video.play().catch(() => {});
+    }
+    screenBox.hidden = false;
+  };
+  teacherPeer.onicecandidate = (event) => {
+    if (event.candidate) send({ type: 'rtc-ice', candidate: event.candidate });
+  };
+  teacherPeer.onconnectionstatechange = () => {
+    if (['failed', 'closed', 'disconnected'].includes(teacherPeer.connectionState)) {
+      hideTeacherScreen();
+    }
+  };
+
+  await teacherPeer.setRemoteDescription({ type: 'offer', sdp });
+  const answer = await teacherPeer.createAnswer();
+  await teacherPeer.setLocalDescription(answer);
+  send({ type: 'rtc-answer', sdp: answer.sdp });
+}
+
+function hideTeacherScreen() {
+  if (teacherPeer) {
+    teacherPeer.close();
+    teacherPeer = null;
+  }
+  if (screenBox) {
+    const video = document.getElementById('teacherScreen');
+    if (video) video.srcObject = null;
+    screenBox.hidden = true;
+  }
 }
 
 // دور الطالب: مستمع = بيشوف بس
