@@ -54,6 +54,8 @@ html, body {
 }
 
 body { direction: rtl; min-height: 100vh; }
+/* النسخة الإنجليزية (بند ٢٩٢): الاتجاه بيتقلب من i18n */
+html[dir="ltr"] body { direction: ltr; }
 
 /* ---------- الغلاف العام ---------- */
 
