@@ -2994,7 +2994,7 @@ function renderOnlineChip() {
     if (word) word.textContent = 'متصل واحد';
   } else {
     count.textContent = ar(online.length);
-    if (word) word.textContent = ' ' + (online.length >= 11 ? 'متصلاً' : 'متصل');
+    if (word) word.textContent = ' ' + (online.length >= 11 ? 'متصلاً' : 'متصلين');
   }
   if (list.hidden) return;
   if (!online.length) {
