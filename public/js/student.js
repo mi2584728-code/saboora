@@ -134,9 +134,17 @@ function applyBrand(title, accent) {
   if (title) document.title = title + ' — سبورة';
   if (/^#[0-9a-fA-F]{6}$/.test(accent || '')) {
     document.documentElement.style.setProperty('--accent', accent);
-    document.querySelectorAll('.btn:not(.ghost):not(.danger), .tab.active').forEach((el) => {
-      el.style.background = accent;
-    });
+    // لون المكان بنحطه كقاعدة CSS، مش style على العناصر نفسها:
+    // الـstyle المباشر كان بيفضل على التبويب حتى بعد ما يبقى مش مختار،
+    // فالتبويب القديم كان يفضل ملوّن والجديد يبان مخفي.
+    document.querySelectorAll('.tab').forEach((el) => { el.style.background = ''; });
+    let style = document.getElementById('brandAccentStyle');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'brandAccentStyle';
+      document.head.appendChild(style);
+    }
+    style.textContent = '.tab.active{background:' + accent + ' !important;color:#0f172a}';
   }
 }
 
