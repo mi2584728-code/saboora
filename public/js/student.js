@@ -188,18 +188,21 @@ function hideWaiting() {
   }, 12000);
 
   const poll = setInterval(async () => {
+    // لو المشكلة مش مشكلة سيرفر (كود غلط أو دخول مقفول) مفيش فايدة من الريفريش،
+    // وكان بيعمل لوب ريفريش مالوش آخر. بنقف هنا ونسيب الرسالة للطالب.
+    if (window.__joinBlocked) { clearInterval(poll); return; }
     if (overlay.hidden) { clearInterval(poll); return; }
     try {
       const res = await fetch('/api/health', { cache: 'no-store' });
       if (res.ok) {
         clearInterval(poll);
-        if (!overlay.hidden) location.reload();
+        if (!overlay.hidden && !window.__joinBlocked) location.reload();
       }
     } catch { /* لسه نايم */ }
   }, 4000);
 
   setTimeout(() => {
-    if (overlay.hidden) return;
+    if (overlay.hidden || window.__joinBlocked) return;
     overlay.hidden = true;
     const bar = document.createElement('div');
     bar.className = 'notice warn';
@@ -290,6 +293,39 @@ function showHomework(text) {
     // بنبلّغ المعلم كمان، مش بنحفظها على الجهاز بس
     send({ type: 'homework-done', done: event.target.checked, text });
   };
+}
+
+// شاشة مشكلة دخول واضحة بدل شاشة انتظار واقفة للأبد
+function showJoinProblem(title, text, canRetry) {
+  const overlay = document.getElementById('waitingOverlay');
+  if (!overlay) return;
+  window.__joinBlocked = true;   // بلاش ريفريش تلقائي بعد كده
+  overlay.hidden = false;
+  const card = overlay.querySelector('.card');
+  if (!card) return;
+  // بنبني العناصر بـtextContent بدل HTML عشان مفيش أي احتمال لحقن أو خطأ
+  card.innerHTML = '';
+  const h = document.createElement('h2');
+  h.textContent = title;
+  const pEl = document.createElement('p');
+  pEl.className = 'hint';
+  pEl.textContent = text;
+  card.appendChild(h);
+  card.appendChild(pEl);
+  if (canRetry) {
+    const retry = document.createElement('button');
+    retry.className = 'btn';
+    retry.id = 'joinRetry';
+    retry.textContent = 'جرّب تاني';
+    retry.addEventListener('click', () => location.reload());
+    card.appendChild(retry);
+  }
+  const back = document.createElement('a');
+  back.className = 'btn ghost';
+  back.href = '/';
+  back.style.cssText = 'display:inline-block;text-decoration:none;margin-top:8px';
+  back.textContent = 'ارجع واكتب الكود';
+  card.appendChild(back);
 }
 
 // شاشة نهاية الحصة للطالب: نقطه وواجبه، ورسالة واضحة إن الحصة خلصت
@@ -1343,6 +1379,7 @@ function connect() {
         }
         if (msg.message === 'room_closed') {
           showError('الحصة بدأت والدخول مقفول. اطلب من المعلم يفتح الدخول.');
+          showJoinProblem('الدخول مقفول حاليًا', 'الحصة بدأت والمعلم قافل الدخول. لو المعلم فتحه تاني اضغط «جرّب تاني».', true);
         }
         if (msg.message === 'link_expired') {
           showError('الرابط ده انتهى. اطلب من المعلم رابط جديد.');
@@ -1354,8 +1391,18 @@ function connect() {
           showError('المعلم مادخّلكش الغرفة. كلّم المعلم لو ده حصل بالغلط.');
         }
         if (msg.message === 'room_not_found') {
-          // السيرفر المجاني بيرجع الغرف فاضية لو اتعاد تشغيله في نص الحصة.
-          // بنحاول ندخل تاني لوحدنا كل ٥ ثواني بدل ما نطرد الطالب، وبنقول له إيه اللي بيحصل.
+          // السيرفر المجاني بيرجع الغرف فاضية لو اتعاد تشغيله في نص الحصة،
+          // فبنحاول ندخل تاني لوحدنا. بس لو الكود نفسه غلط، المحاولات مش هتنجح،
+          // فبعد ٤ محاولات بنقول للطالب بوضوح إن الكود مش موجود بدل ما يستنى للأبد.
+          // من أول مرة: مفيش ريفريش تلقائي للصفحة. إعادة المحاولة بتحصل من
+          // غير ريفريش (قفل السوكيت وفتحه تاني)، فالطالب مايتقفلش في لوب.
+          window.__joinBlocked = true;
+          window.__rejoinTries = (window.__rejoinTries || 0) + 1;
+          if (window.__rejoinTries > 4) {
+            clearTimeout(window.__rejoinTimer);
+            showJoinProblem('مفيش فصل بالكود ده', 'اتأكد من الكود اللي المعلم كتبه (٥ حروف وأرقام) وجرّب تاني.', false);
+            break;
+          }
           showError('السيرفر اتعاد تشغيله أو الغرفة اتقفلت. بنحاول ندخّلك تاني لوحدنا — سيب الصفحة مفتوحة.');
           clearTimeout(window.__rejoinTimer);
           window.__rejoinTimer = setTimeout(() => {
