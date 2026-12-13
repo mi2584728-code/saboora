@@ -4330,3 +4330,123 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   render();
 })();
+
+// ---------- زر «ابدأ الحصة»: ضغطة واحدة بتجهّز الحصة، وكل خطوة لوحدها ----------
+// قواعد مهمة: الزرار بيتقفل أول ما يتداس (مفيش دبل كليك)، ولو خطوة فشلت الباقي بيكمّل،
+// والسبورة ما تتقفلش لو السؤال مش جه.
+(function startLesson() {
+  const btn = document.getElementById('startLessonBtn');
+  const stepsBox = document.getElementById('startLessonSteps');
+  const errorBox = document.getElementById('startLessonError');
+  if (!btn) return;
+
+  let running = false;
+  let started = false;
+  let lastStartAt = 0;
+
+  const STEPS = [
+    { id: 'board', label: 'فتح السبورة' },
+    { id: 'question', label: 'تجهيز سؤال من البنك' },
+    { id: 'homework', label: 'تجهيز الواجب' }
+  ];
+
+  function paint(state) {
+    stepsBox.hidden = false;
+    stepsBox.innerHTML = STEPS.map((step) => {
+      const status = state[step.id];
+      const mark = status === 'done' ? '✓' : status === 'skipped' ? '—' : status === 'failed' ? '✗' : '…';
+      const color = status === 'done' ? '#15803d' : status === 'failed' ? '#b91c1c' : '#475569';
+      return '<div style="color:' + color + '">' + mark + ' ' + step.label +
+        (status === 'skipped' ? ' (اتخطت)' : status === 'failed' ? ' (فشلت)' : '') + '</div>';
+    }).join('');
+  }
+
+  async function run() {
+    if (running) return;                 // مفيش ضغطتين في نفس الوقت
+    if (started) {
+      showStatus('الحصة بدأت خلاص. لو عايز تبدأ من جديد، اعمل حصة جديدة بنفس الكود.');
+      return;
+    }
+    running = true;
+    btn.disabled = true;                  // الزرار بيتقفل فورًا
+    btn.textContent = 'بنجهّز الحصة…';
+    errorBox.hidden = true;
+    const state = { board: 'pending', question: 'pending', homework: 'pending' };
+    paint(state);
+
+    // ١) السبورة: نفتح تبويبها، نفك القفل، ونشيل السبوتلايت
+    try {
+      const boardTab = document.querySelector('.tab[data-panel="boardPanel"]');
+      if (boardTab) boardTab.click();
+      const lock = document.getElementById('lockToggle');
+      if (lock && lock.checked) lock.click();
+      send({ type: 'spotlight', on: false });
+      state.board = 'done';
+    } catch (err) {
+      state.board = 'failed';
+    }
+    paint(state);
+
+    // ٢) سؤال من البنك (لو البنك فاضي: بنقول للمعلم ونكمّل، مش بنفشل الحصة)
+    try {
+      const bank = readBank();
+      if (!bank.length) {
+        state.question = 'skipped';
+      } else {
+        const picked = bank[Math.floor(Math.random() * bank.length)];
+        if (typeof loadBankQuestion === 'function') {
+          loadBankQuestion(picked);
+          state.question = 'done';
+        } else {
+          state.question = 'failed';
+        }
+      }
+    } catch (err) {
+      state.question = 'failed';
+    }
+    paint(state);
+
+    // ٣) الواجب: لو مكتوب، بنبعته؛ لو فاضي بنعلّم عليه اتخطى
+    try {
+      const hw = (document.getElementById('homeworkText') || {}).value || '';
+      if (hw.trim()) {
+        send({ type: 'homework', text: hw.trim() });
+        state.homework = 'done';
+      } else {
+        state.homework = 'skipped';
+      }
+    } catch (err) {
+      state.homework = 'failed';
+    }
+    paint(state);
+
+    started = true;
+    lastStartAt = Date.now();
+    running = false;
+    btn.disabled = false;
+    btn.textContent = 'الحصة بدأت ✓ (اضغط لبدء حصة جديدة)';
+    const failed = Object.keys(state).filter((k) => state[k] === 'failed');
+    if (failed.length) {
+      errorBox.hidden = false;
+      errorBox.textContent = 'بعض الخطوات ماحصلتش، بس الحصة شغالة: ' +
+        failed.map((k) => (STEPS.find((s) => s.id === k) || {}).label).join('، ') +
+        '. جرّبها بنفسك من التابات.';
+    }
+    showStatus('الحصة جاهزة. السبورة مفتوحة' + (state.question === 'done' ? ' والسؤال جاهز في تبويب الكويز' : '') + '.');
+  }
+
+  btn.addEventListener('click', () => {
+    if (started) {
+      // حماية من الدبل كليك: أول ٣ ثواني بعد البدء الضغط بيتجاهل خالص
+      if (Date.now() - lastStartAt < 3000) return;
+      // بعد كده بنسأل قبل ما نرجّع الحالة للأول
+      if (!window.confirm('تجهّز الحصة من الأول تاني؟')) return;
+      started = false;
+      btn.textContent = 'ابدأ الحصة ▶';
+      stepsBox.hidden = true;
+      showStatus('تقدر تضغط «ابدأ الحصة» تاني لو عايز تجهّز من الأول.');
+      return;
+    }
+    run();
+  });
+})();
