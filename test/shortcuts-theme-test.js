@@ -48,7 +48,7 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
   await t.evaluate(() => document.getElementById('kickAll').click());
   await sleep(1500);
   const kicked = await s1.evaluate(() => document.body.innerText);
-  check('طرد الكل وصل للطالب', /اتطردت|طرد/.test(kicked), kicked.slice(0, 80));
+  check('طرد الكل وصل للطالب', /أخرجك|اتطردت|طرد/.test(kicked), kicked.slice(0, 80));
 
   // ٤) حصة جديدة بنفس الكود
   await t.evaluate(() => send({ type: 'reset-lesson' }));
@@ -61,7 +61,7 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
 
   // ٥) آخر ٥ حصص في الصفحة الرئيسية
   const home = await bt.newPage();
-  await home.goto(BASE + '/', { waitUntil: 'networkidle2' });
+  await home.goto(BASE + '/?n=' + Date.now(), { waitUntil: 'networkidle2' });
   await home.evaluate(() => {
     const now = Date.now();
     localStorage.setItem('sessionArchive', JSON.stringify([
@@ -69,7 +69,7 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
       { at: now - 1 * 86400000, code: 'NEW22', students: ['ب', 'ج'] }
     ]));
   });
-  await home.reload({ waitUntil: 'networkidle2' });
+  await home.goto(BASE + '/?n=' + Date.now(), { waitUntil: 'networkidle2' });
   await sleep(800);
   const recent = await home.evaluate(() => {
     const box = document.getElementById('recentBox');

@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.15.0">
+  <meta name="app-version" content="1.15.1">
   <meta name="theme-color" content="#0f172a">
   <title>سبورة — سبورة مشتركة وكويز وحضور</title>
   <meta name="description" content="سبورة: غرفة فصل بكود، سبورة مشتركة وكويز لحظي وحضور تلقائي بدون تسجيل.">
   <meta property="og:title" content="سبورة — سبورة مشتركة وكويز وحضور">
   <meta property="og:description" content="افتح غرفة، خد كود، والطلاب يدخلوا باسمهم. سبورة مشتركة وكويز لحظي وحضور.">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="/css/style.css?v=1.15.0">
+  <link rel="stylesheet" href="/css/style.css?v=1.15.1">
 </head>
 <body>
 
@@ -48,6 +48,11 @@
       <button class="btn ok" id="joinRoom" data-en="Join the class">دخول الفصل</button>
       <div id="joinError" class="notice error" hidden></div>
     </section>
+
+    <div id="recentBox" class="notice info" hidden style="margin-top:12px">
+      <strong>آخر حصصك</strong>
+      <div id="recentSessions" class="small" style="margin-top:6px"></div>
+    </div>
 
     <p class="small center" style="color:#94a3b8">
       <span data-en="Whiteboard, quiz and attendance work live between browsers.">السبورة والكويز والحضور يعملون مباشرة بين المتصفحات.</span>
