@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لوحة المركز — سبورة</title>
+  <meta name="description" content="لوحة مدير المركز: المعلمين، الحصص، حضور الطلاب، وكود دعوة للمعلمين.">
+  <link rel="stylesheet" href="/css/style.css?v=1.48.0">
+</head>
+<body>
+  <header class="topbar">
+    <h1>لوحة المركز</h1>
+    <a href="/" class="code-chip" style="text-decoration:none">سبورة</a>
+  </header>
+
+  <main class="wrap">
+
+    <!-- إنشاء مركز -->
+    <section class="card" id="createCard">
+      <h2>افتح مركز جديد</h2>
+      <p class="hint">المركز بيجمع أكتر من معلم تحت اسم واحد. اللي بيفتح المركز بيبقى <strong>مدير</strong>.</p>
+      <label for="centreName">اسم المركز</label>
+      <input type="text" id="centreName" maxlength="60" placeholder="مثال: مركز النور — إسكندرية">
+      <label for="adminName">اسمك (المدير)</label>
+      <input type="text" id="adminName" maxlength="30" placeholder="اسمك">
+      <button class="btn" id="createCentre">افتح المركز</button>
+      <div id="createError" class="notice error" hidden></div>
+    </section>
+
+    <!-- الانضمام بكود دعوة -->
+    <section class="card" id="joinCard">
+      <h2>انضم لمركز بكود الدعوة</h2>
+      <p class="hint">خد كود الدعوة من مدير المركز، واختار دورك.</p>
+      <label for="inviteCode">كود الدعوة</label>
+      <input type="text" id="inviteCode" maxlength="8" autocapitalize="characters" placeholder="مثال: 856MC9">
+      <label for="memberName">اسمك</label>
+      <input type="text" id="memberName" maxlength="30" placeholder="اسمك">
+      <label for="memberRole">دورك في المركز</label>
+      <select id="memberRole">
+        <option value="teacher">معلم</option>
+        <option value="assistant">مساعد</option>
+      </select>
+      <div class="small" style="line-height:1.9;margin:8px 0">
+        <div><strong>مدير:</strong> يشوف كل المعلمين والحصص والحضور، وبيوزّع كود الدعوة.</div>
+        <div><strong>معلم:</strong> يفتح حصصه هو بس، ويشوف أرقامه في اللوحة.</div>
+        <div><strong>مساعد:</strong> يشوف حصص المعلم اللي بيشتغل معاه من غير صلاحية تغيير.</div>
+      </div>
+      <button class="btn ok" id="joinCentre">انضم للمركز</button>
+      <div id="joinError" class="notice error" hidden></div>
+    </section>
+
+    <!-- اللوحة -->
+    <section class="card" id="dashCard" hidden>
+      <h2 id="dashTitle">لوحة المركز</h2>
+      <p class="hint" id="dashWho"></p>
+
+      <div class="notice info" id="inviteBox">
+        <strong>كود دعوة المركز:</strong> <span id="inviteShown" dir="ltr"></span>
+        <button class="btn ghost small-btn" id="copyInvite" style="width:auto;margin-right:8px">نسخ</button>
+      </div>
+
+      <div class="notice info" id="totalsBox" style="margin-top:10px"></div>
+      <div id="rowsBox" style="margin-top:12px"></div>
+      <p class="small" id="storageNote" style="margin-top:12px"></p>
+
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn" id="newRoomFromCentre">افتح حصة جديدة</button>
+        <button class="btn ghost" id="refreshDash">تحديث الأرقام</button>
+        <button class="btn ghost" id="logoutCentre">خروج</button>
+      </div>
+      <div id="roomBox" class="notice info" style="margin-top:10px" hidden></div>
+    </section>
+
+  </main>
+
+  <script>
+    // (١١ و١٢ و١٣) لوحة المركز: إنشاء، انضمام بكود دعوة، أدوار، وأرقام المعلمين
+    const KEY = 'centreSession';
+    const createError = document.getElementById('createError');
+    const joinError = document.getElementById('joinError');
+    const dashCard = document.getElementById('dashCard');
+
+    function session() {
+      try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; }
+    }
+    function saveSession(data) { localStorage.setItem(KEY, JSON.stringify(data)); }
+    function clearSession() { localStorage.removeItem(KEY); }
+
+    function showError(el, text) { el.textContent = text; el.hidden = false; }
+
+    const roleLabel = { admin: 'مدير', teacher: 'معلم', assistant: 'مساعد' };
+
+    document.getElementById('createCentre').addEventListener('click', async () => {
+      const name = document.getElementById('centreName').value.trim();
+      const adminName = document.getElementById('adminName').value.trim();
+      createError.hidden = true;
+      if (!name || !adminName) return showError(createError, 'اكتب اسم المركز واسمك.');
+      try {
+        const res = await fetch('/api/centre', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, adminName })
+        });
+        const data = await res.json();
+        if (!res.ok) return showError(createError, 'مقدرناش نفتح المركز. جرّب تاني.');
+        saveSession({ token: data.token, role: data.role, name: data.name, centreName: data.centre.name, inviteCode: data.centre.inviteCode });
+        loadDashboard();
+      } catch { showError(createError, 'مفيش اتصال بالسيرفر.'); }
+    });
+
+    document.getElementById('joinCentre').addEventListener('click', async () => {
+      const inviteCode = document.getElementById('inviteCode').value.trim().toUpperCase();
+      const name = document.getElementById('memberName').value.trim();
+      const role = document.getElementById('memberRole').value;
+      joinError.hidden = true;
+      if (!inviteCode || !name) return showError(joinError, 'اكتب كود الدعوة واسمك.');
+      try {
+        const res = await fetch('/api/centre/join', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inviteCode, name, role })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          return showError(joinError, data.error === 'centre_not_found'
+            ? 'مفيش مركز بالكود ده. اتأكد منه مع المدير.'
+            : 'مقدرناش ننضم. جرّب تاني.');
+        }
+        saveSession({ token: data.token, role: data.role, name: data.name, centreName: data.centre.name, inviteCode: data.centre.inviteCode });
+        loadDashboard();
+      } catch { showError(joinError, 'مفيش اتصال بالسيرفر.'); }
+    });
+
+    async function loadDashboard() {
+      const me = session();
+      if (!me) {
+        dashCard.hidden = true;
+        document.getElementById('createCard').hidden = false;
+        document.getElementById('joinCard').hidden = false;
+        return;
+      }
+      document.getElementById('createCard').hidden = true;
+      document.getElementById('joinCard').hidden = true;
+      dashCard.hidden = false;
+      document.getElementById('dashTitle').textContent = me.centreName || 'لوحة المركز';
+      document.getElementById('dashWho').textContent = 'إنت داخل باسم ' + me.name + ' — ' + (roleLabel[me.role] || me.role);
+      document.getElementById('inviteShown').textContent = me.inviteCode || '';
+      document.getElementById('inviteBox').hidden = me.role !== 'admin';
+
+      try {
+        const res = await fetch('/api/centre/dashboard?token=' + encodeURIComponent(me.token), { cache: 'no-store' });
+        if (res.status === 401) {
+          clearSession();
+          return loadDashboard();
+        }
+        const data = await res.json();
+        const totals = data.totals || {};
+        document.getElementById('totalsBox').innerHTML =
+          '<strong>المركز كله:</strong> ' + (totals.members || 0) + ' عضو · ' +
+          (totals.sessions || 0) + ' حصة · ' + (totals.attendance || 0) + ' حضور مسجل · ' +
+          'متوسط ' + (totals.averagePerSession || 0) + ' طالب في الحصة';
+        const rows = data.rows || [];
+        document.getElementById('rowsBox').innerHTML = rows.length
+          ? '<strong>الأعضاء</strong>' + rows.map((row) => {
+              const last = row.lastSessionAt ? new Date(row.lastSessionAt).toLocaleString('ar-EG') : 'لسه مفتحش حصص';
+              return '<div class="attendee"><span>' + row.name + ' <span class="small">(' + (roleLabel[row.role] || row.role) + ')</span></span>' +
+                '<span class="small">' + row.sessions + ' حصة · ' + row.liveStudents + ' طالب الآن · آخر حصة: ' + last + '</span></div>';
+            }).join('')
+          : '<p class="small">مفيش أعضاء تانيين لسه. ابعت كود الدعوة للمعلمين.</p>';
+        document.getElementById('storageNote').textContent = data.storageNote || '';
+      } catch {
+        document.getElementById('totalsBox').textContent = 'مش قادرين نجيب الأرقام دلوقتي. جرّب تحديث.';
+      }
+    }
+
+    document.getElementById('copyInvite').addEventListener('click', async () => {
+      const code = document.getElementById('inviteShown').textContent;
+      try {
+        await navigator.clipboard.writeText(code);
+        document.getElementById('copyInvite').textContent = 'اتنسخ ✓';
+      } catch {
+        document.getElementById('copyInvite').textContent = 'حدّد الكود وانسخه';
+      }
+    });
+
+    document.getElementById('refreshDash').addEventListener('click', loadDashboard);
+
+    document.getElementById('logoutCentre').addEventListener('click', () => {
+      clearSession();
+      loadDashboard();
+    });
+
+    // (١١) فتح حصة من داخل المركز: الغرفة بتتسجل باسم العضو
+    document.getElementById('newRoomFromCentre').addEventListener('click', async () => {
+      const me = session();
+      if (!me) return;
+      const box = document.getElementById('roomBox');
+      box.hidden = false;
+      box.textContent = 'بنفتح الحصة…';
+      try {
+        const res = await fetch('/api/rooms', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ centreToken: me.token })
+        });
+        const data = await res.json();
+        if (!res.ok) { box.textContent = 'مقدرناش نفتح الحصة. جرّب تاني.'; return; }
+        box.innerHTML = 'الحصة اتفتحت بكود <strong dir="ltr">' + data.code + '</strong> — ' +
+          '<a href="/teacher.html?code=' + data.code + '">ادخل على شاشة المعلم</a>';
+        loadDashboard();
+      } catch { box.textContent = 'مفيش اتصال بالسيرفر.'; }
+    });
+
+    loadDashboard();
+  </script>
+</body>
+</html>

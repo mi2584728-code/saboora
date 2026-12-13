@@ -1,0 +1,56 @@
+[
+  {
+    "id": "f6473ac4-cc23-420d-bd44-c4656a3da97a",
+    "name": "مركز النور",
+    "inviteCode": "856MC9",
+    "createdAt": 1797141910492,
+    "members": [
+      {
+        "id": "2db7733d-f96c-4f59-a005-6293af8d36cd",
+        "name": "أستاذ محمد",
+        "role": "admin",
+        "token": "19a3f9b408e4a953d90d634f00a4715a",
+        "joinedAt": 1797141910492
+      }
+    ],
+    "sessions": []
+  },
+  {
+    "id": "fb3ebdc9-9d31-4c0f-b80e-c64d5015c4f4",
+    "name": "مركز اختبار 114",
+    "inviteCode": "5VZACZ",
+    "createdAt": 1797141930694,
+    "members": [
+      {
+        "id": "e17f65d0-6744-4d95-9795-358e33f0143f",
+        "name": "مدير الاختبار",
+        "role": "admin",
+        "token": "5b8987ce9512e474c91079a4a96ae6ac",
+        "joinedAt": 1797141930694
+      },
+      {
+        "id": "613b50d5-8740-4ff9-9aae-bcfd07c29142",
+        "name": "معلم أول",
+        "role": "teacher",
+        "token": "a5573e024596d2d56480644e56b23c30",
+        "joinedAt": 1797141930714
+      },
+      {
+        "id": "167a31a5-5be6-4540-986b-9ca12274d6da",
+        "name": "مساعد أول",
+        "role": "assistant",
+        "token": "8836a7a094180662488162cdd59b9b02",
+        "joinedAt": 1797141930722
+      }
+    ],
+    "sessions": [
+      {
+        "code": "VPHMA",
+        "memberId": "613b50d5-8740-4ff9-9aae-bcfd07c29142",
+        "memberName": "معلم أول",
+        "at": 1797141930741,
+        "students": 0
+      }
+    ]
+  }
+]

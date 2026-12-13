@@ -304,6 +304,67 @@ function validateMessage(msg) {
 
 // ---------- HTTP: الملفات الثابتة + إنشاء غرفة ----------
 
+// ---------- المراكز (لوحة مدير المركز) ----------
+const centres = new Map();   // كود الدعوة -> المركز
+
+function makeCentreCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let attempt = 0; attempt < 200; attempt++) {
+    let out = '';
+    for (let i = 0; i < 6; i++) out += alphabet[crypto.randomInt(alphabet.length)];
+    if (!centres.has(out)) return out;
+  }
+  return 'C' + Date.now().toString(36).slice(-5).toUpperCase();
+}
+
+function findCentreMember(token) {
+  if (!token) return null;
+  for (const centre of centres.values()) {
+    const member = centre.members.find((m) => m.token === token);
+    if (member) return { centre, member };
+  }
+  return null;
+}
+
+// بنحفظ المراكز في ملف لو الإعدادات بتسمح (الخطة المجانية بتفقد الملفات عند إعادة التشغيل)
+function saveCentres() {
+  try {
+    const fs = require('fs');
+    const dir = require('path').join(__dirname, 'data');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      require('path').join(dir, 'centres.json'),
+      JSON.stringify([...centres.values()], null, 2)
+    );
+  } catch { /* التخزين على القرص مش متاح — بنكمل في الذاكرة */ }
+}
+
+function loadCentres() {
+  try {
+    const fs = require('fs');
+    const file = require('path').join(__dirname, 'data', 'centres.json');
+    if (!fs.existsSync(file)) return;
+    const list = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const centre of list) {
+      if (centre && centre.inviteCode) centres.set(centre.inviteCode, centre);
+    }
+  } catch { /* تجاهل */ }
+}
+
+// قراءة جسم JSON صغير (بنستخدمها في مسارات المراكز)
+function readJsonBody(req, done) {
+  let body = '';
+  req.on('data', (chunk) => {
+    body += chunk;
+    if (body.length > 4000) req.destroy();
+  });
+  req.on('end', () => {
+    let parsed = {};
+    try { parsed = JSON.parse(body || '{}'); } catch { parsed = {}; }
+    done(parsed);
+  });
+}
+
 function sendJson(res, status, body) {
   const data = JSON.stringify(body);
   res.writeHead(status, {
@@ -451,6 +512,91 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  // ---------- حساب المركز (لوحة المدير + أدوار + كود دعوة) ----------
+  // مركز = مجموعة معلمين. كل عضو ليه دور: مدير / معلم / مساعد، وكل واحد ليه توكن.
+  // الغرف اللي بتتعمل بعضوية المركز بتتسجل باسم صاحبها، فاللوحة تقدر تجمع الأرقام.
+  if (req.method === 'POST' && url.pathname === '/api/centre') {
+    return readJsonBody(req, (body) => {
+      const name = String(body.name || '').trim().slice(0, 60);
+      const adminName = String(body.adminName || '').trim().slice(0, 30);
+      if (!name || !adminName) return sendJson(res, 400, { error: 'name_required' });
+      if (centres.size >= 200) return sendJson(res, 503, { error: 'too_many_centres' });
+      const inviteCode = makeCentreCode();
+      const admin = { id: crypto.randomUUID(), name: adminName, role: 'admin', token: crypto.randomBytes(16).toString('hex'), joinedAt: Date.now() };
+      const centre = { id: crypto.randomUUID(), name, inviteCode, createdAt: Date.now(), members: [admin], sessions: [] };
+      centres.set(inviteCode, centre);
+      saveCentres();
+      return sendJson(res, 200, {
+        token: admin.token,
+        role: 'admin',
+        name: adminName,
+        centre: { name: centre.name, inviteCode: centre.inviteCode }
+      });
+    });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/centre/join') {
+    return readJsonBody(req, (body) => {
+      const inviteCode = String(body.inviteCode || '').trim().toUpperCase();
+      const name = String(body.name || '').trim().slice(0, 30);
+      const role = body.role === 'assistant' ? 'assistant' : 'teacher';
+      if (!inviteCode || !name) return sendJson(res, 400, { error: 'missing_fields' });
+      const centre = centres.get(inviteCode);
+      if (!centre) return sendJson(res, 404, { error: 'centre_not_found' });
+      if (centre.members.length >= 60) return sendJson(res, 429, { error: 'centre_full' });
+      // نفس الاسم في نفس المركز بيرجع لنفس العضوية بدل ما نكرر
+      let member = centre.members.find((m) => m.name === name && m.role === role);
+      if (!member) {
+        member = { id: crypto.randomUUID(), name, role, token: crypto.randomBytes(16).toString('hex'), joinedAt: Date.now() };
+        centre.members.push(member);
+        saveCentres();
+      }
+      return sendJson(res, 200, {
+        token: member.token,
+        role: member.role,
+        name: member.name,
+        centre: { name: centre.name, inviteCode: centre.inviteCode }
+      });
+    });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/centre/dashboard') {
+    const token = String(url.searchParams.get('token') || '');
+    const found = findCentreMember(token);
+    if (!found) return sendJson(res, 401, { error: 'unauthorized' });
+    const { centre, member } = found;
+    // المدير بيشوف المركز كله، المعلم والمساعد بيشوفوا سطرهم بس
+    const visible = member.role === 'admin' ? centre.members : centre.members.filter((m) => m.id === member.id);
+    const rows = visible.map((m) => {
+      const sessions = centre.sessions.filter((session) => session.memberId === m.id);
+      // عدد الطلاب الحالي بيتقرأ من الغرف الشغالة دلوقتي
+      const liveStudents = sessions.reduce((sum, session) => {
+        const room = rooms.get(session.code);
+        return sum + (room ? room.students.size : 0);
+      }, 0);
+      return {
+        id: m.id,
+        name: m.name,
+        role: m.role,
+        sessions: sessions.length,
+        lastSessionAt: sessions.length ? sessions[sessions.length - 1].at : null,
+        liveStudents,
+        attendanceTotal: sessions.reduce((sum, session) => sum + (session.students || 0), 0)
+      };
+    });
+    const totalSessions = rows.reduce((sum, row) => sum + row.sessions, 0);
+    const totalAttendance = rows.reduce((sum, row) => sum + row.attendanceTotal, 0);
+    const average = rows.length ? Math.round((totalAttendance / Math.max(1, totalSessions)) * 10) / 10 : 0;
+    return sendJson(res, 200, {
+      centre: { name: centre.name, inviteCode: centre.inviteCode, createdAt: centre.createdAt },
+      me: { name: member.name, role: member.role },
+      rows,
+      totals: { members: centre.members.length, sessions: totalSessions, attendance: totalAttendance, averagePerSession: average },
+      // تنبيه: المراكز محفوظة في ذاكرة الخدمة، فإعادة التشغيل بتمسحها
+      storageNote: 'المراكز محفوظة في ذاكرة الخدمة؛ إعادة تشغيل الخدمة المجانية بتمسحها.'
+    });
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/rooms') {
     // حد أقصى لعدد الغرف المتزامنة (حماية الذاكرة على الخطة المجانية)
     if (rooms.size >= 200) return sendJson(res, 503, { error: 'too_many_rooms' });
@@ -462,7 +608,22 @@ const server = http.createServer((req, res) => {
     recent.push(now);
     roomCreations.set(ip, recent);
     const room = createRoom();
-    return sendJson(res, 200, { code: room.code });
+    // لو الغرفة اتعملت من عضو مركز، بنسجل الحصة في المركز
+    readJsonBody(req, (body) => {
+      const found = findCentreMember(String(body.centreToken || ''));
+      if (found) {
+        found.centre.sessions.push({
+          code: room.code,
+          memberId: found.member.id,
+          memberName: found.member.name,
+          at: Date.now(),
+          students: 0
+        });
+        if (found.centre.sessions.length > 500) found.centre.sessions.shift();
+        saveCentres();
+      }
+      return sendJson(res, 200, { code: room.code });
+    });
   }
 
   // غرفة ديمو جاهزة (أزرار الأدوار في الصفحة الرئيسية):
@@ -2125,6 +2286,10 @@ process.on('unhandledRejection', (reason) => {
   console.error('[وعد مرفوض] ' + new Date().toISOString() + ' — ' + reason);
 });
 
+// نرجّع المراكز المحفوظة (لو فيه ملف) قبل ما نبدأ نستقبل طلبات
+loadCentres();
+
 server.listen(PORT, () => {
   console.log('سبورة تعمل على المنفذ ' + PORT);
+  if (centres.size) console.log('مراكز محمّلة: ' + centres.size);
 });
