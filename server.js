@@ -334,6 +334,7 @@ function sendState(ws, room) {
 // تفاصيل إجابات الطلاب: الاسم والخيار (للمعلم فقط)
 // هل الإجابة صح؟ (نستخدمها في الكشف وإعادة السؤال للغلطانيين)
 function isAnswerRight(quiz, answer) {
+  if (quiz.kind === 'poll' || quiz.kind === 'open') return true;   // مفيش إجابة صح، دي مشاركة
   if (quiz.kind === 'short' || quiz.kind === 'blank') {
     return String(answer).trim() === String(quiz.options[0] || '').trim();
   }
@@ -775,7 +776,8 @@ wss.on('connection', (ws) => {
         type: 'cursor',
         x: Math.min(1, Math.max(0, x)),
         y: Math.min(1, Math.max(0, y)),
-        name: ws.role === 'teacher' ? 'المعلم' : (student ? student.name : 'طالب')
+        name: ws.role === 'teacher' ? 'المعلم' : (student ? student.name : 'طالب'),
+        laser: Boolean(msg.laser)
       }, ws);
       return;
     }
@@ -1125,15 +1127,19 @@ wss.on('connection', (ws) => {
 
     // ---- الكويز ----
     if (msg.type === 'quiz-start' && ws.role === 'teacher') {
-      const kind = ['mcq', 'tf', 'short', 'order', 'match', 'blank'].includes(msg.kind) ? msg.kind : 'mcq';
+      const kind = ['mcq', 'tf', 'short', 'order', 'match', 'blank', 'poll', 'open'].includes(msg.kind)
+        ? msg.kind
+        : 'mcq';
       let options = Array.isArray(msg.options) ? msg.options.slice(0, 8).map((o) => String(o).slice(0, 120)) : [];
       if (kind === 'tf') options = ['صح', 'غلط'];
       // الإجابة القصيرة وأكمل الفراغ: الخيار الوحيد هو الإجابة الصحيحة نفسها
       if (kind === 'short' || kind === 'blank') options = [String((msg.options && msg.options[0]) || '').slice(0, 120)];
+      // استفتاء: خيارات من غير إجابة صحيحة. سؤال مفتوح: مفيش خيارات خالص
+      if (kind === 'open') options = [];
       // ترتيب خطوات / توصيل أزواج: الخيارات هي الخطوات أو الأزواج «يمين|يسار»
       if (kind === 'order' || kind === 'match') options = options.filter((o) => o.trim().length > 0).slice(0, 6);
       if (!msg.text) return;
-      if (kind !== 'short' && kind !== 'blank' && options.length < 2) return;
+      if (kind !== 'short' && kind !== 'blank' && kind !== 'open' && options.length < 2) return;
 
       const seconds = Math.max(0, Math.min(600, Number(msg.seconds) || 0));
       // نقاط السؤال: المعلم يقدر يخلي السؤال بصعوبة أعلى (من ١ لـ ١٠ نقاط)
@@ -1150,8 +1156,8 @@ wss.on('connection', (ws) => {
         // الترتيب والتوصيل: الإجابة الصح هي الترتيب الأصلي زي ما المعلم كتبه
         correct: (kind === 'order' || kind === 'match')
           ? options.map((_, i) => i)
-          : (Number.isInteger(msg.correct) ? msg.correct : 0),
-        counts: (kind === 'order' || kind === 'match') ? [0] : options.map(() => 0),
+          : (kind === 'poll' || kind === 'open' ? null : (Number.isInteger(msg.correct) ? msg.correct : 0)),
+        counts: (kind === 'order' || kind === 'match' || kind === 'open') ? [0] : options.map(() => 0),
         answers: new Map(),
         revealed: false,
         seconds,
@@ -1198,6 +1204,10 @@ wss.on('connection', (ws) => {
         if (order.length !== quiz.options.length) return;
         if (order.some((n) => !Number.isInteger(n) || n < 0 || n >= quiz.options.length)) return;
         answer = order;
+        quiz.counts[0] = (quiz.counts[0] || 0) + 1;
+      } else if (quiz.kind === 'open') {
+        answer = String(msg.text || '').trim().slice(0, 200);
+        if (!answer) return;
         quiz.counts[0] = (quiz.counts[0] || 0) + 1;
       } else if (quiz.kind === 'short' || quiz.kind === 'blank') {
         answer = String(msg.text || '').trim().slice(0, 120);
@@ -1281,7 +1291,9 @@ wss.on('connection', (ws) => {
         score.name = (room.students.get(id) || {}).name || score.name;
         room.scores.set(id, score);
         const student = room.students.get(id);
-        if (student && isCorrect) student.points = (student.points || 0) + (quiz.points || 2);
+        // الاستفتاء والسؤال المفتوح مالهمش نقاط إجابة صح
+        const earnsPoints = isCorrect && quiz.kind !== 'poll' && quiz.kind !== 'open';
+        if (student && earnsPoints) student.points = (student.points || 0) + (quiz.points || 2);
       }
 
       // نضيف السؤال لسجل الحصة

@@ -257,7 +257,7 @@ const board = new Board(document.getElementById('board'), {
   onStrokeReplace: (id, points) => send({ type: 'stroke-replace', id, points }),
   onItemAdd: (item) => send({ type: 'item-add', item }),
   onItemDelete: (id) => send({ type: 'item-delete', id }),
-  onCursor: (x, y) => send({ type: 'cursor', x, y })
+  onCursor: (x, y, laser) => send({ type: 'cursor', x, y, laser: Boolean(laser) })
 });
 
 // أدوات الطالب: قلم، ممحاة، نص، وتراجع عن آخر خط رسمه
@@ -442,7 +442,7 @@ function renderQuiz() {
     return;
   }
 
-  if (currentQuiz.kind === 'short' || currentQuiz.kind === 'blank') {
+  if (currentQuiz.kind === 'short' || currentQuiz.kind === 'blank' || currentQuiz.kind === 'open') {
     shortBox.hidden = false;
     const answered = myAnswer !== null && myAnswer !== undefined;
     shortInput.disabled = answered || currentQuiz.revealed;
@@ -493,6 +493,11 @@ function renderQuiz() {
     if (myAnswer === null) {
       quizFeedback.className = 'notice info';
       quizFeedback.textContent = 'لم تجب على هذا السؤال. الإجابة الصحيحة مميزة بالأخضر.';
+    } else if (currentQuiz.kind === 'poll' || currentQuiz.kind === 'open') {
+      quizFeedback.className = 'notice ok';
+      quizFeedback.textContent = currentQuiz.kind === 'open'
+        ? 'شكرًا لمشاركتك. المعلم هيشوف إجابتك.'
+        : 'شكرًا لمشاركتك في الاستفتاء.';
     } else if (currentQuiz.kind === 'order' || currentQuiz.kind === 'match') {
       const right = Array.isArray(myAnswer) && myAnswer.every((value, index) => value === index);
       quizFeedback.className = right ? 'notice ok' : 'notice error';
@@ -783,7 +788,7 @@ function connect() {
         break;
 
       case 'item-delete': board.removeItem(msg.id); break;
-      case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y); break;
+      case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y, msg.laser); break;
       case 'spotlight':
         board.setSpotlight({ on: msg.on, x: msg.x, y: msg.y, radius: msg.radius });
         break;

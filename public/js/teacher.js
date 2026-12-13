@@ -39,8 +39,8 @@ const board = new Board(document.getElementById('board'), {
   onStrokeEnd: (id) => send({ type: 'draw-end', id }),
   onItemAdd: (item) => send({ type: 'item-add', item }),
   onItemDelete: (id) => send({ type: 'item-delete', id }),
-  onCursor: (x, y) => {
-    send({ type: 'cursor', x, y });
+  onCursor: (x, y, laser) => {
+    send({ type: 'cursor', x, y, laser: Boolean(laser) });
     // لو التظليل شغال، بنبعت مكان الدايرة للطلاب (مش مع كل حركة، كل ~١٥٠ مللي)
     if (board.spotlight && board.spotlight.on) {
       const now = Date.now();
@@ -277,7 +277,7 @@ const shortAnswer = document.getElementById('shortAnswer');
 
 quizKind.addEventListener('change', () => {
   const kind = quizKind.value;
-  const shortLike = kind === 'short' || kind === 'blank';
+  const shortLike = kind === 'short' || kind === 'blank' || kind === 'open';
   optionsWrap.hidden = shortLike;
   shortWrap.hidden = !shortLike;
   // صح وغلط: الخيارات ثابتة على السيرفر
@@ -367,7 +367,11 @@ function readQuizForm() {
   let options = [];
   let correct = 0;
 
-  if (kind === 'short' || kind === 'blank') {
+  if (kind === 'open') {
+    // سؤال مفتوح: مفيش خيارات ولا إجابة صح
+    options = [];
+    correct = 0;
+  } else if (kind === 'short' || kind === 'blank') {
     const answer = shortAnswer.value.trim();
     if (!answer) { alert('اكتب الإجابة الصحيحة.'); return null; }
     options = [answer];
@@ -1889,6 +1893,33 @@ function renderDetail(detail) {
   exportBtn.hidden = false;
 }
 
+// سحابة كلمات: بنعدّ تكرار الكلمات في إجابات السؤال المفتوح
+function renderWordCloud(detail) {
+  const box = document.getElementById('wordCloud');
+  if (!box) return;
+  const texts = (detail || []).map((row) => row.text).filter((text) => typeof text === 'string' && text.trim());
+  if (texts.length < 2) { box.innerHTML = ''; return; }
+  const stop = new Set(['في', 'من', 'على', 'عن', 'اللي', 'هو', 'هي', 'أن', 'إن', 'ما', 'لا', 'و', 'أو', 'the', 'a', 'is']);
+  const counts = new Map();
+  texts.forEach((text) => {
+    String(text).split(/[\s،,.!?؛:]+/).forEach((word) => {
+      const clean = word.trim();
+      if (!clean || clean.length < 2 || stop.has(clean)) return;
+      counts.set(clean, (counts.get(clean) || 0) + 1);
+    });
+  });
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
+  if (!top.length) { box.innerHTML = ''; return; }
+  const max = top[0][1];
+  box.innerHTML = '<h3 style="margin:0 0 8px;font-size:16px">سحابة كلمات الإجابات</h3>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
+    top.map(([word, count]) => {
+      const size = 13 + Math.round((count / max) * 12);
+      return '<span style="font-size:' + size + 'px;background:#dbeafe;color:#1e3a8a;border-radius:8px;padding:2px 8px">' +
+        escapeHtml(word) + '</span>';
+    }).join('') + '</div>';
+}
+
 // لوحة المتصدرين: أعلى الطلاب في عدد الإجابات الصح
 function renderLeaderboard(list) {
   const box = document.getElementById('leaderBox');
@@ -2593,7 +2624,7 @@ function connect() {
         renderPageLabel();
         break;
       case 'chat': renderChat(msg); break;
-      case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y); break;
+      case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y, msg.laser); break;
       case 'spotlight':
         board.setSpotlight({ on: msg.on, x: msg.x, y: msg.y, radius: msg.radius });
         break;
@@ -2655,7 +2686,7 @@ function connect() {
       case 'quiz-counts':
         renderResults(msg.counts, msg.answered, false, null);
         if (msg.leaderboard) { lastBoard = msg.leaderboard; renderReport(msg.leaderboard, msg.history); }
-        if (msg.detail) { lastDetail = msg.detail; renderDetail(msg.detail); }
+        if (msg.detail) { lastDetail = msg.detail; renderDetail(msg.detail); renderWordCloud(msg.detail); }
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
         if (msg.history) renderHistory(msg.history);
         break;

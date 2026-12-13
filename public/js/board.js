@@ -200,7 +200,13 @@ class Board {
     canvas.addEventListener('pointermove', (event) => {
       const point = this.toPoint(event);
       this.lastPoint = point;
-      this.onCursor(point[0], point[1]);
+      this.onCursor(point[0], point[1], this.tool === 'laser');
+      // مؤشر الليزر: نقطة حمراء كبيرة بتتحرك مع الإصبع من غير ما ترسم
+      if (this.tool === 'laser') {
+        this.laser = { x: point[0], y: point[1] };
+        this.redraw();
+        return;
+      }
       // التظليل بيمشي مع المؤشر
       if (this.spotlight && this.spotlight.on && !this.drawing) {
         this.spotlight.x = point[0];
@@ -581,13 +587,29 @@ class Board {
       ctx.save();
       ctx.beginPath();
       ctx.fillStyle = '#dc2626';
-      ctx.arc(cursor.x * this.width, cursor.y * this.height, 5, 0, Math.PI * 2);
+      ctx.arc(cursor.x * this.width, cursor.y * this.height, cursor.laser ? 12 : 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#111827';
       ctx.font = '11px "Segoe UI", "Tahoma", sans-serif';
       ctx.fillText(cursor.name, cursor.x * this.width + 8, cursor.y * this.height - 8);
       ctx.restore();
     }
+  }
+
+  // نقطة الليزر: دايرة حمراء شفافة حوالين مكان المؤشر
+  drawLaser() {
+    if (!this.laser) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.85)';
+    ctx.arc(this.laser.x * this.width, this.laser.y * this.height, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.25)';
+    ctx.arc(this.laser.x * this.width, this.laser.y * this.height, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   // تظليل جزء من السبورة: نعتّم كل حاجة ما عدا دايرة حوالين مؤشر المعلم
@@ -753,6 +775,7 @@ class Board {
     }
     this.drawSelectionFrame();
     this.drawCursors();
+    this.drawLaser();
     this.drawSelectionPreview();
     this.drawSpotlight();
   }
@@ -834,8 +857,8 @@ class Board {
 
   // مؤشرات الآخرين بتتحرك كتير: مش بنعيد رسم السبورة كلها مع كل حركة،
   // بنجمعهم ونرسم مرة واحدة كل ~٨٠ مللي (توفير كبير على الهواتف الضعيفة)
-  setRemoteCursor(name, x, y) {
-    this.remoteCursors.set(name, { name, x, y });
+  setRemoteCursor(name, x, y, laser) {
+    this.remoteCursors.set(name, { name, x, y, laser: Boolean(laser) });
     if (this.cursorRedrawTimer) return;
     this.cursorRedrawTimer = setTimeout(() => {
       this.cursorRedrawTimer = null;
