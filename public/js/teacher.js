@@ -4555,8 +4555,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // على الموبايل بنوّدي السبورة لقدام الشاشة بعد ما الكروت تختفي
     if (window.matchMedia('(max-width: 700px)').matches) {
       setTimeout(() => {
-        const canvas = document.getElementById('board');
-        if (canvas) canvas.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        // بنوقف عند كارت أدوات الرسم: القلم والألوان يبقوا تحت الشريط العلوي
+        // على طول، والسبورة تحته — ومفيش أي سطر مقصوص من الكروت اللي فوق.
+        const target = document.getElementById('drawToolsCard') || document.getElementById('board');
+        if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' });
       }, 300);
     }
     window.__lessonStartedAt = lastStartAt;   // بنحسب منه مدة الحصة في ورقة الملخص

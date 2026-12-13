@@ -820,3 +820,9 @@ body.lesson-live #startLessonBtn { min-height: 44px; font-size: 15px; }
   body.lesson-live #shareBox { display: none; }
   body.lesson-live #announceCard { display: none; }
 }
+
+/* السبورة بتوقف تحت الشريط العلوي بالظبط وقت السكرول التلقائي */
+#board { scroll-margin-top: calc(var(--topbar-h, 62px) + 10px); }
+
+/* كارت أدوات الرسم بيوقف تحت الشريط العلوي بالظبط وقت السكرول التلقائي */
+#drawToolsCard { scroll-margin-top: calc(var(--topbar-h, 62px) + 6px); }
