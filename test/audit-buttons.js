@@ -47,7 +47,15 @@ async function openPage(browser, url, pageName, panel) {
   });
   // كل تحميل بيبدأ نضيف + بنسجّل كل فعل حقيقي (تحميل ملف، طباعة، نسخ، رسالة للسيرفر، فتح صفحة)
   await page.evaluateOnNewDocument(() => {
-    try { localStorage.clear(); sessionStorage.clear(); } catch (e) { /* تجاهل */ }
+    // بنمسح بس اللغة والوضع الليلي عشان المراجعة تبدأ من الحالة الافتراضية،
+    // وبنسيب معرّف الجهاز بتاع المعلم عشان إعادة التحميل تتحسب نفس الجهاز مش معلم تاني
+    try {
+      localStorage.removeItem('uiLang');
+      localStorage.removeItem('uiTheme');
+      localStorage.removeItem('lang');
+      localStorage.removeItem('theme');
+      sessionStorage.clear();
+    } catch (e) { /* تجاهل */ }
     window.__acts = [];
     const rec = (name, extra) => {
       try { window.__acts.push(name + (extra ? ':' + String(extra).slice(0, 40) : '')); } catch (e) { /* تجاهل */ }
@@ -163,8 +171,8 @@ async function openPage(browser, url, pageName, panel) {
             return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05;
           });
         const el = want.id
-          ? list.find((e) => e.id === want.id && (e.innerText || e.value || '').trim().slice(0, 70) === want.text)
-          : list.find((e) => (e.innerText || e.value || '').trim().slice(0, 70) === want.text);
+          ? list.find((e) => e.id === want.id && (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 70) === want.text)
+          : list.find((e) => (e.innerText || e.value || e.getAttribute('aria-label') || '').trim().slice(0, 70) === want.text);
         if (!el) return null;
         el.scrollIntoView({ block: 'center' });
         const r = el.getBoundingClientRect();
