@@ -70,7 +70,7 @@ const board = new Board(document.getElementById('board'), {
   onSelect: (dataUrl) => {
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = 'جزء-من-السبورة-' + code + '.png';
+    link.download = 'saboora-board-part-' + code + '.png';
     link.click();
   }
 });
@@ -146,7 +146,7 @@ document.getElementById('redoBtn').addEventListener('click', () => send({ type: 
 document.getElementById('savePngBtn').addEventListener('click', () => {
   const link = document.createElement('a');
   link.href = board.toPng();
-  link.download = 'السبورة-' + code + '.png';
+  link.download = 'saboora-board-' + code + '.png';
   link.click();
 });
 
@@ -1773,7 +1773,7 @@ document.getElementById('exportExcel').addEventListener('click', () => {
   const blob = new Blob(['\uFEFF' + xml], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = 'سبورة-كل-الأوراق-' + code + '.xls';
+  link.download = 'saboora-all-pages-' + code + '.xls';
   link.click();
   URL.revokeObjectURL(link.href);
 });
@@ -4200,7 +4200,7 @@ async function downloadAllPages() {
     await new Promise((resolve) => setTimeout(resolve, 120));
     const link = document.createElement('a');
     link.href = board.toPng();
-    link.download = 'السبورة-' + code + '-صفحة' + (i + 1) + '.png';
+    link.download = 'saboora-board-' + code + '-page' + (i + 1) + '.png';
     link.click();
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
@@ -4323,7 +4323,7 @@ function sessionReportPng() {
   });
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
-  link.download = 'تقرير-الحصة-' + code + '.png';
+  link.download = 'saboora-report-' + code + '.png';
   link.click();
   showStatus('تقرير الحصة اتحمّل كصورة.');
 }
@@ -4353,7 +4353,7 @@ function shareCardPng() {
   ctx.fillText('سبورة على الإنترنت', 500, 550);
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
-  link.download = 'بطاقة-الحصة-' + code + '.png';
+  link.download = 'saboora-card-' + code + '.png';
   link.click();
   showStatus('بطاقة المشاركة اتحمّلت.');
 }
@@ -4452,7 +4452,7 @@ function bindExtraTools() {
       const blob = new Blob([boardToSvg()], { type: 'image/svg+xml;charset=utf-8' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = 'السبورة-' + code + '.svg';
+      link.download = 'saboora-board-' + code + '.svg';
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 4000);
       showStatus('السبورة اتحمّلت SVG.');
@@ -4590,7 +4590,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = 'نسخة-احتياطية-' + code + '.json';
+        link.download = 'saboora-backup-' + code + '.json';
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 4000);
         showStatus('النسخة الاحتياطية اتحمّلت.');

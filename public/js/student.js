@@ -606,7 +606,7 @@ document.getElementById('fullscreenBtn').addEventListener('click', async () => {
 document.getElementById('downloadBoard').addEventListener('click', () => {
   const link = document.createElement('a');
   link.href = board.toPng();
-  link.download = 'السبورة-' + code + '.png';
+  link.download = 'saboora-board-' + code + '.png';
   link.click();
 });
 
