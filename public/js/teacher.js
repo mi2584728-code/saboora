@@ -2149,7 +2149,7 @@ document.getElementById('exportBank').addEventListener('click', () => {
   const blob = new Blob([data], { type: 'application/json;charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = 'بنك-الأسئلة.json';
+  link.download = 'saboora-question-bank.json';
   link.click();
   URL.revokeObjectURL(link.href);
 });
@@ -2321,7 +2321,7 @@ document.getElementById('exportBank').addEventListener('click', () => {
   const blob = new Blob([data], { type: 'application/json;charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = 'بنك-الأسئلة.json';
+  link.download = 'saboora-question-bank.json';
   link.click();
   URL.revokeObjectURL(link.href);
 });
@@ -2588,7 +2588,7 @@ document.getElementById('exportQuiz').addEventListener('click', () => {
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = 'نتائج-الكويز-' + code + '.csv';
+  link.download = 'saboora-quiz-' + code + '.csv';
   link.click();
   URL.revokeObjectURL(link.href);
 });
@@ -3076,7 +3076,7 @@ document.getElementById('exportCsv').addEventListener('click', () => {
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = 'الحضور-' + code + '.csv';
+  link.download = 'saboora-attendance-' + code + '.csv';
   link.click();
   URL.revokeObjectURL(link.href);
 });
@@ -3154,14 +3154,20 @@ async function offerTo(studentId) {
 }
 
 async function startShare() {
+  const isPhone = window.matchMedia('(max-width: 700px)').matches;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-    showStatus('المتصفح ده مش بيدعم مشاركة الشاشة.');
+    // على الموبايل مفيش مشاركة شاشة أصلًا، فبنقول للمعلم البديل بدل رسالة مبهمة
+    showStatus(isPhone
+      ? 'مشاركة الشاشة مش متاحة على الموبايل. ارفع صورة أو ملف على السبورة بدل منها.'
+      : 'المتصفح ده مش بيدعم مشاركة الشاشة. جرّب كروم على لابتوب.');
     return;
   }
   try {
     shareStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
   } catch (err) {
-    showStatus('مشاركة الشاشة اتلغت.');
+    showStatus(err && err.name === 'NotAllowedError'
+      ? 'مشاركة الشاشة اتلغت.'
+      : (isPhone ? 'المتصفح على الموبايل مش سامح بمشاركة الشاشة. ارفع صورة أو ملف على السبورة بدل منها.' : 'مشاركة الشاشة مش شغالة على المتصفح ده. جرّب كروم على لابتوب.'));
     return;
   }
   // لو المعلم قفل المشاركة من شريط المتصفح
@@ -3402,7 +3408,7 @@ function connect() {
         const blob = new Blob([JSON.stringify(msg.data, null, 2)], { type: 'application/json;charset=utf-8' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = 'غرفة-' + code + '.json';
+        link.download = 'saboora-room-' + code + '.json';
         link.click();
         URL.revokeObjectURL(link.href);
         showStatus('تم تصدير بيانات الغرفة.');
@@ -4096,7 +4102,7 @@ function downloadAttendanceCsv() {
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = 'حضور-' + code + '.csv';
+  link.download = 'saboora-attendance-' + code + '.csv';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 4000);
   showStatus('كشف الحضور اتحمّل CSV.');
