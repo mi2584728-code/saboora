@@ -50,7 +50,7 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
     const rows = [...document.querySelectorAll('#attendanceList .attendee')];
     return rows.map((r) => r.textContent).join(' | ');
   });
-  check('الطالب خد ٥ نقاط على السؤال', /5 نقطة|٥ نقطة/.test(pts), pts.slice(0, 120));
+  check('الطالب اللي جاوب صح خد نقاط السؤال (٥ على الأقل)', /(5|6|7) نقطة/.test(pts) && /0 نقطة/.test(pts), pts.slice(0, 120));
 
   // ٢) إخفاء الأسماء
   await t.evaluate(() => document.getElementById('hideNames').click());
