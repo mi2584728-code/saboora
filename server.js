@@ -749,6 +749,16 @@ function logEvent(room, text) {
   if (room.events.length > 50) room.events.shift();
 }
 
+// أسماء الطلاب المتصلين اللي لسه ما جاوبوش السؤال الحالي
+function notAnsweredYet(room) {
+  const quiz = room.quiz;
+  if (!quiz) return [];
+  return [...room.students.values()]
+    .filter((s) => s.connected && !quiz.answers.has(s.id))
+    .map((s) => s.name)
+    .slice(0, 40);
+}
+
 function broadcastPresence(room) {
   send(room.teacher, { type: 'presence', students: studentList(room) });
 }
@@ -1979,7 +1989,7 @@ wss.on('connection', (ws) => {
       } else {
         broadcast(room, baseMessage);
       }
-      send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: 0, classSize: room.students.size });
+      send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: 0, classSize: room.students.size, waiting: notAnsweredYet(room) });
       return;
     }
 
@@ -1987,7 +1997,7 @@ wss.on('connection', (ws) => {
     if (msg.type === 'quiz-lock' && ws.role === 'teacher' && room.quiz) {
       room.quiz.locked = Boolean(msg.locked);
       broadcast(room, { type: 'quiz-lock', locked: room.quiz.locked });
-      send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: room.quiz.answers.size, classSize: room.students.size });
+      send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: room.quiz.answers.size, classSize: room.students.size, waiting: notAnsweredYet(room) });
       return;
     }
 
@@ -2050,6 +2060,8 @@ wss.on('connection', (ws) => {
         type: 'quiz-counts',
         counts: quiz.counts,
         answered: quiz.answers.size,
+        classSize: room.students.size,
+        waiting: notAnsweredYet(room),
         detail: quizDetail(room, quiz)
       });
       return;

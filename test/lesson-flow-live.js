@@ -88,6 +88,11 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
   await sleep(700);
   await shot(s, '05-quiz-student');
 
+  // مين لسه ما جاوبش (قبل ما الطالب يجاوب)
+  await sleep(800);
+  const waiting = await t.$eval('#waitingLine', (e) => ({ hidden: e.hidden, text: e.textContent })).catch(() => null);
+  log('المعلم شاف مين لسه ما جاوبش', Boolean(waiting) && !waiting.hidden && /سارة/.test(waiting.text), waiting ? (waiting.hidden ? 'مخفي' : waiting.text) : 'مفيش عنصر');
+
   // الطالب يجاوب
   let answered = false;
   if (qShown) {

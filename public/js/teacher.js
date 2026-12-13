@@ -2823,6 +2823,16 @@ function renderAttendance() {
     });
 }
 
+// أسماء الطلاب المتصلين اللي لسه ما جاوبوش السؤال — عشان المعلم يعرف يستنى مين
+function renderWaiting(names) {
+  const box = document.getElementById('waitingLine');
+  if (!box) return;
+  const list = Array.isArray(names) ? names.filter(Boolean) : [];
+  if (!list.length) { box.hidden = true; box.textContent = ''; return; }
+  box.hidden = false;
+  box.textContent = 'لسه ما جاوبوش (' + list.length + '): ' + list.join('، ');
+}
+
 // ارتفاع الشريط العلوي بيتغيّر مع حجم الشاشة، وشريط الإشارات بيلزق تحته بالظبط
 function syncTopbarHeight() {
   const topbar = document.querySelector('.topbar');
@@ -3547,6 +3557,7 @@ function connect() {
         break;
 
       case 'quiz-counts':
+        renderWaiting(msg.waiting);
         renderResults(msg.counts, msg.answered, false, null);
         if (msg.teamRound) renderTeamScores(msg.teamRound);
         renderLastThree(msg.history);
