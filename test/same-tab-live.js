@@ -57,7 +57,13 @@ const screenState = (page) => page.evaluate(() => {
   // يرجع الفصل للتاب ده
   if (stA.retry) {
     await clickReal(a, '#joinRetry');
-    const back = await a.waitForFunction(() => { const o = document.getElementById('waitingOverlay'); return !o || o.hidden; }, { timeout: 45000 }).then(() => true).catch(() => false);
+    // الريفريش بيهدّ الـ execution context، فمينفعش waitForFunction — بنسأل الشاشة في لوب
+    let back = false;
+    for (let i = 0; i < 40; i += 1) {
+      await sleep(1000);
+      back = await a.evaluate(() => { const o = document.getElementById('waitingOverlay'); return !o || o.hidden; }).catch(() => false);
+      if (back) break;
+    }
     await sleep(1500);
     const stB = await screenState(bTab);
     const stA2 = await screenState(a);
