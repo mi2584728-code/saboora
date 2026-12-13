@@ -289,9 +289,12 @@ function renderHomeworkList() {
     label.className = 'check';
     const box2 = document.createElement('input');
     box2.type = 'checkbox';
-    box2.checked = localStorage.getItem('hwDone:' + item.text) === '1';
+    box2.checked = isHomeworkDone(item.text);
     box2.addEventListener('change', () => {
-      localStorage.setItem('hwDone:' + item.text, box2.checked ? '1' : '0');
+      setHomeworkDone(item.text, box2.checked);
+      const cardBox = document.getElementById('homeworkDone');
+      const cardText = document.getElementById('homeworkText');
+      if (cardBox && cardText && cardText.textContent.trim() === item.text) cardBox.checked = box2.checked;
     });
     const text = document.createElement('span');
     const date = new Date(item.at).toLocaleDateString('ar-EG');
@@ -304,6 +307,19 @@ function renderHomeworkList() {
 }
 
 // واجب الحصة: بيظهر في كارت فوق التبويبات
+// «الواجب خلص» مفتاح واحد لكل الشاشات: الكارت وقائمة الواجبات.
+// قبل كده الكارت كان بيكتب في homeworkDone: والقائمة في hwDone: فالتشيك في مكان
+// ماكانش بيبان في التاني.
+function isHomeworkDone(text) {
+  const now = localStorage.getItem('homeworkDone:' + text);
+  if (now !== null) return now === '1';
+  return localStorage.getItem('hwDone:' + text) === '1'; // ترحيل العلامات القديمة
+}
+function setHomeworkDone(text, done) {
+  localStorage.setItem('homeworkDone:' + text, done ? '1' : '0');
+  localStorage.removeItem('hwDone:' + text);
+}
+
 function showHomework(text) {
   const card = document.getElementById('homeworkCard');
   const box = document.getElementById('homeworkText');
@@ -312,10 +328,11 @@ function showHomework(text) {
   card.hidden = false;
   saveHomeworkToList(text, code);
   // علامة «خلصت» محفوظة على جهاز الطالب
-  const done = localStorage.getItem('homeworkDone:' + text) === '1';
+  const done = isHomeworkDone(text);
   document.getElementById('homeworkDone').checked = done;
   document.getElementById('homeworkDone').onchange = (event) => {
-    localStorage.setItem('homeworkDone:' + text, event.target.checked ? '1' : '0');
+    setHomeworkDone(text, event.target.checked);
+    renderHomeworkList(); // العلامة في القائمة تتحدّث في نفس اللحظة
     // بنبلّغ المعلم كمان، مش بنحفظها على الجهاز بس
     send({ type: 'homework-done', done: event.target.checked, text });
   };
