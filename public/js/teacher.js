@@ -1136,7 +1136,7 @@ document.getElementById('compareBoardCopy').addEventListener('click', () => {
   const same = [...newKeys].filter((k) => oldKeys.has(k)).length;
   if (box) {
     box.innerHTML = '<strong>مقارنة بـ«' + escapeHtml(last.name) + '»:</strong><br>' +
-      'عناصر جديدة: ' + added + ' · اتشالت: ' + removed + ' · زي ما هي: ' + same +
+      'عناصر جديدة: ' + arDigits(added) + ' · اتشالت: ' + arDigits(removed) + ' · زي ما هي: ' + arDigits(same) +
       '<br><span class="small">الإجمالي دلوقتي: ' + (board.items || []).length + ' — في النسخة: ' + (last.items || []).length + '</span>';
   }
   showStatus('قارنّا السبورة الحالية بنسخة «' + last.name + '».');
@@ -1416,7 +1416,7 @@ function renderDrawers() {
   const line = document.getElementById('drawersLine');
   if (!line) return;
   const count = studentAuthors().size;
-  line.textContent = count ? ('طلاب رسموا: ' + count) : '';
+  line.textContent = count ? ('طلاب رسموا: ' + arDigits(count)) : '';
 }
 
 document.getElementById('hideStudentInk').addEventListener('click', (event) => {
@@ -1438,7 +1438,7 @@ function describeBoard() {
   const total = items.length;
   box.textContent = total === 0
     ? 'السبورة فاضلة.'
-    : 'السبورة فيها ' + total + ' عنصر: ' + lines + ' رسم و' + texts + ' نص.';
+    : 'السبورة فيها ' + arDigits(total) + ' عنصر: ' + arDigits(lines) + ' رسم و' + arDigits(texts) + ' نص.';
 }
 
 function scheduleDescribe() {
@@ -1521,8 +1521,8 @@ document.getElementById('lessonDone').addEventListener('click', () => {
     if (!box.textContent.trim()) {
       box.innerHTML = '<h3 style="margin:0 0 8px;font-size:16px">تقرير الحصة</h3>' +
         '<p class="small">الطلاب: ' + toArabicDigits(students.length) + ' — ' +
-        'حاضر: ' + students.filter((s) => s.manual !== 'absent').length + ' — ' +
-        'غايب: ' + students.filter((s) => s.manual === 'absent').length + '</p>' +
+        'حاضر: ' + arDigits(students.filter((s) => s.manual !== 'absent').length) + ' — ' +
+        'غايب: ' + arDigits(students.filter((s) => s.manual === 'absent').length) + '</p>' +
         '<p class="small">مفيش أسئلة كويز في الحصة دي.</p>';
     }
     box.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1661,8 +1661,8 @@ function buildWeeklySummary() {
     totalQuestions,
     accuracy,
     text: 'ملخص آخر ٧ أيام: ' + toArabicDigits(list.length) + ' حصة، ' + toArabicDigits(names.size) + ' طالب مختلف، ' +
-      'متوسط ' + avgStudents + ' طالب في الحصة، ' + totalQuestions + ' سؤال، ' +
-      'ونسبة الإجابات الصح ' + accuracy + '٪.'
+      'متوسط ' + arCount(avgStudents, AR_FORMS.students) + ' في الحصة، ' + arCount(totalQuestions, AR_FORMS.questions) + '، ' +
+      'ونسبة الإجابات الصح ' + arDigits(accuracy) + '٪.'
   };
 }
 
@@ -1875,7 +1875,7 @@ function renderTasksProgress(tasks) {
   if (!box) return;
   if (!roomTasks.length) { box.textContent = ''; return; }
   const done = roomTasks.filter((t) => t.done).length;
-  box.textContent = 'تم ' + done + ' من ' + roomTasks.length + ' مهمة.';
+  box.textContent = 'تم ' + arDigits(done) + ' من ' + arCount(roomTasks.length, AR_FORMS.tasks) + '.';
 }
 
 document.getElementById('saveTasks').addEventListener('click', () => {
@@ -1921,9 +1921,9 @@ function renderCoverage(data) {
   if (!box) return;
   const doneTasks = (data.tasks || []).filter((t) => t.done).length;
   const lines = [
-    'صفحات السبورة: ' + data.pages + ' (آخر صفحة: ' + data.currentPage + ') — رسم: ' + data.strokes,
+    'صفحات السبورة: ' + arDigits(data.pages) + ' (آخر صفحة: ' + arDigits(data.currentPage) + ') — رسم: ' + arDigits(data.strokes),
     'أسئلة اتشرحت: ' + (data.quizzes || []).length + ((data.quizzes || []).length ? ' (' + data.quizzes.map((q) => q.text).slice(-3).join(' / ') + ')' : ''),
-    'مهام الحصة: ' + doneTasks + ' من ' + (data.tasks || []).length,
+    'مهام الحصة: ' + arDigits(doneTasks) + ' من ' + arDigits((data.tasks || []).length),
     data.homework ? 'الواجب: ' + data.homework : 'الواجب: مفيش',
     data.summary && data.summary.length ? 'الملخص: ' + data.summary.join(' · ') : ''
   ].filter(Boolean);
@@ -2099,7 +2099,7 @@ function renderTask(msg) {
     const left = Math.max(0, Math.round((msg.endsAt - Date.now()) / 1000));
     const m = Math.floor(left / 60);
     const s = left % 60;
-    box.textContent = 'مهمة: ' + msg.text + ' — باقي ' + m + ':' + String(s).padStart(2, '0');
+    box.textContent = 'مهمة: ' + msg.text + ' — باقي ' + arDigits(m) + ':' + arDigits(String(s).padStart(2, '0'));
     if (left <= 0) {
       clearInterval(taskTimerHandle);
       taskTimerHandle = null;
@@ -2525,7 +2525,7 @@ function startTimer(endsAt) {
 
   const tick = () => {
     const left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
-    line.textContent = 'الوقت المتبقي: ' + left + ' ثانية';
+    line.textContent = 'الوقت المتبقي: ' + arCount(left, AR_FORMS.seconds);
     showBigTimer(left);   // نفس الرقم بس كبير في وسط الشاشة
     if (left === 0) {
       clearInterval(quizTimer);
@@ -2560,7 +2560,7 @@ function renderLastThree(history) {
   if (!last.length) { box.hidden = true; box.textContent = ''; return; }
   const avg = Math.round(last.reduce((sum, q) => sum + (q.correctCount / Math.max(1, q.answered)) * 100, 0) / last.length);
   box.hidden = false;
-  box.textContent = 'نسبة الفهم في آخر ' + last.length + ' سؤال: ' + avg + '٪' +
+  box.textContent = 'نسبة الفهم في آخر ' + arCount(last.length, AR_FORMS.questions) + ': ' + arDigits(avg) + '٪' +
     (avg < 50 ? ' — الفصل محتاج إعادة شرح.' : avg < 75 ? ' — كويس، بس فيه نقطة محتاجة توضيح.' : ' — الفصل ماشي معاك.');
 }
 
@@ -2660,7 +2660,7 @@ function renderReport(scores, history) {
   // بند ٤٨٩: مين شارك النهاردة
   const participated = (lastParticipation || []).filter((p) => p.participated).length;
   const participationLine = lastParticipation.length
-    ? '<p class="small">شارك النهاردة: ' + participated + ' من ' + lastParticipation.length + ' طالب.</p>'
+    ? '<p class="small">شارك النهاردة: ' + arDigits(participated) + ' من ' + arCount(lastParticipation.length, AR_FORMS.students) + '.</p>'
     : '';
   let html = '<h3 style="margin:0 0 8px;font-size:16px">تقرير الحصة</h3>' + participationLine;
   if (rows.length) {
@@ -2694,7 +2694,7 @@ function renderHistory(list) {
     list.map((q) => {
       const percent = q.answered ? Math.round((q.correctCount / q.answered) * 100) : 0;
       return '<div class="attendee"><span>' + escapeHtml(q.text) + '</span>' +
-        '<span class="small">' + percent + '٪ صح (' + q.answered + ' إجابة)</span></div>';
+        '<span class="small">' + arDigits(percent) + '٪ صح (' + arCount(q.answered, AR_FORMS.answers) + ')</span></div>';
     }).join('');
 }
 
@@ -2738,7 +2738,7 @@ function renderResults(counts, totalAnswered, revealed, correct) {
     label.className = 'bar-label';
     const isCorrect = revealed && correct === index;
     label.innerHTML = '<span>' + escapeHtml(labels[index] || ('خيار ' + (index + 1))) +
-      (isCorrect ? ' (الإجابة الصحيحة)' : '') + '</span><span>' + count + '</span>';
+      (isCorrect ? ' (الإجابة الصحيحة)' : '') + '</span><span>' + arDigits(count) + '</span>';
 
     const track = document.createElement('div');
     track.className = 'bar-track';
@@ -2754,7 +2754,7 @@ function renderResults(counts, totalAnswered, revealed, correct) {
 
   answeredLine.textContent = totalAnswered === 0
     ? 'لم يجب أحد بعد.'
-    : 'أجاب ' + totalAnswered + ' من ' + students.filter((s) => s.connected).length + ' طالبًا متصلًا.';
+    : 'أجاب ' + arDigits(totalAnswered) + ' من ' + arDigits(students.filter((s) => s.connected).length) + ' طالبًا متصلًا.';
 }
 
 // ---------- الحضور ----------
@@ -2781,8 +2781,8 @@ function renderAttendance() {
   if (compareBox) {
     if (stats.sessions) {
       compareBox.hidden = false;
-      compareBox.textContent = 'مقارنة: متوسط حضور آخر ' + stats.sessions + ' حصة ' + stats.average +
-        ' طالب — النهاردة ' + students.length + ' طالب.';
+      compareBox.textContent = 'مقارنة: متوسط حضور آخر ' + arCount(stats.sessions, AR_FORMS.lessons) + ' ' + arDigits(stats.average) +
+        ' طالب — النهاردة ' + arCount(students.length, AR_FORMS.students) + '.';
     } else {
       compareBox.hidden = true;
     }
@@ -2832,7 +2832,7 @@ function renderAttendance() {
       const lastBehavior = behavior.length ? behavior[behavior.length - 1] : null;
       right.textContent = time + leave +
         (student.manual === 'absent' ? ' — غايب' : student.manual === 'present' ? ' — حاضر' : '') +
-        ' — ' + points + ' نقطة' +
+        ' — ' + arCount(points, AR_FORMS.points) +
         (stats.sessions ? ' · التزام ' + (stats.counts.get(student.name) || 0) + '/' + stats.sessions : '') +
         (lastBehavior ? (lastBehavior.kind === 'positive' ? ' · +' : ' · −') + (lastBehavior.note || '') : '');
 
@@ -2956,7 +2956,7 @@ function renderWaiting(names) {
   const list = Array.isArray(names) ? names.filter(Boolean) : [];
   if (!list.length) { box.hidden = true; box.textContent = ''; return; }
   box.hidden = false;
-  box.textContent = 'لسه ما جاوبوش (' + list.length + '): ' + list.join('، ');
+  box.textContent = 'لسه ما جاوبوش (' + arDigits(list.length) + '): ' + list.join('، ');
 }
 
 // ارتفاع الشريط العلوي بيتغيّر مع حجم الشاشة، وشريط الإشارات بيلزق تحته بالظبط
@@ -3188,7 +3188,7 @@ document.getElementById('showAttempts').addEventListener('click', () => {
 // طرد كل الطلاب بضغطة
 document.getElementById('kickAll').addEventListener('click', () => {
   if (!students.length) return alert('مفيش طلاب في الغرفة دلوقتي.');
-  if (!confirm('تطرد كل الطلاب (' + students.length + ') من الغرفة؟')) return;
+  if (!confirm('تطرد كل الطلاب (' + arDigits(students.length) + ') من الغرفة؟')) return;
   send({ type: 'kick-all' });
 });
 
@@ -3612,7 +3612,7 @@ function connect() {
           const pct = total ? Math.round((msg.yes / total) * 100) : 0;
           box.hidden = false;
           box.textContent = 'هل وصلت الفكرة؟ نعم: ' + (msg.yes || 0) + ' · لا: ' + (msg.no || 0) +
-            (total ? ' — نسبة الفهم ' + pct + '٪' : ' — لسه محدش جاوب');
+            (total ? ' — نسبة الفهم ' + arDigits(pct) + '٪' : ' — لسه محدش جاوب');
         }
         break;
       }
@@ -3760,12 +3760,12 @@ function connect() {
         document.getElementById('brandSaved').hidden = false;
         break;
       case 'tamper-alert':
-        showStatus('تنبيه: ' + msg.name + ' بيحاول يبعت أوامر معلم (' + msg.count + ' مرة).');
+        showStatus('تنبيه: ' + msg.name + ' بيحاول يبعت أوامر معلم (' + arCount(msg.count, { one: 'مرة واحدة', two: 'مرتين', few: 'مرات', many: 'مرة' }) + ').');
         break;
 
       case 'join-failures':
         // طالب فشل يدخل ٣ مرات: ننبّه المعلم باسمه
-        showStatus('طالب اسمه «' + msg.name + '» فشل يدخل ' + msg.count + ' مرات (' + msg.reason + ').');
+        showStatus('طالب اسمه «' + msg.name + '» فشل يدخل ' + arCount(msg.count, { one: 'مرة واحدة', two: 'مرتين', few: 'مرات', many: 'مرة' }) + ' (' + msg.reason + ').');
         break;
       case 'room-old':
         const span = msg.hours >= 1 ? arCount(msg.hours, AR_FORMS.hours) : arCount(msg.minutes, AR_FORMS.minutes);
@@ -3875,8 +3875,8 @@ function connect() {
         const pct = classSize ? Math.round((rightCount / classSize) * 100) : 0;
         if (pctBox && classSize) {
           pctBox.hidden = false;
-          pctBox.textContent = 'نسبة الفصل اللي جاوب صح: ' + pct +
-            '٪ (' + rightCount + ' من ' + classSize + ' طالب).';
+          pctBox.textContent = 'نسبة الفصل اللي جاوب صح: ' + arDigits(pct) +
+            '٪ (' + arDigits(rightCount) + ' من ' + arCount(classSize, AR_FORMS.students) + ').';
         }
 
         // بند ٤٣٤: تنبيه لو النسبة قلت عن ٥٠٪
@@ -3884,7 +3884,7 @@ function connect() {
         if (alertBox) {
           alertBox.hidden = !(classSize >= 3 && pct < 50);
           alertBox.textContent = alertBox.hidden ? '' :
-            'أقل من نص الفصل جاوب صح (' + pct + '٪). جرّب تعيد الشرح أو ابعت السؤال واجب.';
+            'أقل من نص الفصل جاوب صح (' + arDigits(pct) + '٪). جرّب تعيد الشرح أو ابعت السؤال واجب.';
         }
         // بند ٤٣٦: زرار الواجب من السؤال ده
         const hwBtn = document.getElementById('homeworkFromQuiz');
@@ -4071,9 +4071,9 @@ function renderSessionStats() {
   if (!st.studentCount && !st.questions) { box.hidden = true; return; }
   box.hidden = false;
   box.innerHTML = '<strong>إحصاءات الحصة</strong><br>' +
-    'الطلاب: ' + st.studentCount + ' · الأسئلة: ' + st.questions + ' · الإجابات: ' + st.answers +
-    (st.avgSeconds ? ' · متوسط زمن الإجابة: ' + st.avgSeconds + ' ث' : '') +
-    (st.busiest ? '<br>أكتر طالب مشارك: ' + escapeHtml(st.busiest) + ' (' + st.perStudent.find((p) => p[0] === st.busiest)[1] + ' إجابة)' : '');
+    'الطلاب: ' + arDigits(st.studentCount) + ' · الأسئلة: ' + arDigits(st.questions) + ' · الإجابات: ' + arDigits(st.answers) +
+    (st.avgSeconds ? ' · متوسط زمن الإجابة: ' + arDigits(st.avgSeconds) + ' ث' : '') +
+    (st.busiest ? '<br>أكتر طالب مشارك: ' + escapeHtml(st.busiest) + ' (' + arCount(st.perStudent.find((p) => p[0] === st.busiest)[1], AR_FORMS.answers) + ')' : '');
 }
 
 // ---------- (488) تنبيه: طالب مش شارك ولا مرة ----------
@@ -4111,7 +4111,7 @@ function countdownThenStart(seconds, done) {
   let left = seconds;
   if (!box) { done(); return; }
   box.hidden = false;
-  box.textContent = 'استعد… ' + left;
+  box.textContent = 'استعد… ' + arDigits(left);
   const timer = setInterval(() => {
     left -= 1;
     if (left <= 0) {
@@ -4410,8 +4410,8 @@ function renderSessionCompare() {
   const after = score(b);
   const diff = after - before;
   box.innerHTML = '<strong>مقارنة حصتين</strong><br>' +
-    'الحصة السابقة: ' + before + '٪ · الحصة الأخيرة: ' + after + '٪ · ' +
-    (diff === 0 ? 'زي ما هي' : (diff > 0 ? 'تحسّن ' + diff + ' نقطة' : 'نزل ' + Math.abs(diff) + ' نقطة'));
+    'الحصة السابقة: ' + arDigits(before) + '٪ · الحصة الأخيرة: ' + arDigits(after) + '٪ · ' +
+    (diff === 0 ? 'زي ما هي' : (diff > 0 ? 'تحسّن ' + arCount(diff, AR_FORMS.points) : 'نزل ' + arCount(Math.abs(diff), AR_FORMS.points)));
 }
 
 // ---------- (492) إعادة ترتيب الخيارات بالسحب قبل الإرسال ----------
@@ -4657,7 +4657,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bar.style.margin = '8px';
     bar.innerHTML = 'السيرفر اتعاد تشغيله والغرفة رجعت فاضية. لقيت نسخة محفوظة من ' +
       new Date(snap.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) +
-      ' فيها ' + snap.items.length + ' عنصر على السبورة. ' +
+      ' فيها ' + arDigits(snap.items.length) + ' عنصر على السبورة. ' +
       '<button class="btn" id="restoreSnapshotBtn" style="width:auto;margin-inline-start:8px">رجّع النسخة</button>';
     (document.querySelector('main') || document.body).prepend(bar);
 
@@ -5264,7 +5264,7 @@ document.addEventListener('DOMContentLoaded', () => {
         : lastQuizConfig;
       if (!config) { showStatus('مفيش سؤال نبعته. ابدأ سؤال الأول.'); return; }
       sendQuiz(config, wrong);
-      showStatus(next ? 'اتبعت سؤال متابعة من البنك لللي غلطوا (' + wrong.length + ').' : 'اتعاد نفس السؤال لللي غلطوا (' + wrong.length + ').');
+      showStatus(next ? 'اتبعت سؤال متابعة من البنك لللي غلطوا (' + arDigits(wrong.length) + ').' : 'اتعاد نفس السؤال لللي غلطوا (' + arDigits(wrong.length) + ').');
     });
     // بيبقى متاح بس لما يكون فيه حد غلط (نفس شرط زرار «أعد السؤال للغلطانيين»)
     const syncFollow = () => { if (retryBtn) quickFollowup.disabled = retryBtn.hidden; };

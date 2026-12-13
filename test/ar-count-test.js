@@ -24,6 +24,25 @@ const cases = [
   [1, F.answers, 'إجابة واحدة'],
   [7, F.answers, '٧ إجابات']
 ];
+// الصفر في كل عائلة: ٠ بياخد المفرد، مش الجمع
+let zeroBad = [];
+for (const [name, f] of Object.entries(F)) {
+  const got = arCount(0, f);
+  const want = f.zero || ('٠ ' + f.many);
+  if (got !== want) zeroBad.push(name + ' -> «' + got + '» متوقع «' + want + '»');
+}
+if (zeroBad.length) { console.log('FAIL صيغة الصفر: ' + zeroBad.join(' | ')); }
+else { console.log('PASS صيغة الصفر في ' + Object.keys(F).length + ' عائلة'); }
+// مفيش أرقام لاتينية في أي صيغة
+const latinBad = [];
+for (const f of Object.values(F)) {
+  for (const k of ['one', 'two', 'few', 'many', 'zero']) {
+    if (f[k] && /[0-9]/.test(f[k])) latinBad.push(k + ': ' + f[k]);
+  }
+}
+if (latinBad.length) console.log('FAIL أرقام لاتينية: ' + latinBad.join(' | '));
+else console.log('PASS مفيش أرقام لاتينية في الصيغ');
+
 let bad = 0;
 for (const [n, f, want] of cases) {
   const got = arCount(n, f);
@@ -31,4 +50,4 @@ for (const [n, f, want] of cases) {
 }
 console.log('arDigits(12) =', arDigits(12));
 console.log('SUMMARY ' + (cases.length - bad) + '/' + cases.length);
-process.exit(bad ? 1 : 0);
+process.exit(bad || zeroBad.length || latinBad.length ? 1 : 0);

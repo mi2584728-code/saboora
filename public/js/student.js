@@ -418,7 +418,7 @@ function startQuizTimer(endsAt) {
   el.hidden = false;
   const tick = () => {
     const left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
-    el.textContent = 'باقي ' + left + ' ثانية';
+    el.textContent = 'باقي ' + arCount(left, AR_FORMS.seconds);
     if (left === 0) {
       clearInterval(quizTimer);
       el.textContent = 'انتهى وقت السؤال.';
@@ -965,7 +965,7 @@ function describeStudentBoard() {
   if (!box) return;
   const items = (typeof board !== 'undefined' && Array.isArray(board.items)) ? board.items : [];
   const total = items.length;
-  box.textContent = total === 0 ? 'السبورة فاضلة.' : 'السبورة فيها ' + total + ' عنصر من رسم المعلم.';
+  box.textContent = total === 0 ? 'السبورة فاضلة.' : 'السبورة فيها ' + arDigits(total) + ' عنصر من رسم المعلم.';
 }
 setInterval(describeStudentBoard, 5000);
 setTimeout(describeStudentBoard, 2000);
@@ -1266,7 +1266,7 @@ function connect() {
       }
       case 'page':
         board.setStrokes(msg.strokes);
-        document.getElementById('boardHint').textContent = 'السبورة تظهر لك مباشرة. صفحة ' + (msg.index + 1) + ' من ' + msg.count + '.';
+        document.getElementById('boardHint').textContent = 'السبورة تظهر لك مباشرة. صفحة ' + arDigits(msg.index + 1) + ' من ' + arDigits(msg.count) + '.';
         break;
       case 'chat': renderChat(msg); break;
       case 'summary':
@@ -1364,7 +1364,7 @@ function connect() {
         myAnswer = null;
         renderQuiz();
         if (msg.stats) {
-          showStatus('ملخصك: ' + msg.stats.correct + ' صح من ' + msg.stats.answered + ' سؤال جاوبت عليهم.');
+          showStatus('ملخصك: ' + arDigits(msg.stats.correct) + ' صح من ' + arCount(msg.stats.answered, AR_FORMS.questions) + ' جاوبت عليهم.');
         }
         break;
 
@@ -1450,7 +1450,7 @@ function connect() {
         if (!list.length || !box) break;
         box.hidden = false;
         box.innerHTML = '<strong>ترتيب الفرق:</strong> ' + list.map((team, index) =>
-          (index + 1) + '. ' + team.name + ' — ' + team.totalCorrect + ' صح').join(' · ');
+          arDigits(index + 1) + '. ' + team.name + ' — ' + arDigits(team.totalCorrect) + ' صح').join(' · ');
         break;
       }
 
