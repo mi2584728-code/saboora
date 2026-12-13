@@ -143,11 +143,26 @@ function hideWaiting() {
     card.appendChild(btn);
   };
 
+  if (hint) {
+    hint.textContent = 'بندخل الفصل. أول فتح بعد فترة سكون بياخد لحد دقيقة — سيب الصفحة مفتوحة وهتدخل لوحدها.';
+  }
+
   setTimeout(() => {
     if (overlay.hidden) return;
-    if (hint) hint.textContent = 'النت بطيء شوية. لو الشاشة واقفة، اضغط «جرّب تاني».';
+    if (hint) hint.textContent = 'لسه بندخل (السيرفر بيصحى). هتدخل لوحدك أول ما يرد — أو اضغط «جرّب تاني».';
     addRetry('جرّب تاني');
   }, 12000);
+
+  const poll = setInterval(async () => {
+    if (overlay.hidden) { clearInterval(poll); return; }
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store' });
+      if (res.ok) {
+        clearInterval(poll);
+        if (!overlay.hidden) location.reload();
+      }
+    } catch { /* لسه نايم */ }
+  }, 4000);
 
   setTimeout(() => {
     if (overlay.hidden) return;
@@ -1183,7 +1198,14 @@ function connect() {
           showError('المعلم مادخّلكش الغرفة. كلّم المعلم لو ده حصل بالغلط.');
         }
         if (msg.message === 'room_not_found') {
-          showError('الكود غير صحيح أو الغرفة انتهت. رجع للصفحة الرئيسية واكتب الكود من جديد.');
+          // السيرفر المجاني بيرجع الغرف فاضية لو اتعاد تشغيله في نص الحصة.
+          // بنحاول ندخل تاني لوحدنا كل ٥ ثواني بدل ما نطرد الطالب، وبنقول له إيه اللي بيحصل.
+          showError('السيرفر اتعاد تشغيله أو الغرفة اتقفلت. بنحاول ندخّلك تاني لوحدنا — سيب الصفحة مفتوحة.');
+          clearTimeout(window.__rejoinTimer);
+          window.__rejoinTimer = setTimeout(() => {
+            errorBox.hidden = true;
+            if (socket) { try { socket.close(); } catch { /* تجاهل */ } }
+          }, 5000);
         }
         break;
     }

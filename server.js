@@ -925,7 +925,13 @@ wss.on('connection', (ws) => {
     // ---- الدخول إلى غرفة ----
     if (msg.type === 'join') {
       const code = String(msg.code || '').trim().toUpperCase();
-      const room = rooms.get(code);
+      let room = rooms.get(code);
+      // لو السيرفر المجاني اتعاد تشغيله، الغرفة بتبقى مش موجودة.
+      // المعلم يقدر يرجّعها بنفس الكود بدل ما يفتح غرفة جديدة ويكتب كود جديد على السبورة.
+      if (!room && msg.role === 'teacher' && /^[A-Z0-9]{4,8}$/.test(code) && rooms.size < 200) {
+        room = createRoom(code);
+        logEvent(room, 'الغرفة اترجعت بنفس الكود بعد إعادة تشغيل السيرفر');
+      }
       if (!room) {
         send(ws, { type: 'error', message: 'room_not_found' });
         // نسجّل المحاولة عند أي معلم موجود بنفس البادئة؟ لا يوجد معلم معروف هنا،

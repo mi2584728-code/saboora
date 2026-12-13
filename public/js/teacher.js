@@ -3200,6 +3200,8 @@ function connect() {
 
       case 'state':
         hideWaiting();
+        // لو الغرفة رجعت فاضية بعد إعادة تشغيل السيرفر، نعرض استرجاع النسخة المحفوظة
+        if (window.checkSnapshotAfterState) setTimeout(() => window.checkSnapshotAfterState(msg), 400);
         if (msg.participation) lastParticipation = msg.participation;
         if (msg.title) document.getElementById('roomTitle').value = msg.title;
         if (msg.accent) document.getElementById('roomAccent').value = msg.accent;
@@ -3574,12 +3576,29 @@ function hideWaiting() {
     card.appendChild(btn);
   };
 
+  // من أول ثانية: نقول للمعلم إن أول فتح بعد فترة سكون بياخد لحد دقيقة
+  if (hint) {
+    hint.textContent = 'بنجهّز الغرفة. أول فتح بعد فترة سكون بياخد لحد دقيقة — سيب الصفحة مفتوحة وهتدخل لوحدها.';
+  }
+
   // بعد ١٢ ثانية: زرار «جرّب تاني» + توضيح
   setTimeout(() => {
     if (overlay.hidden) return;
-    if (hint) hint.textContent = 'النت بطيء شوية. لو الشاشة واقفة، اضغط «جرّب تاني».';
+    if (hint) hint.textContent = 'لسه بنجهّز الغرفة (السيرفر بيصحى). هتدخل لوحدها أول ما يرد — أو اضغط «جرّب تاني».';
     addRetry('جرّب تاني');
   }, 12000);
+
+  // كل ٤ ثواني بنسأل السيرفر: أول ما يرد، الصفحة بتكمل لوحدها من غير ما المعلم يعمل حاجة
+  const poll = setInterval(async () => {
+    if (overlay.hidden) { clearInterval(poll); return; }
+    try {
+      const res = await fetch('/api/health', { cache: 'no-store' });
+      if (res.ok) {
+        clearInterval(poll);
+        if (!overlay.hidden) location.reload();
+      }
+    } catch { /* السيرفر لسه نايم */ }
+  }, 4000);
 
   // بعد ٣٠ ثانية: نقفل الشاشة عشان الصفحة تبقى قابلة للاستخدام، ونحط شريط تنبيه
   setTimeout(() => {
@@ -4192,3 +4211,78 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+// ---------- نجاة الحصة لو السيرفر المجاني اتعاد تشغيله ----------
+// الغرف بتعيش في ذاكرة السيرفر، فلو الخدمة نامت وردّت تاني الغرفة بتبقى فاضية.
+// هنا بنحفظ نسخة على جهاز المعلم، وبنعرض عليه يرجّعها بضغطة.
+(function liveSnapshot() {
+  const key = 'liveSnapshot:' + code;
+
+  function save() {
+    try {
+      const snap = {
+        at: Date.now(),
+        items: board.items || [],
+        tasks: (document.getElementById('tasksText') || {}).value || '',
+        homework: (document.getElementById('homeworkText') || {}).value || '',
+        announcement: (document.getElementById('announceText') || {}).value || '',
+        title: (document.getElementById('roomTitle') || {}).value || ''
+      };
+      // لو السبورة فاضية ومفيش أي حاجة، مفيش داعي نحفظ
+      if (!snap.items.length && !snap.tasks && !snap.homework && !snap.announcement) return;
+      localStorage.setItem(key, JSON.stringify(snap));
+    } catch { /* التخزين ممكن يكون مقفول */ }
+  }
+
+  setInterval(save, 15000);
+  window.addEventListener('beforeunload', save);
+
+  window.restoreLiveSnapshot = function () {
+    let snap = null;
+    try { snap = JSON.parse(localStorage.getItem(key) || 'null'); } catch { snap = null; }
+    return snap;
+  };
+
+  // بنستنى الحالة من السيرفر، ولو لقينا الغرفة فاضية وعندنا نسخة، بنعرض الاسترجاع
+  window.checkSnapshotAfterState = function (state) {
+    const snap = window.restoreLiveSnapshot();
+    if (!snap) return;
+    const ageHours = (Date.now() - snap.at) / 3600000;
+    if (ageHours > 12) return;
+    const empty = !(state.strokes || []).length && !(state.tasks || []).length && !state.homework && !state.announcement;
+    if (!empty) return;
+    if (document.getElementById('restoreBar')) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'restoreBar';
+    bar.className = 'notice warn';
+    bar.style.margin = '8px';
+    bar.innerHTML = 'السيرفر اتعاد تشغيله والغرفة رجعت فاضية. لقيت نسخة محفوظة من ' +
+      new Date(snap.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) +
+      ' فيها ' + snap.items.length + ' عنصر على السبورة. ' +
+      '<button class="btn" id="restoreSnapshotBtn" style="width:auto;margin-inline-start:8px">رجّع النسخة</button>';
+    (document.querySelector('main') || document.body).prepend(bar);
+
+    document.getElementById('restoreSnapshotBtn').addEventListener('click', () => {
+      send({ type: 'board-restore', items: snap.items });
+      if (snap.tasks) {
+        const tasksEl = document.getElementById('tasksText');
+        if (tasksEl) tasksEl.value = snap.tasks;
+        send({ type: 'tasks-set', text: snap.tasks });
+      }
+      if (snap.homework) {
+        const hwEl = document.getElementById('homeworkText');
+        if (hwEl) hwEl.value = snap.homework;
+        send({ type: 'homework', text: snap.homework });
+      }
+      if (snap.announcement) {
+        const annEl = document.getElementById('announceText');
+        if (annEl) annEl.value = snap.announcement;
+        send({ type: 'announce', text: snap.announcement });
+      }
+      bar.className = 'notice info';
+      bar.textContent = 'اترجعت النسخة المحفوظة. راجع السبورة والواجب قبل ما تكمل.';
+      logEvent('استرجاع نسخة محفوظة بعد إعادة تشغيل السيرفر');
+    });
+  };
+})();
