@@ -760,6 +760,13 @@ function connect() {
       case 'draw-move': board.remoteMove(msg.id, msg.points); break;
       case 'draw-end': board.remoteEnd(msg.id); break;
       case 'item-add': board.addItem(msg.item); break;
+      case 'board-replace':
+        if (Array.isArray(msg.items)) {
+          board.items = msg.items;
+          board.redraw();
+        }
+        break;
+
       case 'item-update': {
         const index = board.items.findIndex((i) => i.id === msg.item.id);
         if (index !== -1) board.items[index] = msg.item;

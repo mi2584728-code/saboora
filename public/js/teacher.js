@@ -796,6 +796,109 @@ document.getElementById('saveLessonTime').addEventListener('click', () => {
   showStatus(at ? 'الموعد اتحفظ، والطلاب هيشوفوا إشعار قبله.' : 'تم مسح موعد الحصة.');
 });
 
+// فتح الرابط: لما المعلم يختار عنصر رابط بأداة «تحديد عنصر»
+board.onSelectItem = (item) => {
+  if (item && item.href) {
+    if (confirm('تفتح الرابط؟\n' + item.href)) window.open(item.href, '_blank', 'noopener');
+  }
+};
+
+// ---------- إدراج رابط ومعادلة ورسم بياني ----------
+function insertTextItem(fields) {
+  const item = {
+    id: 'txt' + Math.random().toString(36).slice(2) + Date.now().toString(36),
+    kind: 'text',
+    x: 0.12,
+    y: 0.15,
+    size: 0.055,
+    color: '#111827',
+    author: 'teacher',
+    ...fields
+  };
+  send({ type: 'item-add', item });
+  board.items.push(item);
+  board.redraw();
+}
+
+document.getElementById('insertLink').addEventListener('click', () => {
+  const url = prompt('لينك (https://...)', 'https://');
+  if (!url) return;
+  const label = prompt('النص اللي يبان على السبورة؟', url) || url;
+  insertTextItem({ text: label, href: url, color: '#2563eb', underline: true });
+  showStatus('الرابط اتحط على السبورة. اضغط عليه بأداة «تحديد عنصر» يفتح.');
+});
+
+document.getElementById('insertMath').addEventListener('click', () => {
+  const formula = prompt('اكتب المعادلة (مثال: س² + ٢س + ١ = ٠)', '');
+  if (!formula) return;
+  insertTextItem({ text: formula, math: true, size: 0.07 });
+  showStatus('المعادلة اتحطت على السبورة.');
+});
+
+// رسم بياني أعمدة من أرقام يكتبها المعلم
+document.getElementById('insertChart').addEventListener('click', () => {
+  const raw = prompt('اكتب الأرقام مفصولة بفاصلة (مثال: 10,25,40,15)', '10,25,40');
+  if (!raw) return;
+  const values = raw.split(/[,،\s]+/).map((n) => Number(n)).filter((n) => Number.isFinite(n)).slice(0, 10);
+  if (values.length < 2) return alert('اكتب رقمين على الأقل.');
+  const canvas = document.createElement('canvas');
+  canvas.width = 480;
+  canvas.height = 300;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const max = Math.max(...values, 1);
+  const barW = Math.floor((canvas.width - 40) / values.length);
+  values.forEach((value, i) => {
+    const height = Math.round((value / max) * 230);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(20 + i * barW + 6, 270 - height, barW - 12, height);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(value), 20 + i * barW + barW / 2, 285);
+  });
+  send({
+    type: 'item-add',
+    item: {
+      id: 'chart' + Math.random().toString(36).slice(2),
+      kind: 'image',
+      x: 0.15,
+      y: 0.2,
+      w: 0.6,
+      h: 0.6 * (canvas.height / canvas.width) * (board.width / board.height),
+      src: canvas.toDataURL('image/png')
+    }
+  });
+  showStatus('الرسم البياني اتحط على السبورة.');
+});
+
+// ---------- حفظ واسترجاع نسخة من السبورة ----------
+document.getElementById('saveBoardCopy').addEventListener('click', () => {
+  const name = prompt('اسم النسخة؟', 'نسخة ' + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }));
+  if (!name) return;
+  let saves = [];
+  try { saves = JSON.parse(localStorage.getItem('boardSaves') || '[]'); } catch { saves = []; }
+  saves.push({ name, at: Date.now(), items: JSON.parse(JSON.stringify(board.items || [])) });
+  localStorage.setItem('boardSaves', JSON.stringify(saves.slice(-10)));
+  showStatus('اتحفظت نسخة: ' + name);
+});
+
+document.getElementById('restoreBoardCopy').addEventListener('click', () => {
+  let saves = [];
+  try { saves = JSON.parse(localStorage.getItem('boardSaves') || '[]'); } catch { saves = []; }
+  if (!saves.length) return alert('مفيش نسخ محفوظة على الجهاز ده.');
+  const list = saves.map((save, i) => (i + 1) + ') ' + save.name).join('\n');
+  const answer = prompt('اختار رقم النسخة:\n' + list, String(saves.length));
+  const index = Number(answer) - 1;
+  if (!saves[index]) return;
+  const items = saves[index].items;
+  send({ type: 'board-restore', items });
+  board.items = JSON.parse(JSON.stringify(items));
+  board.redraw();
+  showStatus('اترجعت النسخة: ' + saves[index].name);
+});
+
 // ---------- تحديد عنصر وتعديله ----------
 // كل تعديل بنبعته للسيرفر كـ item-update عشان الطلبة يشوفوه
 function sendItemUpdate(item) {
@@ -2494,6 +2597,13 @@ function connect() {
       case 'spotlight':
         board.setSpotlight({ on: msg.on, x: msg.x, y: msg.y, radius: msg.radius });
         break;
+      case 'board-replace':
+        if (Array.isArray(msg.items)) {
+          board.items = msg.items;
+          board.redraw();
+        }
+        break;
+
       case 'item-update': {
         const index = board.items.findIndex((i) => i.id === msg.item.id);
         if (index !== -1) board.items[index] = msg.item;

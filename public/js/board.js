@@ -501,10 +501,24 @@ class Board {
     const ctx = this.ctx;
     const size = Math.max(10, item.size * this.height);
     ctx.fillStyle = item.color;
-    ctx.font = size + 'px "Segoe UI", "Tahoma", "Noto Sans Arabic", sans-serif';
+    // المعادلات بخط ثابت العرض عشان الرموز تبان مضبوطة
+    ctx.font = item.math
+      ? 'italic ' + size + 'px "Cambria Math", "Times New Roman", serif'
+      : size + 'px "Segoe UI", "Tahoma", "Noto Sans Arabic", sans-serif';
     ctx.textBaseline = 'top';
     ctx.direction = 'rtl';
-    ctx.fillText(item.text, item.x * this.width, item.y * this.height);
+    const x = item.x * this.width;
+    const y = item.y * this.height;
+    ctx.fillText(item.text, x, y);
+    if (item.underline || item.href) {
+      const width = ctx.measureText(item.text).width;
+      ctx.beginPath();
+      ctx.strokeStyle = item.color;
+      ctx.lineWidth = Math.max(1, size / 14);
+      ctx.moveTo(x, y + size * 1.1);
+      ctx.lineTo(x + width, y + size * 1.1);
+      ctx.stroke();
+    }
   }
 
   // إطار متقطّع حوالين العنصر المختار

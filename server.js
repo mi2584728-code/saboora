@@ -643,6 +643,12 @@ wss.on('connection', (ws) => {
         text: String(msg.item.text || '').slice(0, 200),
         color: typeof msg.item.color === 'string' ? msg.item.color : '#111827',
         size: Number(msg.item.size) || 0.045,
+        // رابط أو معادلة (اختياري): بنتحقق إن اللينك آمن
+        href: typeof msg.item.href === 'string' && /^https?:\/\//i.test(msg.item.href)
+          ? msg.item.href.slice(0, 500)
+          : null,
+        math: Boolean(msg.item.math),
+        underline: Boolean(msg.item.underline),
         author: ws.role === 'student' ? ws.clientId : 'teacher'
       };
       room.strokes.push(item);
@@ -701,6 +707,18 @@ wss.on('connection', (ws) => {
       if (ws.role === 'teacher' && room.locked) return;
       room.strokes.splice(index, 1);
       broadcast(room, withSeq(room, { type: 'item-delete', id: item.id }));
+      return;
+    }
+
+    // ---- استرجاع نسخة محفوظة من السبورة (المعلم) ----
+    if (msg.type === 'board-restore' && ws.role === 'teacher' && Array.isArray(msg.items)) {
+      const items = msg.items.slice(0, 500).filter((item) => item && item.kind);
+      if (JSON.stringify(items).length > 900000) return;
+      room.strokes = items.map((item) => ({ ...item, author: item.author || 'teacher' }));
+      room.future = [];
+      logEvent(room, 'استرجاع نسخة من السبورة (' + room.strokes.length + ' عنصر)');
+      sendState(room.teacher, room);
+      broadcast(room, { type: 'board-replace', items: room.strokes });
       return;
     }
 
