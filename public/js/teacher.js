@@ -1474,10 +1474,12 @@ document.getElementById('lessonDone').addEventListener('click', () => {
 let lessonTimerId = null;
 let warnedFive = false;
 
+let lessonEndServer = 0;   // وقت نهاية الحصة زي ما السيرفر شايفه (بيوصل مع الحالة)
+
 function renderLessonClock() {
   const box = document.getElementById('lessonClock');
   if (!box) return;
-  const end = Number(localStorage.getItem('lessonEnd:' + code) || 0);
+  const end = lessonEndServer || Number(localStorage.getItem('lessonEnd:' + code) || 0);
   if (!end) { box.hidden = true; return; }
   const left = end - Date.now();
   box.hidden = false;
@@ -1502,6 +1504,9 @@ function renderLessonClock() {
 
 function startLessonTimer(minutes) {
   const end = Date.now() + Math.max(1, minutes) * 60000;
+  lessonEndServer = end;
+  // بنبعته للسيرفر كمان: الطالب بيشوف باقي الوقت، والمؤقت بيفضل لو المعلم عمل ريفريش
+  send({ type: 'lesson-timer', minutes });
   localStorage.setItem('lessonEnd:' + code, String(end));
   warnedFive = false;
   if (lessonTimerId) clearInterval(lessonTimerId);
@@ -3280,6 +3285,13 @@ function connect() {
 
       case 'state':
         hideWaiting();
+        // مؤقت الحصة: لو الغرفة فيها وقت نهاية معروف، نستخدمه هو
+        if (typeof msg.lessonEnd === 'number' && msg.lessonEnd > 0) {
+          lessonEndServer = msg.lessonEnd;
+          warnedFive = false;
+          if (!lessonTimerId) lessonTimerId = setInterval(renderLessonClock, 1000);
+          renderLessonClock();
+        }
         // مهمة مؤقتة شغالة: تفضل ظاهرة لو المعلم عمل تحديث للصفحة
         renderTask(msg.task ? { text: msg.task.text, endsAt: msg.task.endsAt } : null);
         // لو الغرفة رجعت فاضية بعد إعادة تشغيل السيرفر، نعرض استرجاع النسخة المحفوظة
@@ -3329,6 +3341,13 @@ function connect() {
 
       case 'coverage':
         renderCoverage(msg);
+        break;
+
+      case 'lesson-timer':
+        lessonEndServer = msg.endsAt || 0;
+        warnedFive = false;
+        if (!lessonTimerId) lessonTimerId = setInterval(renderLessonClock, 1000);
+        renderLessonClock();
         break;
 
       case 'task-start':

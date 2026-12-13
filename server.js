@@ -243,6 +243,7 @@ const KNOWN_TYPES = new Set([
   'kick',
   'kick-all',
   'lesson-schedule',
+  'lesson-timer',
   'mark-attendance',
   'mark-all-attendance',
   'new-lesson',
@@ -809,6 +810,8 @@ function sendState(ws, room) {
     hasPassword: Boolean(room.password),
     allowStudentDraw: room.allowStudentDraw,
     spotlight: room.spotlight,
+    // وقت نهاية الحصة (مؤقت الحصة) — بيتشاف للمعلم والطالب ويفضل بعد الريفريش
+    lessonEnd: room.lessonEnd || 0,
     // مهمة مؤقتة شغالة دلوقتي (بند ٤٢٧): اللي يدخل أو يعمل تحديث وسط المهمة يلاقيها
     task: (room.task && room.task.endsAt > Date.now())
       ? { text: room.task.text, endsAt: room.task.endsAt }
@@ -1762,6 +1765,15 @@ wss.on('connection', (ws) => {
         homework: room.homework,
         summary: room.summary
       });
+      return;
+    }
+
+    // ---- مؤقت الحصة: المعلم بيحدد المدة، والوقت بيتخزن على السيرفر ----
+    if (msg.type === 'lesson-timer' && ws.role === 'teacher') {
+      const minutes = Math.max(1, Math.min(240, Number(msg.minutes) || 60));
+      room.lessonEnd = Date.now() + minutes * 60000;
+      broadcast(room, { type: 'lesson-timer', endsAt: room.lessonEnd, minutes });
+      logEvent(room, 'مؤقت الحصة: ' + minutes + ' دقيقة');
       return;
     }
 

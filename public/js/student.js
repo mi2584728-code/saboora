@@ -598,6 +598,31 @@ document.getElementById('downloadBoard').addEventListener('click', () => {
 
 // ---------- الكويز ----------
 
+// مؤقت الحصة عند الطالب: «باقي 12:30» في الشريط العلوي — عشان يعرف الوقت بيمشي
+let lessonLeftTimer = null;
+function renderLessonLeft(endsAt) {
+  const chip = document.getElementById('lessonLeftChip');
+  if (!chip) return;
+  if (lessonLeftTimer) { clearInterval(lessonLeftTimer); lessonLeftTimer = null; }
+  const end = Number(endsAt) || 0;
+  if (!end || end <= Date.now()) { chip.hidden = true; chip.textContent = ''; return; }
+  const tick = () => {
+    const left = end - Date.now();
+    if (left <= 0) {
+      chip.textContent = 'خلصت الحصة';
+      chip.hidden = false;
+      if (lessonLeftTimer) { clearInterval(lessonLeftTimer); lessonLeftTimer = null; }
+      return;
+    }
+    const m = Math.floor(left / 60000);
+    const s2 = Math.floor((left % 60000) / 1000);
+    chip.textContent = 'باقي ' + m + ':' + String(s2).padStart(2, '0');
+    chip.hidden = false;
+  };
+  tick();
+  lessonLeftTimer = setInterval(tick, 1000);
+}
+
 // مهمة مؤقتة بعدّاد (بند ٤٢٧) — بتترسم كمان لما الطالب يدخل أو يعمل تحديث وسط المهمة
 function renderStudentTask(task) {
   const box = document.getElementById('studentTaskBox');
@@ -1086,6 +1111,7 @@ function connect() {
       case 'state':
         hideWaiting();
         renderStudentTask(msg.task || null);
+        renderLessonLeft(msg.lessonEnd || 0);
         if (typeof msg.myPoints === 'number') {
           updatePointsBar(msg.myPoints);
           window.dispatchEvent(new CustomEvent('saboora-points', { detail: msg.myPoints }));
@@ -1339,6 +1365,10 @@ function connect() {
         });
         break;
       }
+
+      case 'lesson-timer':
+        renderLessonLeft(msg.endsAt || 0);
+        break;
 
       case 'task-start':
         // شريط المهمة نفسه بيبان على الشاشة، فمش محتاجين تنبيه تاني فوق فوق
