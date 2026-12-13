@@ -12,14 +12,18 @@ function log(name, ok, detail) {
   console.log((ok ? 'PASS' : 'FAIL') + ' ' + name + ' :: ' + detail);
 }
 async function clickReal(page, sel) {
+  // نسكرول، نستنى لحظة، وبعد كده نقيس المكان من جديد — الصفحة بتتغيّر تحت إيدينا
+  // (زي صندوق «بيجاوب دلوقتي» اللي بيظهر ويختفي) فالكليك لازم يكون على المكان النهائي.
+  await page.evaluate((s) => { const el = document.querySelector(s); if (el) el.scrollIntoView({ block: 'center' }); }, sel).catch(() => {});
+  await sleep(200);
   const box = await page.evaluate((s) => {
     const el = document.querySelector(s);
     if (!el) return null;
-    el.scrollIntoView({ block: 'center' });
     const r = el.getBoundingClientRect();
-    return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height };
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, disabled: Boolean(el.disabled) };
   }, sel);
   if (!box || !box.w) return false;
+  if (box.disabled) return false;
   await page.mouse.click(box.x, box.y);
   return true;
 }
@@ -56,6 +60,15 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
   await shot(s, '02-student-joined');
   const seen = await t.waitForFunction(() => /المتصلون الآن: [1-9]/.test((document.getElementById('onlineLine') || {}).textContent || ''), { timeout: 30000 }).then(() => true).catch(() => false);
   log('المعلم شاف الطالب متصل', seen, await t.$eval('#onlineLine', (e) => e.textContent));
+
+  // طالب تاني: هيجاوب غلط عشان نتأكد من «أعد السؤال للغلطانيين»
+  const s2 = await b.newPage();
+  await s2.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  s2.on('dialog', async (d) => { await d.accept(); });
+  await s2.goto(BASE + '/student.html?code=' + code + '&name=' + encodeURIComponent('محمد'), { waitUntil: 'networkidle2', timeout: 90000 });
+  const joined2 = await s2.waitForFunction(() => { const o = document.getElementById('waitingOverlay'); return !o || o.hidden; }, { timeout: 60000 }).then(() => true).catch(() => false);
+  log('طالب تاني دخل الغرفة', joined2, joined2 ? 'محمد' : 'ما دخلش');
+  await sleep(1200);
 
   console.log('T', Date.now()%100000, 'before start click');
   // ١) بدء الحصة
@@ -96,7 +109,8 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
   // الطالب يجاوب
   let answered = false;
   if (qShown) {
-    await s.evaluate(() => { const btn = document.querySelector('#quizOptions button'); if (btn) btn.click(); });
+    // سارة تجاوب صح (الخيار التاني) — كده «أعد السؤال للغلطانيين» المفروض تروح لمحمد بس
+    await s.evaluate(() => { const btns = document.querySelectorAll('#quizOptions button'); if (btns[1]) btns[1].click(); });
     await sleep(2000);
     answered = await s.evaluate(() => {
       const txt = document.body.innerText;
@@ -113,6 +127,10 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
       return b ? b.textContent.trim().slice(0, 60) : 'مفيش صندوق إجابات';
     }));
   }
+  // محمد يجاوب غلط (الخيار الأول، الصح هو التاني)
+  await s2.evaluate(() => { const b = document.querySelector('#quizOptions button'); if (b) b.click(); });
+  await sleep(1800);
+
   // أظهر الإجابة + إنهاء
   await clickReal(t, '#revealQuiz');
   await sleep(1500);
@@ -123,6 +141,22 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
   }, { timeout: 15000 }).then(() => true).catch(() => false);
   log('الطالب شاف الإجابة الصح', revealed, await s.evaluate(() => (document.getElementById('quizFeedback') || {}).textContent || ''));
   await shot(s, '07-student-reveal');
+
+  // «أعد السؤال للغلطانيين»: لازم يظهر بعد الكشف لأن فيه واحد غلط، والسؤال يرجع له هو بس
+  const retryShown = await t.waitForFunction(() => { const r = document.getElementById('retryWrong'); return r && !r.hidden; }, { timeout: 20000 }).then(() => true).catch(() => false);
+  log('زرار «أعد السؤال للغلطانيين» ظهر', retryShown, retryShown ? 'ظاهر' : 'مخفي');
+  if (retryShown) {
+    await clickReal(t, '#retryWrong');
+    await sleep(1800);
+    const s2Again = await s2.evaluate(() => { const c = document.getElementById('quizCard'); return Boolean(c && !c.hidden); });
+    const s1Cleared = await s.evaluate(() => {
+      const c = document.getElementById('quizCard');
+      const e = document.getElementById('quizEmpty');
+      return Boolean((c && c.hidden) || (e && !e.hidden));
+    });
+    log('السؤال رجع للغلطان بس', s2Again && s1Cleared, 'محمد: ' + (s2Again ? 'استلم السؤال' : 'مفيش سؤال') + ' / سارة: ' + (s1Cleared ? 'اتشال منها' : 'لسه شايفاه'));
+    await shot(s2, '07b-student-retry');
+  }
   await t.evaluate(() => { const e = document.getElementById('endQuiz'); if (e && !e.disabled) e.click(); });
   await sleep(800);
 
@@ -225,7 +259,8 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
     return Boolean(over && over.hidden && board && board.classList.contains('active'));
   });
   const stillThere = await t.$eval('#onlineLine', (e) => e.textContent);
-  log('حصة جديدة بنفس الكود والطالب فضل معلم', resetOk && /1/.test(stillThere), stillThere);
+  const onlineCount = Number((stillThere.match(/(\d+)/) || [])[1] || 0);
+  log('حصة جديدة بنفس الكود والطلبة فضلوا', resetOk && onlineCount === 2, stillThere);
   await shot(t, '10b-new-lesson');
 
   fs.writeFileSync(OUT + '/results.json', JSON.stringify(results, null, 1));
