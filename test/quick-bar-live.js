@@ -88,7 +88,7 @@ const onTop = (page, sel) => page.evaluate((q) => {
   await sleep(1800);
   const taskSeen = await s.evaluate(() => { const b = document.getElementById('studentTaskBox'); return b ? { hidden: b.hidden, text: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) } : null; });
   const taskLatin = String(taskSeen ? taskSeen.text : '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  log('التأكيد بيقول المدة بالكلام', /مهمة ٥ دقايق — ابدأ؟/.test(lastDialog), lastDialog || 'مفيش تأكيد');
+  log('ضغطة واحدة من غير حوار تأكيد', lastDialog === '', lastDialog || 'مفيش حوار');
   log('«مهمة ٥ دقايق» وصلت للطالب', taskClicked && Boolean(taskSeen) && !taskSeen.hidden && /4:5\d|5:00/.test(taskLatin), taskSeen ? (taskSeen.hidden ? 'مخفية' : taskSeen.text) : 'مفيش شريط');
   await s.screenshot({ path: OUT + '/58-quick-task-student.png' }).catch(() => {});
 

@@ -5276,8 +5276,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (quickTask) quickTask.addEventListener('click', () => {
     // المدة من خانة «مدة المهمة» مش رقم ثابت، والتأكيد بيقولها بالكلام
     // (التلميح على الزرار مايظهرش على التاتش، فالمدة لازم تتقرا قبل البدء)
+    // المدة من خانة «مدة المهمة» مش رقم ثابت — وضغطة واحدة بس:
+    // المعلم واقف في حصة، والحوار الزيادة احتكاك. المدة بتتقال في رسالة البدء.
     const mins = numberFieldValue('taskMinutes', 5);
-    if (!confirm('مهمة ' + arCount(mins, AR_FORMS.minutes) + ' — ابدأ؟')) return;
     send({ type: 'task-start', text: 'حل التمرين اللي على السبورة', minutes: mins });
     showStatus('مهمة ' + arCount(mins, AR_FORMS.minutes) + ' بدأت.');
   });

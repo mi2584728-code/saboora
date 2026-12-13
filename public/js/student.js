@@ -661,10 +661,7 @@ function renderStudentTask(task) {
 }
 
 function renderQuiz() {
-  // صندوق السؤال المجهول بيتشال وقت السؤال نفسه: الشاشة تفضل للسؤال والخيارات
-  // والطالب مايدوسش عليه بالغلط وهو بيجاوب.
-  const anon = document.getElementById('anonQuestionBox');
-  if (anon) anon.hidden = Boolean(currentQuiz);
+  // صندوق السؤال المجهول بقى في كارت مستقل في تبويب السبورة، فمش محتاج يتخفي وقت السؤال.
 
   if (!currentQuiz) {
     quizCard.hidden = true;
