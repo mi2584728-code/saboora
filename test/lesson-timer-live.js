@@ -74,10 +74,60 @@ const toSeconds = (text) => { const m = text.match(/(\d+):(\d\d)/); return m ? N
   // المعلم يعمل ريفريش: المؤقت يفضل من السيرفر
   await t.reload({ waitUntil: 'networkidle2', timeout: 90000 });
   await t.waitForFunction(() => { const o = document.getElementById('waitingOverlay'); return !o || o.hidden; }, { timeout: 45000 }).catch(() => {});
-  await sleep(2500);
-  const tClock2 = await t.evaluate(() => { const c = document.getElementById('lessonClock'); return c ? { hidden: c.hidden, text: c.textContent.trim() } : null; });
+  // نستنى المؤقت يظهر على الشاشة فعلاً قبل ما نصوّر (الصورة لازم توري اللي بنقوله)
+  let tClock2 = null;
+  for (let i = 0; i < 30; i += 1) {
+    await sleep(1000);
+    tClock2 = await t.evaluate(() => { const c = document.getElementById('lessonClock'); if (!c || c.hidden) return { hidden: true, text: '' }; const r = c.getBoundingClientRect(); return { hidden: false, text: c.textContent.trim(), onScreen: r.top >= 0 && r.top < innerHeight && r.width > 0 }; }).catch(() => null);
+    if (tClock2 && !tClock2.hidden && tClock2.onScreen) break;
+  }
   log('المؤقت فضل بعد ريفريش المعلم', Boolean(tClock2) && !tClock2.hidden && toSeconds(tClock2.text) > 0, tClock2 ? (tClock2.hidden ? 'مخفي' : tClock2.text) : 'مفيش عنصر');
   await t.screenshot({ path: OUT + '/50-lesson-timer-teacher.png' }).catch(() => {});
+
+  // الشريط العلوي للطالب: مفيش زحمة ولا خروج عن الشاشة، والوقت هو الأوضح
+  const layout = await s1.evaluate(() => {
+    const chip = document.getElementById('lessonLeftChip');
+    const name = document.getElementById('studentName');
+    const code = document.getElementById('codeChip');
+    const r = chip.getBoundingClientRect();
+    const nameSize = parseFloat(getComputedStyle(name).fontSize);
+    const chipSize = parseFloat(getComputedStyle(chip).fontSize);
+    const codeSize = parseFloat(getComputedStyle(code).fontSize);
+    return {
+      overflowX: document.documentElement.scrollWidth - innerWidth,
+      chipInside: r.left >= -1 && r.right <= innerWidth + 1 && r.width > 0,
+      chipText: chip.textContent.trim(),
+      timerBiggest: chipSize > nameSize && chipSize > codeSize,
+      sizes: { name: nameSize, chip: chipSize, code: codeSize }
+    };
+  });
+  log('الشريط العلوي على ٣٩٠: الوقت واضح ومفيش زحمة', layout.overflowX <= 1 && layout.chipInside && layout.timerBiggest, 'خروج أفقي: ' + layout.overflowX + ' / مقاسات: ' + JSON.stringify(layout.sizes));
+
+  // على شاشة كبيرة
+  await s1.setViewport({ width: 1440, height: 900 });
+  await sleep(1200);
+  const wide = await s1.evaluate(() => {
+    const chip = document.getElementById('lessonLeftChip');
+    const r = chip.getBoundingClientRect();
+    return { ok: !chip.hidden && r.width > 0 && r.right <= innerWidth + 1, text: chip.textContent.trim(), overflowX: document.documentElement.scrollWidth - innerWidth };
+  });
+  log('الوقت ظاهر على ١٤٤٠', wide.ok && wide.overflowX <= 1, wide.text + ' / خروج: ' + wide.overflowX);
+  await s1.screenshot({ path: OUT + '/51-lesson-timer-1440.png' }).catch(() => {});
+  await s1.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await sleep(800);
+
+  // آخر الوقت: «خلصت الحصة» لازم تبان في نفس المكان من غير ما تتقص
+  // (بنحط وقت نهاية عدّى بنفس الدالة اللي رسالة السيرفر بتستخدمها)
+  await s1.evaluate(() => { if (typeof renderLessonLeft === 'function') renderLessonLeft(Date.now() - 1000); });
+  await sleep(1200);
+  const zero = await chipState(s1);
+  const zeroFit = await s1.evaluate(() => {
+    const chip = document.getElementById('lessonLeftChip');
+    const r = chip.getBoundingClientRect();
+    return { inside: r.left >= -1 && r.right <= innerWidth + 1 && r.width > 0, overflowX: document.documentElement.scrollWidth - innerWidth, text: chip.textContent.trim() };
+  });
+  log('آخر الوقت: «خلصت الحصة» بانت ومقاسها مظبوط', zero && zero.ok && /خلصت الحصة/.test(zero.text) && zeroFit.inside && zeroFit.overflowX <= 1, zeroFit.text + ' / خروج: ' + zeroFit.overflowX);
+  await s1.screenshot({ path: OUT + '/52-lesson-timer-zero.png' }).catch(() => {});
 
   const fails = results.filter((r) => !r.ok).length;
   console.log('SUMMARY ' + (results.length - fails) + '/' + results.length);

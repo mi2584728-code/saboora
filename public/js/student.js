@@ -605,7 +605,14 @@ function renderLessonLeft(endsAt) {
   if (!chip) return;
   if (lessonLeftTimer) { clearInterval(lessonLeftTimer); lessonLeftTimer = null; }
   const end = Number(endsAt) || 0;
-  if (!end || end <= Date.now()) { chip.hidden = true; chip.textContent = ''; return; }
+  if (!end) { chip.hidden = true; chip.textContent = ''; return; }
+  // الوقت خلص من شوية: بنفضل نقول «خلصت الحصة» ١٠ دقايق وبعدها نخفيها،
+  // بدل ما الشريط يختفي فجأة كأن مفيش مؤقت أصلًا.
+  if (end <= Date.now()) {
+    if (Date.now() - end < 10 * 60000) { chip.textContent = 'خلصت الحصة'; chip.hidden = false; }
+    else { chip.hidden = true; chip.textContent = ''; }
+    return;
+  }
   const tick = () => {
     const left = end - Date.now();
     if (left <= 0) {

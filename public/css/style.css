@@ -80,6 +80,40 @@ html[dir="ltr"] body { direction: ltr; }
 
 .topbar h1 { font-size: 17px; margin: 0; font-weight: 700; }
 
+/* الشريط العلوي للطالب: سطرين — الاسم ووقت الحصة فوق، والكود وحالة الاتصال تحت */
+.topbar { flex-wrap: wrap; row-gap: 4px; }
+.topbar-row { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.topbar-main { flex: 1 1 auto; }
+.topbar-quiet { flex: 0 0 auto; margin-inline-start: auto; }
+.topbar .topbar-quiet .code-chip {
+  background: rgba(255, 255, 255, .12);
+  color: #e2e8f0;
+  font-size: 12px;
+  letter-spacing: 2px;
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+
+/* وقت الحصة: أهم حاجة في الشريط، فبياخد أوضح شكل */
+#lessonLeftChip {
+  background: #ffffff;
+  color: #1e3a8a;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 430px) {
+  .topbar { padding: 10px 12px; }
+  .topbar-main, .topbar-quiet { flex: 1 1 100%; min-width: 0; }
+  .topbar-main { justify-content: space-between; }
+  .topbar-quiet { margin-inline-start: 0; justify-content: flex-start; }
+  .topbar h1 { font-size: 15px; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
 .topbar .code-chip {
   background: #f8fafc;
   color: var(--ink);
