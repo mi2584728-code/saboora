@@ -2811,6 +2811,16 @@ function renderAttendance() {
     });
 }
 
+// ارتفاع الشريط العلوي بيتغيّر مع حجم الشاشة، وشريط الإشارات بيلزق تحته بالظبط
+function syncTopbarHeight() {
+  const topbar = document.querySelector('.topbar');
+  if (!topbar) return;
+  document.documentElement.style.setProperty('--topbar-h', Math.round(topbar.getBoundingClientRect().height) + 'px');
+}
+syncTopbarHeight();
+window.addEventListener('resize', syncTopbarHeight);
+window.addEventListener('load', syncTopbarHeight);
+
 // شريط إشارات الفصل في تبويب السبورة: أيادي مرفوعة + مش فاهم + بطّل الشرح
 function renderSignals() {
   const bar = document.getElementById('signalsBar');

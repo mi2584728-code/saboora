@@ -779,11 +779,14 @@ body.sheet-open { overflow: hidden; }
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-bottom: 10px;
-  /* ثابت فوق وهو بيسكرول: المعلم بيشرح وبيتنقل في السبورة، والإشارات لازم تفضل قدامه */
+  margin: 0 0 10px;
+  /* ثابت تحت الشريط العلوي وهو بيسكرول: المعلم بيشرح وبيتنقل في السبورة،
+     والإشارات لازم تفضل قدامه. top = ارتفاع الشريط العلوي عشان ما يغطيهوش. */
   position: sticky;
-  top: 6px;
-  z-index: 70;
+  top: calc(var(--topbar-h, 62px) + 4px);
+  z-index: 19;
+  background: var(--bg);
+  padding: 6px 0;
 }
 .signals-bar .signal-chip {
   display: inline-flex;
