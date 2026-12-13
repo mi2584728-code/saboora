@@ -24,6 +24,13 @@ const boardHint = document.getElementById('boardHint');
 
 // معرّف ثابت لهذا الجهاز داخل هذه الغرفة، حتى لا يتكرر الاسم في الحضور
 const storageKey = 'studentId:' + code;
+// بصمة الجهاز: بتفضل في نفس المتصفح، فبنعرف لو نفس الطالب فتح الفصل من تبويب تاني
+let deviceId = localStorage.getItem('saboora-device');
+if (!deviceId) {
+  deviceId = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  localStorage.setItem('saboora-device', deviceId);
+}
+
 let clientId = sessionStorage.getItem(storageKey);
 if (!clientId) {
   clientId = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -704,6 +711,7 @@ function connect() {
       code,
       name: name || 'طالب',
       clientId,
+      deviceId,
       password: roomPassword,
       token: joinToken || undefined
     });
@@ -887,6 +895,12 @@ function connect() {
           const box = document.getElementById('shortAnswerBox');
           if (box) box.hidden = true;
         }
+        break;
+
+      case 'session_moved':
+        // نفس الطالب فتح الفصل من تبويب تاني: التبويب ده بيقف
+        kicked = true;
+        showError('الفصل مفتوح من تبويب تاني. التبويب ده وقف — كمّل من التبويب الجديد.');
         break;
 
       case 'kicked':

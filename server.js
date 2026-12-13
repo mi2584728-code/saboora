@@ -113,8 +113,24 @@ function withSeq(room, msg) {
 }
 
 // دخول طالب فعلي للغرفة (بيتستخدم في الدخول العادي وبعد موافقة المعلم)
-function handleStudentEntry(room, ws, name, clientId) {
+function handleStudentEntry(room, ws, name, clientId, deviceId) {
   let student = room.students.get(clientId);
+
+  // نفس الطالب من جهاز/تاب تاني: بنعرفها من بصمة الجهاز + نفس الاسم،
+  // فبنقفل التبويب القديم وبنكمّل بنفس السجل (نفس النقط والملاحظات)
+  if (!student && deviceId) {
+    const twin = [...room.students.values()].find(
+      (st) => st.deviceId === deviceId && st.name === name && st.connected
+    );
+    if (twin) {
+      student = twin;
+      if (twin.socket && twin.socket !== ws) {
+        send(twin.socket, { type: 'session_moved' });
+        try { twin.socket.close(); } catch { /* تجاهل */ }
+      }
+      logEvent(room, name + ' فتح الفصل من تبويب تاني — التبويب القديم اتقفل');
+    }
+  }
 
   if (!student) {
     const palette = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2'];
@@ -132,6 +148,7 @@ function handleStudentEntry(room, ws, name, clientId) {
       joinedAt: Date.now(),
       connected: true,
       socket: ws,
+      deviceId: deviceId || '',
       color: palette[room.students.size % palette.length]
     };
     room.students.set(clientId, student);
@@ -501,6 +518,7 @@ wss.on('connection', (ws) => {
         sendState(ws, room);
       } else {
         const clientId = String(msg.clientId || crypto.randomUUID());
+        const deviceId = String(msg.deviceId || '').slice(0, 40);
         let student = room.students.get(clientId);
 
         // وضع الانتظار: الطالب الجديد بيستنى لحد ما المعلم يوافق
@@ -520,7 +538,7 @@ wss.on('connection', (ws) => {
         }
 
         // دخول عادي (أو رجوع بعد انقطاع)
-        handleStudentEntry(room, ws, name, clientId);
+        handleStudentEntry(room, ws, name, clientId, deviceId);
       }
       return;
     }
