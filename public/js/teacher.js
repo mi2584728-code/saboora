@@ -566,7 +566,14 @@ document.getElementById('saveSession').addEventListener('click', () => {
     code,
     at: new Date().toISOString(),
     students: currentStudents(),
-    questions: lastHistory.map((q) => ({ text: q.text, answered: q.answered, correct: q.correctCount })),
+    // بنحفظ السؤال كامل (النص والخيارات والإجابة الصح) عشان نقدر نعيد الحصة
+    questions: lastHistory.map((q) => ({
+      text: q.text,
+      options: q.options || [],
+      correct: q.correct || 0,
+      answered: q.answered,
+      correctCount: q.correctCount
+    })),
     notes: document.getElementById('teacherNotes').value.trim(),
     homework: document.getElementById('homeworkText').value.trim()
   };
@@ -608,12 +615,34 @@ function renderArchive() {
     return '<details style="margin:6px 0"><summary>' + date + ' — غرفة ' + entry.code +
       ' — ' + (entry.students || []).length + ' طالب</summary>' +
       '<p>الطلاب: ' + (names || 'لا يوجد') + '</p>' +
-      '<p>الأسئلة: ' + (entry.questions || []).map((q) => q.text + ' (' + q.correct + '/' + q.answered + ')').join(' — ') + '</p>' +
+      '<button class="btn ghost" style="width:auto;margin:4px 0" data-restore="' + entry.code + '">ابدأ غرفة جديدة من الحصة دي</button>' +
+      '<p>الأسئلة: ' + (entry.questions || []).map((q) => q.text + ' (' + (q.correctCount || 0) + '/' + (q.answered || 0) + ')').join(' — ') + '</p>' +
       (entry.notes ? '<p>ملاحظات: ' + entry.notes + '</p>' : '') +
       (entry.homework ? '<p>واجب: ' + entry.homework + '</p>' : '') +
       '</details>';
   }).join('');
 }
+
+// استرجاع غرفة مؤرشفة: نفتح غرفة جديدة ونجهّز فيها أسئلة الحصة القديمة وملاحظاتها
+document.getElementById('archiveList').addEventListener('click', async (event) => {
+  const btn = event.target.closest('[data-restore]');
+  if (!btn) return;
+  const oldCode = btn.dataset.restore;
+  const entry = readArchive().find((item) => item.code === oldCode);
+  if (!entry) return;
+
+  const response = await fetch('/api/rooms', { method: 'POST' });
+  const data = await response.json();
+  if (!data.code) return alert('مقدرناش نفتح غرفة جديدة، جرّب تاني.');
+
+  // بنحفظ أسئلة الحصة القديمة وملاحظاتها، وأول ما الغرفة الجديدة تفتح بنحمّلهم
+  localStorage.setItem('prefill:' + data.code, JSON.stringify({
+    questions: entry.questions || [],
+    notes: entry.notes || '',
+    homework: entry.homework || ''
+  }));
+  window.open('/teacher.html?code=' + data.code, '_blank');
+});
 
 document.getElementById('archiveSearch').addEventListener('input', renderArchive);
 
@@ -664,6 +693,27 @@ document.getElementById('copyParentSummary').addEventListener('click', async () 
     alert('المتصفح منع النسخ. حدّد النص وانسخه يدوي.');
   }
 });
+
+// لو الغرفة دي اتفتحت من الأرشيف، نحمّل أسئلة الحصة القديمة وملاحظاتها
+(function loadPrefill() {
+  const raw = localStorage.getItem('prefill:' + code);
+  if (!raw) return;
+  localStorage.removeItem('prefill:' + code);
+  try {
+    const data = JSON.parse(raw);
+    for (const q of data.questions || []) {
+      if (!q.text || !Array.isArray(q.options)) continue;
+      quizQueue.push({ kind: 'mcq', text: q.text, options: q.options, correct: q.correct || 0, seconds: 60 });
+    }
+    renderQueue();
+    // الحالة اللي جاية من السيرفر بتفضّي الملاحظات، فبنحتفظ بيها ونحطها بعد كده
+    if (data.notes) {
+      window.__prefillNotes = data.notes;
+      document.getElementById('teacherNotes').value = data.notes;
+    }
+    if (data.homework) document.getElementById('homeworkText').value = data.homework;
+  } catch { /* تجهيز تالف: بنتجاهله */ }
+})();
 
 renderArchive();
 
@@ -1430,6 +1480,11 @@ function connect() {
         if (typeof msg.announcement === 'string') document.getElementById('announceText').value = msg.announcement;
         if (typeof msg.closed === 'boolean') document.getElementById('closeRoom').checked = msg.closed;
         if (typeof msg.notes === 'string') document.getElementById('teacherNotes').value = msg.notes;
+        // لو الغرفة اتفتحت من الأرشيف، ملاحظات الحصة القديمة هي اللي تظهر
+        if (window.__prefillNotes) {
+          document.getElementById('teacherNotes').value = window.__prefillNotes;
+          window.__prefillNotes = null;
+        }
         board.setStrokes(msg.strokes || []);
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));
