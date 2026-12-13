@@ -760,6 +760,21 @@ function connect() {
       case 'draw-move': board.remoteMove(msg.id, msg.points); break;
       case 'draw-end': board.remoteEnd(msg.id); break;
       case 'item-add': board.addItem(msg.item); break;
+      case 'item-update': {
+        const index = board.items.findIndex((i) => i.id === msg.item.id);
+        if (index !== -1) board.items[index] = msg.item;
+        board.redraw();
+        break;
+      }
+
+      case 'item-order':
+        if (Array.isArray(msg.ids)) {
+          const map = new Map(board.items.map((i) => [i.id, i]));
+          board.items = msg.ids.map((id) => map.get(id)).filter(Boolean);
+          board.redraw();
+        }
+        break;
+
       case 'item-delete': board.removeItem(msg.id); break;
       case 'cursor': board.setRemoteCursor(msg.name, msg.x, msg.y); break;
       case 'spotlight':

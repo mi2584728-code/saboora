@@ -796,6 +796,55 @@ document.getElementById('saveLessonTime').addEventListener('click', () => {
   showStatus(at ? 'الموعد اتحفظ، والطلاب هيشوفوا إشعار قبله.' : 'تم مسح موعد الحصة.');
 });
 
+// ---------- تحديد عنصر وتعديله ----------
+// كل تعديل بنبعته للسيرفر كـ item-update عشان الطلبة يشوفوه
+function sendItemUpdate(item) {
+  if (!item) return;
+  send({ type: 'item-update', item: JSON.parse(JSON.stringify(item)) });
+}
+
+document.getElementById('dupItem').addEventListener('click', () => {
+  const copy = board.duplicateSelected();
+  if (!copy) return alert('اختار عنصر الأول (أداة «تحديد عنصر»).');
+  send({ type: 'item-add', item: copy });
+  showStatus('اتنسخ العنصر.');
+});
+
+document.getElementById('rotateItem').addEventListener('click', () => {
+  const item = board.rotateSelected(90);
+  if (!item) return alert('اختار عنصر الأول.');
+  sendItemUpdate(item);
+});
+
+document.getElementById('colorItem').addEventListener('click', () => {
+  const item = board.getSelected();
+  if (!item) return alert('اختار عنصر الأول.');
+  item.color = board.color;
+  board.redraw();
+  sendItemUpdate(item);
+  showStatus('العنصر بقى بلون القلم الحالي.');
+});
+
+document.getElementById('frontItem').addEventListener('click', () => {
+  const item = board.moveSelected(999);
+  if (!item) return alert('اختار عنصر الأول.');
+  send({ type: 'item-order', ids: board.items.map((i) => i.id) });
+});
+
+document.getElementById('backItem').addEventListener('click', () => {
+  const item = board.moveSelected(-999);
+  if (!item) return alert('اختار عنصر الأول.');
+  send({ type: 'item-order', ids: board.items.map((i) => i.id) });
+});
+
+document.getElementById('deleteItem').addEventListener('click', () => {
+  const item = board.getSelected();
+  if (!item) return alert('اختار عنصر الأول.');
+  send({ type: 'item-delete', id: item.id });
+  board.items = board.items.filter((i) => i.id !== item.id);
+  board.selectItem(null);
+});
+
 // ---------- عدّاد الطلاب اللي رسموا + إخفاء رسمهم ----------
 let hideStudentInk = false;
 
@@ -2445,6 +2494,21 @@ function connect() {
       case 'spotlight':
         board.setSpotlight({ on: msg.on, x: msg.x, y: msg.y, radius: msg.radius });
         break;
+      case 'item-update': {
+        const index = board.items.findIndex((i) => i.id === msg.item.id);
+        if (index !== -1) board.items[index] = msg.item;
+        board.redraw();
+        break;
+      }
+
+      case 'item-order':
+        if (Array.isArray(msg.ids)) {
+          const map = new Map(board.items.map((i) => [i.id, i]));
+          board.items = msg.ids.map((id) => map.get(id)).filter(Boolean);
+          board.redraw();
+        }
+        break;
+
       case 'board-clear-author':
         board.items = (board.items || []).filter((item) => item.author !== msg.id);
         board.redraw();

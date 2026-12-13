@@ -704,6 +704,27 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- تعديل عنصر موجود (لون/تدوير/نسخة معدّلة) ----
+    if (msg.type === 'item-update' && ws.role === 'teacher' && msg.item && msg.item.id) {
+      if (JSON.stringify(msg.item).length > 300000) return;
+      const index = room.strokes.findIndex((i) => i.id === msg.item.id);
+      if (index === -1) return;
+      room.strokes[index] = msg.item;
+      broadcast(room, withSeq(room, { type: 'item-update', item: msg.item }));
+      return;
+    }
+
+    // ---- ترتيب طبقات العناصر (قدّام/ورا) ----
+    if (msg.type === 'item-order' && ws.role === 'teacher' && Array.isArray(msg.ids)) {
+      const map = new Map(room.strokes.map((item) => [item.id, item]));
+      const ids = msg.ids.map(String);
+      const ordered = ids.map((id) => map.get(id)).filter(Boolean);
+      const rest = room.strokes.filter((item) => !ids.includes(item.id));
+      room.strokes = ordered.concat(rest);
+      broadcast(room, withSeq(room, { type: 'item-order', ids: room.strokes.map((item) => item.id) }));
+      return;
+    }
+
     // ---- مسح رسم طالب معيّن ----
     if (msg.type === 'clear-student-ink' && ws.role === 'teacher') {
       const id = String(msg.id || '');

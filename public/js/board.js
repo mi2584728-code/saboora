@@ -139,6 +139,14 @@ class Board {
       canvas.setPointerCapture(event.pointerId);
       const point = this.toPoint(event);
 
+      // أداة تحديد عنصر: بنختار العنصر اللي تحت الإصبع
+      if (this.tool === 'item') {
+        const hit = this.itemAt(point);
+        this.selectItem(hit);
+        if (this.onSelectItem) this.onSelectItem(hit);
+        return;
+      }
+
       // الممحاة الجزئية: تمسح الخط اللي تحت الإصبع فقط
       if (this.tool === 'eraser') {
         const hit = this.hitTest(point);
@@ -499,6 +507,32 @@ class Board {
     ctx.fillText(item.text, item.x * this.width, item.y * this.height);
   }
 
+  // إطار متقطّع حوالين العنصر المختار
+  drawSelectionFrame() {
+    const item = this.getSelected();
+    if (!item) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.strokeStyle = '#2563eb';
+    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = 2;
+    let x = 0; let y = 0; let w = 0.2; let h = 0.2;
+    if (item.kind === 'text') {
+      x = item.x; y = item.y; w = 0.3; h = Math.max(0.04, item.size * 1.4);
+    } else if (item.kind === 'image' || item.kind === 'table') {
+      x = item.x; y = item.y; w = item.w || 0.3; h = item.h || 0.2;
+    } else {
+      const points = item.points || [];
+      if (!points.length) { ctx.restore(); return; }
+      const xs = points.map((p) => p[0]);
+      const ys = points.map((p) => p[1]);
+      x = Math.min(...xs); y = Math.min(...ys);
+      w = Math.max(...xs) - x; h = Math.max(...ys) - y;
+    }
+    ctx.strokeRect(x * this.width - 4, y * this.height - 4, w * this.width + 8, h * this.height + 8);
+    ctx.restore();
+  }
+
   drawSegment(item, from, to) {
     const ctx = this.ctx;
     ctx.beginPath();
@@ -580,6 +614,100 @@ class Board {
     ctx.restore();
   }
 
+  // ---------- اختيار عنصر واحد وتعديله ----------
+  // بنختار العنصر اللي تحت النقطة (الأحدث فوق)
+  itemAt(point) {
+    for (let i = this.items.length - 1; i >= 0; i -= 1) {
+      const item = this.items[i];
+      if (this.hitTest(item, point)) return item;
+    }
+    return null;
+  }
+
+  hitTest(item, point) {
+    const [px, py] = point;
+    if (item.kind === 'text') {
+      const size = Math.max(10, item.size * this.height) / this.height;
+      return px >= item.x - 0.02 && px <= item.x + 0.6 && py >= item.y && py <= item.y + size * 1.4;
+    }
+    if (item.kind === 'image' || item.kind === 'table') {
+      const w = item.w || 0.3;
+      const h = item.h || 0.2;
+      return px >= item.x && px <= item.x + w && py >= item.y && py <= item.y + h;
+    }
+    const points = item.points || [];
+    if (!points.length) return false;
+    if (points.length === 1) {
+      return Math.abs(px - points[0][0]) < 0.03 && Math.abs(py - points[0][1]) < 0.03;
+    }
+    // مسافة تقريبية من كل قطعة خط
+    for (let i = 1; i < points.length; i += 1) {
+      const [x1, y1] = points[i - 1];
+      const [x2, y2] = points[i];
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = dx * dx + dy * dy;
+      let t = len ? ((px - x1) * dx + (py - y1) * dy) / len : 0;
+      t = Math.max(0, Math.min(1, t));
+      const nx = x1 + t * dx;
+      const ny = y1 + t * dy;
+      if (Math.hypot(px - nx, py - ny) < 0.025) return true;
+    }
+    return false;
+  }
+
+  selectItem(item) {
+    this.selectedId = item ? item.id : null;
+    this.redraw();
+  }
+
+  getSelected() {
+    return (this.items || []).find((item) => item.id === this.selectedId) || null;
+  }
+
+  // نسخة من العنصر المحدد (بنزحزحها شوية عشان تبان)
+  duplicateSelected() {
+    const item = this.getSelected();
+    if (!item) return null;
+    const copy = JSON.parse(JSON.stringify(item));
+    copy.id = 'copy-' + Math.random().toString(36).slice(2, 9);
+    if (Array.isArray(copy.points)) copy.points = copy.points.map(([x, y]) => [Math.min(0.97, x + 0.03), Math.min(0.97, y + 0.03)]);
+    if (typeof copy.x === 'number') copy.x = Math.min(0.9, copy.x + 0.03);
+    if (typeof copy.y === 'number') copy.y = Math.min(0.9, copy.y + 0.03);
+    this.items.push(copy);
+    this.selectedId = copy.id;
+    this.redraw();
+    return copy;
+  }
+
+  recolorSelected(color) {
+    const item = this.getSelected();
+    if (!item) return null;
+    item.color = color;
+    this.redraw();
+    return item;
+  }
+
+  rotateSelected(degrees) {
+    const item = this.getSelected();
+    if (!item) return null;
+    item.rotation = ((item.rotation || 0) + degrees) % 360;
+    this.redraw();
+    return item;
+  }
+
+  // الطبقات: نغيّر ترتيب العنصر في المصفوفة
+  moveSelected(step) {
+    const index = (this.items || []).findIndex((item) => item.id === this.selectedId);
+    if (index === -1) return null;
+    const item = this.items[index];
+    this.items.splice(index, 1);
+    const target = Math.max(0, Math.min(this.items.length, index + step));
+    this.items.splice(target, 0, item);
+    this.redraw();
+    return item;
+  }
+
   // فلتر عرض (مش بيغيّر البيانات، بس بيخفي عناصر من الرسم)
   setFilter(fn) {
     this.filter = typeof fn === 'function' ? fn : null;
@@ -594,8 +722,22 @@ class Board {
     for (const item of this.items) {
       // فلتر اختياري: المعلم يقدر يخفي رسم الطلاب مؤقتًا
       if (this.filter && !this.filter(item)) continue;
-      this.drawItem(item);
+      if (item.rotation) {
+        // تدوير العنصر حوالين مركزه
+        const ctx = this.ctx;
+        const cx = ((item.x || 0) + (item.w || 0.2) / 2) * this.width;
+        const cy = ((item.y || 0) + (item.h || 0.1) / 2) * this.height;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((item.rotation * Math.PI) / 180);
+        ctx.translate(-cx, -cy);
+        this.drawItem(item);
+        ctx.restore();
+      } else {
+        this.drawItem(item);
+      }
     }
+    this.drawSelectionFrame();
     this.drawCursors();
     this.drawSelectionPreview();
     this.drawSpotlight();
