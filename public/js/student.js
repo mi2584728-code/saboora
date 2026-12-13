@@ -706,6 +706,16 @@ function showError(text) {
   errorBox.hidden = false;
 }
 
+// أزرار «هل وصلت الفكرة؟» (بند ٤٣٢)
+const understoodYes = document.getElementById('understoodYes');
+const understoodNo = document.getElementById('understoodNo');
+if (understoodYes) {
+  understoodYes.addEventListener('click', () => send({ type: 'understanding-answer', value: true }));
+}
+if (understoodNo) {
+  understoodNo.addEventListener('click', () => send({ type: 'understanding-answer', value: false }));
+}
+
 function connect() {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   socket = new WebSocket(protocol + '//' + location.host + '/ws');
@@ -889,6 +899,20 @@ function connect() {
           showStatus('ملخصك: ' + msg.stats.correct + ' صح من ' + msg.stats.answered + ' سؤال جاوبت عليهم.');
         }
         break;
+
+      case 'understanding-check': {
+        const box = document.getElementById('understandingBox');
+        if (box) box.hidden = false;
+        showStatus('المعلم بيسأل: هل وصلت الفكرة؟');
+        break;
+      }
+
+      case 'understanding-sent': {
+        const box = document.getElementById('understandingBox');
+        if (box) box.hidden = true;
+        showStatus(msg.value ? 'قولت للمعلم إن الفكرة وصلت.' : 'قولت للمعلم إنك محتاج إعادة شرح.');
+        break;
+      }
 
       case 'your-team': {
         myTeam = msg.name || '';

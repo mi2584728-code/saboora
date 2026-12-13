@@ -72,6 +72,7 @@ function createRoom() {
     grid: false,              // شبكة خلفية على السبورة
     locked: false,            // السبورة مقفولة مؤقتًا وقت الشرح
     allowStudentDraw: false,  // هل سمح المعلم للطلاب بالرسم؟
+    understanding: null,      // آخر سؤال «هل وصلت الفكرة؟» ونتايجه
     teams: [],                // فرق الفصل: [{ name, members: [معرّف الطالب] }]
     teamTotals: new Map(),    // مجموع نقاط كل فريق عبر الأسئلة
     spotlight: { on: false, x: 0.5, y: 0.5, radius: 0.18 }, // تظليل للتركيز
@@ -433,7 +434,9 @@ function quizDetail(room, quiz) {
       name: (room.students.get(id) || {}).name || 'طالب',
       choice: typeof answer === 'number' ? answer : null,
       text: typeof answer === 'string' ? answer : orderText,
-      correct: isAnswerRight(quiz, answer)
+      correct: isAnswerRight(quiz, answer),
+      // زمن الإجابة بالثواني (بند ٤٢٤): بترتيب مين أسرع
+      seconds: Math.round((quiz.answerTimes.get(id) || 0) / 100) / 10
     };
   });
 }
@@ -1125,6 +1128,41 @@ wss.on('connection', (ws) => {
       const student = room.students.get(String(msg.id));
       if (!student || !student.socket) return;
       send(student.socket, { type: 'dm', text: String(msg.text || '').slice(0, 200) });
+      return;
+    }
+
+    // ---- واجب من السؤال اللي أغلب الفصل غلط فيه (بند ٤٣٦) ----
+    if (msg.type === 'homework-from-quiz' && ws.role === 'teacher' && room.quiz) {
+      const quiz = room.quiz;
+      room.homework = ('راجع السؤال: ' + String(quiz.text || '').slice(0, 200)).slice(0, 300);
+      broadcast(room, { type: 'homework', text: room.homework });
+      room.events.push({ at: Date.now(), text: 'واجب من سؤال الكويز' });
+      send(ws, { type: 'homework-sent', text: room.homework });
+      return;
+    }
+
+    // ---- «هل وصلت الفكرة؟»: سؤال سريع بنعم/لا (بند ٤٣٢) ----
+    if (msg.type === 'understanding-check' && ws.role === 'teacher') {
+      room.understanding = { yes: new Set(), no: new Set(), open: true, startedAt: Date.now() };
+      broadcast(room, { type: 'understanding-check' });
+      send(ws, { type: 'understanding-count', yes: 0, no: 0 });
+      logEvent(room, 'سؤال: هل وصلت الفكرة؟');
+      return;
+    }
+
+    if (msg.type === 'understanding-answer' && ws.role === 'student') {
+      const check = room.understanding;
+      if (!check || !check.open) return;
+      const student = room.students.get(ws.clientId);
+      if (!student) return;
+      check.yes.delete(ws.clientId);
+      check.no.delete(ws.clientId);
+      if (msg.value === true) check.yes.add(ws.clientId);
+      else check.no.add(ws.clientId);
+      send(ws, { type: 'understanding-sent', value: msg.value === true });
+      if (room.teacher && room.teacher.readyState === 1) {
+        send(room.teacher, { type: 'understanding-count', yes: check.yes.size, no: check.no.size });
+      }
       return;
     }
 

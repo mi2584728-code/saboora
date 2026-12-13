@@ -1505,6 +1505,24 @@ document.getElementById('retryWrong').addEventListener('click', () => {
   sendQuiz(lastQuizConfig, wrong);
 });
 
+// ---------- هل وصلت الفكرة؟ (بند ٤٣٢) ----------
+document.getElementById('checkUnderstanding').addEventListener('click', () => {
+  send({ type: 'understanding-check' });
+  const box = document.getElementById('understandingBox');
+  if (box) {
+    box.hidden = false;
+    box.textContent = 'سألنا الفصل: هل وصلت الفكرة؟ — بنستنى الإجابات…';
+  }
+});
+
+// ---------- واجب من السؤال الحالي (بند ٤٣٦) ----------
+document.getElementById('homeworkFromQuiz').addEventListener('click', () => {
+  if (!lastQuiz) return alert('مفيش سؤال حالي.');
+  send({ type: 'homework-from-quiz' });
+  const line = document.getElementById('homeworkSent');
+  if (line) line.hidden = false;
+});
+
 // ---------- إرسال الواجب ----------
 document.getElementById('sendHomework').addEventListener('click', () => {
   const text = document.getElementById('homeworkText').value.trim();
@@ -1924,6 +1942,20 @@ function aliasName(name) {
 }
 
 // جدول إجابات الطلاب + تصدير CSV
+let detailSortSpeed = false;   // ترتيب تفصيل الإجابات حسب السرعة (بند ٤٢٤)
+
+// بند ٤٣٣: نسبة الفهم في آخر ٣ أسئلة
+function renderLastThree(history) {
+  const box = document.getElementById('lastThreeBox');
+  if (!box) return;
+  const last = (history || []).slice(-3).filter((q) => q.answered > 0 && q.kind !== 'poll' && q.kind !== 'open');
+  if (!last.length) { box.hidden = true; box.textContent = ''; return; }
+  const avg = Math.round(last.reduce((sum, q) => sum + (q.correctCount / Math.max(1, q.answered)) * 100, 0) / last.length);
+  box.hidden = false;
+  box.textContent = 'نسبة الفهم في آخر ' + last.length + ' سؤال: ' + avg + '٪' +
+    (avg < 50 ? ' — الفصل محتاج إعادة شرح.' : avg < 75 ? ' — كويس، بس فيه نقطة محتاجة توضيح.' : ' — الفصل ماشي معاك.');
+}
+
 function renderDetail(detail) {
   lastQuizDetail = detail || [];
   const box = document.getElementById('detailBox');
@@ -1933,13 +1965,28 @@ function renderDetail(detail) {
     exportBtn.hidden = true;
     return;
   }
-  const rows = lastQuizDetail.map((d) => {
+  // بند ٤٢٤: نقدر نرتّب حسب سرعة الإجابة
+  const sorted = detailSortSpeed
+    ? [...lastQuizDetail].sort((a, b) => (a.seconds || 0) - (b.seconds || 0))
+    : lastQuizDetail;
+  const rows = sorted.map((d) => {
     const label = d.text !== null && d.text !== undefined
       ? d.text
       : (lastQuiz ? (lastQuiz.options[d.choice] || ('خيار ' + (d.choice + 1))) : ('خيار ' + (d.choice + 1)));
-    return '<div class="attendee"><span>' + aliasName(d.name) + '</span><span class="small">' + escapeHtml(label) + '</span></div>';
+    const time = typeof d.seconds === 'number' ? ' <span class="small">(' + d.seconds + 'ث)</span>' : '';
+    return '<div class="attendee"><span>' + aliasName(d.name) + time + '</span><span class="small">' + escapeHtml(label) + '</span></div>';
   });
-  box.innerHTML = rows.join('');
+  box.innerHTML = (lastQuizDetail.length
+    ? '<div class="btn-row" style="margin-bottom:6px"><button class="btn ghost small-btn" id="sortBySpeed">' +
+      (detailSortSpeed ? 'ترتيب: الأسرع أولًا ✓' : 'ترتيب حسب سرعة الإجابة') + '</button></div>'
+    : '') + rows.join('');
+  const sortBtn = document.getElementById('sortBySpeed');
+  if (sortBtn) {
+    sortBtn.addEventListener('click', () => {
+      detailSortSpeed = !detailSortSpeed;
+      renderDetail(lastQuizDetail);
+    });
+  }
   exportBtn.hidden = false;
 }
 
@@ -2647,6 +2694,18 @@ function connect() {
         }
         break;
 
+      case 'understanding-count': {
+        const box = document.getElementById('understandingBox');
+        if (box) {
+          const total = (msg.yes || 0) + (msg.no || 0);
+          const pct = total ? Math.round((msg.yes / total) * 100) : 0;
+          box.hidden = false;
+          box.textContent = 'هل وصلت الفكرة؟ نعم: ' + (msg.yes || 0) + ' · لا: ' + (msg.no || 0) +
+            (total ? ' — نسبة الفهم ' + pct + '٪' : ' — لسه محدش جاوب');
+        }
+        break;
+      }
+
       case 'team-scores':
         renderTeamScores(msg.round);
         break;
@@ -2844,6 +2903,7 @@ function connect() {
       case 'quiz-counts':
         renderResults(msg.counts, msg.answered, false, null);
         if (msg.teamRound) renderTeamScores(msg.teamRound);
+        renderLastThree(msg.history);
         if (msg.leaderboard) { lastBoard = msg.leaderboard; renderReport(msg.leaderboard, msg.history); }
         if (msg.detail) { lastDetail = msg.detail; renderDetail(msg.detail); renderWordCloud(msg.detail); }
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
@@ -2858,11 +2918,23 @@ function connect() {
         const rightCount = msg.counts[msg.correct] || 0;
         const classSize = msg.classSize || msg.counts.reduce((a, b) => a + b, 0);
         const pctBox = document.getElementById('classPct');
+        const pct = classSize ? Math.round((rightCount / classSize) * 100) : 0;
         if (pctBox && classSize) {
           pctBox.hidden = false;
-          pctBox.textContent = 'نسبة الفصل اللي جاوب صح: ' + Math.round((rightCount / classSize) * 100) +
+          pctBox.textContent = 'نسبة الفصل اللي جاوب صح: ' + pct +
             '٪ (' + rightCount + ' من ' + classSize + ' طالب).';
         }
+
+        // بند ٤٣٤: تنبيه لو النسبة قلت عن ٥٠٪
+        const alertBox = document.getElementById('lowScoreAlert');
+        if (alertBox) {
+          alertBox.hidden = !(classSize >= 3 && pct < 50);
+          alertBox.textContent = alertBox.hidden ? '' :
+            'أقل من نص الفصل جاوب صح (' + pct + '٪). جرّب تعيد الشرح أو ابعت السؤال واجب.';
+        }
+        // بند ٤٣٦: زرار الواجب من السؤال ده
+        const hwBtn = document.getElementById('homeworkFromQuiz');
+        if (hwBtn) hwBtn.hidden = false;
         break;
 
       case 'quiz-end':
