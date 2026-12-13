@@ -1098,8 +1098,14 @@ function connect() {
         myAnswer = null;
         renderQuiz();
         startQuizTimer(msg.endsAt);
-        // شارة "جديد" تظهر فقط إذا كان الطالب في تبويب السبورة
-        quizBadge.hidden = document.getElementById('quizPanel').classList.contains('active');
+        // على الموبايل السؤال لازم ياخد الشاشة: نفتح تبويب الكويز ونطلّع السؤال فوق
+        // بدل ما الطالب يفضل يدوّر تحته بين الدردشة والملاحظات وهو في الفصل.
+        const quizTab = document.querySelector('.tab[data-panel="quizPanel"]');
+        if (quizTab && !document.getElementById('quizPanel').classList.contains('active')) {
+          quizTab.click();
+          try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { window.scrollTo(0, 0); }
+        }
+        quizBadge.hidden = true;
         // ننبّه الطالب أن سؤالًا وصل
         if (navigator.vibrate) navigator.vibrate(80);
         break;
