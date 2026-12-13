@@ -1431,6 +1431,18 @@ document.getElementById('planHomework').addEventListener('click', () => {
 });
 
 // ---------- زر «الحصة خلصت» ----------
+document.getElementById('markAllPresent').addEventListener('click', () => {
+  if (!students.length) return alert('مفيش طلاب في الغرفة.');
+  send({ type: 'mark-all-attendance', status: 'present' });
+  showStatus('اتسجل حضور كل الطلاب. عدّل اللي غايب بضغطة.');
+});
+document.getElementById('markAllAbsent').addEventListener('click', () => {
+  if (!students.length) return alert('مفيش طلاب في الغرفة.');
+  if (!confirm('تسجل غياب كل الطلاب؟')) return;
+  send({ type: 'mark-all-attendance', status: 'absent' });
+  showStatus('اتسجل غياب كل الطلاب.');
+});
+
 document.getElementById('signalsBar').addEventListener('click', (event) => {
   const chip = event.target.closest('[data-clear]');
   if (!chip) return;

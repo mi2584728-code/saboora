@@ -140,6 +140,16 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
   log('تسجيل الحضور', markedOk, marked);
   await shot(t, '08-attendance');
 
+  // حضور جماعي بضغطة واحدة
+  await clickReal(t, '#markAllPresent');
+  await sleep(1200);
+  const allPresent = await t.evaluate(() => {
+    const rows = [...document.querySelectorAll('#attendanceList .attendee')];
+    return rows.length > 0 && rows.every((r) => r.textContent.includes('حاضر ✓'));
+  });
+  log('«الكل حاضر» بضغطة واحدة', allPresent, (await t.$$eval('#attendanceList .attendee', (els) => els.length)) + ' صف');
+  await shot(t, '08b-attendance-all');
+
   // ٤) الحصة خلصت + تقرير + تصدير
   await clickReal(t, '#lessonDone');
   await sleep(2000);

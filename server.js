@@ -238,6 +238,7 @@ const KNOWN_TYPES = new Set([
   'kick-all',
   'lesson-schedule',
   'mark-attendance',
+  'mark-all-attendance',
   'mute',
   'notes',
   'offer',
@@ -1570,6 +1571,15 @@ wss.on('connection', (ws) => {
     }
 
     // ---- تعليم الحضور يدويًا (حاضر/غايب) ----
+    // تسجيل حضور جماعي: «الكل حاضر» أو «الكل غايب» بضغطة واحدة
+    if (msg.type === 'mark-all-attendance' && ws.role === 'teacher') {
+      const status = msg.status === 'absent' ? 'absent' : 'present';
+      for (const student of room.students.values()) student.manual = status;
+      room.events.push({ at: Date.now(), text: status === 'present' ? 'تسجيل حضور الجميع' : 'تسجيل غياب الجميع' });
+      broadcastPresence(room);
+      return;
+    }
+
     if (msg.type === 'mark-attendance' && ws.role === 'teacher') {
       const student = room.students.get(String(msg.id));
       if (!student) return;

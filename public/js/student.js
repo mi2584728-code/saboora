@@ -483,6 +483,11 @@ document.getElementById('downloadBoard').addEventListener('click', () => {
 // ---------- الكويز ----------
 
 function renderQuiz() {
+  // صندوق السؤال المجهول بيتشال وقت السؤال نفسه: الشاشة تفضل للسؤال والخيارات
+  // والطالب مايدوسش عليه بالغلط وهو بيجاوب.
+  const anon = document.getElementById('anonQuestionBox');
+  if (anon) anon.hidden = Boolean(currentQuiz);
+
   if (!currentQuiz) {
     quizCard.hidden = true;
     quizEmpty.hidden = false;
