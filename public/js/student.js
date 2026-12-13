@@ -585,6 +585,29 @@ document.getElementById('downloadBoard').addEventListener('click', () => {
 
 // ---------- الكويز ----------
 
+// مهمة مؤقتة بعدّاد (بند ٤٢٧) — بتترسم كمان لما الطالب يدخل أو يعمل تحديث وسط المهمة
+function renderStudentTask(task) {
+  const box = document.getElementById('studentTaskBox');
+  if (!box) return;
+  if (studentTaskTimer) { clearInterval(studentTaskTimer); studentTaskTimer = null; }
+  if (!task || !task.endsAt || task.endsAt <= Date.now()) { box.hidden = true; box.textContent = ''; return; }
+  box.hidden = false;
+  const text = task.text || '';
+  const tick = () => {
+    const left = Math.max(0, Math.round((task.endsAt - Date.now()) / 1000));
+    // بند ٤٦٤: العدّاد كبير وواضح
+    box.innerHTML = '<div class="small">مهمة: ' + text + '</div>' +
+      '<div class="big-countdown">' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '</div>';
+    if (left <= 0) {
+      clearInterval(studentTaskTimer);
+      studentTaskTimer = null;
+      box.textContent = 'المهمة خلصت: ' + text;
+    }
+  };
+  tick();
+  studentTaskTimer = setInterval(tick, 1000);
+}
+
 function renderQuiz() {
   // صندوق السؤال المجهول بيتشال وقت السؤال نفسه: الشاشة تفضل للسؤال والخيارات
   // والطالب مايدوسش عليه بالغلط وهو بيجاوب.
@@ -1047,6 +1070,7 @@ function connect() {
 
       case 'state':
         hideWaiting();
+        renderStudentTask(msg.task || null);
         if (typeof msg.myPoints === 'number') {
           updatePointsBar(msg.myPoints);
           window.dispatchEvent(new CustomEvent('saboora-points', { detail: msg.myPoints }));
@@ -1302,23 +1326,7 @@ function connect() {
       }
 
       case 'task-start': {
-        const box = document.getElementById('studentTaskBox');
-        if (!box) break;
-        box.hidden = false;
-        if (studentTaskTimer) { clearInterval(studentTaskTimer); studentTaskTimer = null; }
-        const tick = () => {
-          const left = Math.max(0, Math.round((msg.endsAt - Date.now()) / 1000));
-          // بند ٤٦٤: العدّاد كبير وواضح
-          box.innerHTML = '<div class="small">مهمة: ' + (msg.text || '') + '</div>' +
-            '<div class="big-countdown">' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '</div>';
-          if (left <= 0) {
-            clearInterval(studentTaskTimer);
-            studentTaskTimer = null;
-            box.textContent = 'المهمة خلصت: ' + msg.text;
-          }
-        };
-        tick();
-        studentTaskTimer = setInterval(tick, 1000);
+        renderStudentTask(msg);
         showStatus('عندك مهمة من المعلم: ' + msg.text);
         break;
       }

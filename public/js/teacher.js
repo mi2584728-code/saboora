@@ -3280,6 +3280,8 @@ function connect() {
 
       case 'state':
         hideWaiting();
+        // مهمة مؤقتة شغالة: تفضل ظاهرة لو المعلم عمل تحديث للصفحة
+        renderTask(msg.task ? { text: msg.task.text, endsAt: msg.task.endsAt } : null);
         // لو الغرفة رجعت فاضية بعد إعادة تشغيل السيرفر، نعرض استرجاع النسخة المحفوظة
         if (window.checkSnapshotAfterState) setTimeout(() => window.checkSnapshotAfterState(msg), 400);
         if (msg.participation) lastParticipation = msg.participation;

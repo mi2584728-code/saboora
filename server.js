@@ -802,7 +802,11 @@ function sendState(ws, room) {
     accent: room.accent || '#2563eb',
     hasPassword: Boolean(room.password),
     allowStudentDraw: room.allowStudentDraw,
-    spotlight: room.spotlight
+    spotlight: room.spotlight,
+    // مهمة مؤقتة شغالة دلوقتي (بند ٤٢٧): اللي يدخل أو يعمل تحديث وسط المهمة يلاقيها
+    task: (room.task && room.task.endsAt > Date.now())
+      ? { text: room.task.text, endsAt: room.task.endsAt }
+      : null
   };
 
   if (ws.role === 'teacher') {
