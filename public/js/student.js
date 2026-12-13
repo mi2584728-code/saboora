@@ -623,7 +623,10 @@ function renderLessonLeft(endsAt) {
     }
     const m = Math.floor(left / 60000);
     const s2 = Math.floor((left % 60000) / 1000);
-    chip.textContent = 'باقي ' + m + ':' + String(s2).padStart(2, '0');
+    // نفس أرقام باقي الشاشة (عربية)
+    const digits = '٠١٢٣٤٥٦٧٨٩';
+    const ar = (n) => String(n).replace(/[0-9]/g, (d) => digits[Number(d)]);
+    chip.textContent = 'باقي ' + ar(m) + ':' + ar(String(s2).padStart(2, '0'));
     chip.hidden = false;
   };
   tick();
@@ -641,8 +644,10 @@ function renderStudentTask(task) {
   const tick = () => {
     const left = Math.max(0, Math.round((task.endsAt - Date.now()) / 1000));
     // بند ٤٦٤: العدّاد كبير وواضح
+    const digits = '٠١٢٣٤٥٦٧٨٩';
+    const ar = (n) => String(n).replace(/[0-9]/g, (d) => digits[Number(d)]);
     box.innerHTML = '<div class="small">مهمة: ' + text + '</div>' +
-      '<div class="big-countdown">' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '</div>';
+      '<div class="big-countdown">' + ar(Math.floor(left / 60)) + ':' + ar(String(left % 60).padStart(2, '0')) + '</div>';
     if (left <= 0) {
       clearInterval(studentTaskTimer);
       studentTaskTimer = null;

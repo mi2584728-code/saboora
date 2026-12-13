@@ -35,7 +35,9 @@ const chipState = (page) => page.evaluate(() => {
   const onScreen = !c.hidden && r.width > 0 && r.top >= 0 && r.top < innerHeight && r.left >= 0 && r.left < innerWidth;
   return { ok: onScreen, text: c.textContent.trim(), why: c.hidden ? 'مخفي' : (onScreen ? '' : 'برّه الشاشة') };
 });
-const toSeconds = (text) => { const m = text.match(/(\d+):(\d\d)/); return m ? Number(m[1]) * 60 + Number(m[2]) : -1; };
+const AR = '٠١٢٣٤٥٦٧٨٩';
+const latin = (t) => String(t || '').replace(/[٠-٩]/g, (d) => String(AR.indexOf(d)));
+const toSeconds = (text) => { const m = latin(text).match(/(\d+):(\d\d)/); return m ? Number(m[1]) * 60 + Number(m[2]) : -1; };
 (async () => {
   const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
   const t = await b.newPage(); await t.setViewport({ width: 1280, height: 800 });
@@ -80,7 +82,7 @@ const toSeconds = (text) => { const m = text.match(/(\d+):(\d\d)/); return m ? N
   await clickReal(t, '#startLessonTimer');
   await sleep(1500);
   const longState = await t.evaluate(() => { const c = document.getElementById('lessonClock'); return c ? { urgent: c.classList.contains('urgent'), text: c.textContent.trim() } : null; });
-  log('حصة ساعة: لون عادي في الأول', Boolean(longState) && !longState.urgent && /59:/.test(longState.text), longState ? longState.text : 'مفيش عنصر');
+  log('حصة ساعة: لون عادي في الأول', Boolean(longState) && !longState.urgent && /59:/.test(latin(longState.text)), longState ? longState.text : 'مفيش عنصر');
 
   // نرجّع مؤقت ٥ دقايق تاني عشان باقي الفحوصات (الطالب المفروض يشوف وقت قصير)
   await t.evaluate(() => { const m = document.getElementById('lessonMinutes'); if (m) { m.value = '5'; m.dispatchEvent(new Event('input', { bubbles: true })); } });

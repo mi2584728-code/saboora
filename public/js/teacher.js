@@ -1560,7 +1560,7 @@ function renderLessonClock() {
   const secs = Math.floor((left % 60000) / 1000);
   const warnMs = warnWindowMs();
   box.classList.toggle('urgent', warnMs > 0 && left <= warnMs);
-  box.textContent = 'باقي في الحصة ' + mins + ':' + String(secs).padStart(2, '0');
+  box.textContent = 'باقي في الحصة ' + toArabicDigits(mins + ':' + String(secs).padStart(2, '0'));
 
   // تنبيه واحد قبل النهاية، بنفس قاعدة اللون
   if (warnMs > 0 && left <= warnMs && !warnedFive) {

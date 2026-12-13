@@ -914,10 +914,11 @@ html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px
   margin: 0 0 8px;
 }
 @media (max-width: 430px) {
-  /* أربعة في سطر واحد على الموبايل: صفين كانوا بياخدوا ربع الشاشة فوق */
+  /* أربعة في سطر واحد على الموبايل، والتسميات كاملة مش مقصوصة */
   .quick-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .quick-bar .btn { font-size: 11px; padding: 6px 2px; min-height: 44px; line-height: 1.25; }
+  .quick-bar .btn { font-size: 12px; padding: 6px 2px; min-height: 44px; line-height: 1.2; }
 }
+.quick-bar .btn { white-space: nowrap; }
 .quick-bar .btn { width: auto; padding: 8px 12px; font-size: 13px; min-height: 40px; }
 
 /* مؤقت الحصة عند المعلم: ثابت تحت الشريط العلوي وبيبان في كل التبويبات */
