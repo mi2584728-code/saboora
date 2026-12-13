@@ -772,3 +772,28 @@ body.sheet-open { overflow: hidden; }
 /* قاعدة عامة: hidden معناه مخفي. قبل كده كلاسات زي .btn و.tools كانت بتتغلّب عليه
    فكانت أزرار «إيقاف التسجيل» و«إرجاع العرض» وأدوات رسم الطالب ظاهرة وهي المفروض مخفية. */
 [hidden] { display: none !important; }
+
+/* شريط إشارات الفصل: أيادي مرفوعة / مش فاهم / بطّل الشرح — ظاهر في تبويب السبورة
+   لأن المعلم واقف قدام الفصل ومش بيتنقل بين التابات عشان يشوف مين محتاج حاجة */
+.signals-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.signals-bar .signal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #7f1d1d;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 40px;
+}
+.signals-bar .signal-chip.hand { border-color: #93c5fd; background: #eff6ff; color: #1e3a8a; }
+.signals-bar .signal-chip.slow { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
+.signals-bar .signal-chip:active { transform: scale(.97); }

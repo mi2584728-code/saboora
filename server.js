@@ -290,7 +290,9 @@ const KNOWN_TYPES = new Set([
   'anon-question',
   'temp-leave',
   'get-quality',
-  'restore-attendance'
+  'restore-attendance',
+  'homework-done',
+  'clear-signals'
 ]);
 
 // أقصى طول مسموح لأي نص جوه رسالة
@@ -382,6 +384,8 @@ function sendJson(res, status, body) {
 }
 
 function serveStatic(pathname, res) {
+  // لو رد تاني اتبعت بالفعل (مسار API ما لقاش حالته) مينفعش نكتب هيدرز تانية
+  if (res.headersSent || res.writableEnded) return;
   const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   const filePath = path.join(PUBLIC_DIR, relative);
 
@@ -391,6 +395,7 @@ function serveStatic(pathname, res) {
   }
 
   fs.readFile(filePath, (err, data) => {
+    if (res.headersSent || res.writableEnded) return;
     if (err) {
       // صفحة 404 بالهوية بدل نص عادي
       return fs.readFile(path.join(PUBLIC_DIR, '404.html'), (e2, page) => {
@@ -731,6 +736,8 @@ function studentList(room) {
     role: s.role || 'speaker',
     hands: s.hands || 0,
     answers: s.answers || 0,
+    signals: s.signals || {},
+    homeworkDone: s.homeworkDone || null,
     behavior: s.behavior || []
   }));
 }
@@ -1605,7 +1612,12 @@ wss.on('connection', (ws) => {
       const student = room.students.get(ws.clientId);
       if (!student) return;
       const kind = msg.kind === 'slow' ? 'slow' : 'confused';
-      send(room.teacher, { type: 'signal', name: student.name, kind });
+      // بنحفظ الإشارة على الطالب نفسه عشان تفضل ظاهرة عند المعلم
+      // لحد ما يشيلها، مش مجرد رسالة بتعدّي وتضيع وسط الفصل.
+      student.signals = student.signals || {};
+      student.signals[kind] = Date.now();
+      send(room.teacher, { type: 'signal', id: student.id, name: student.name, kind });
+      broadcastPresence(room);
       return;
     }
 
@@ -2251,6 +2263,27 @@ wss.on('connection', (ws) => {
     }
 
     // ---- رفع الإيد للمشاركة ----
+    // الطالب علّم إنه خلّص الواجب: بنخزّنها عشان المعلم يشوف مين خلّص ومين لأ
+    if (msg.type === 'homework-done' && ws.role === 'student') {
+      const student = room.students.get(ws.clientId);
+      if (!student) return;
+      student.homeworkDone = msg.done ? { at: Date.now(), text: String(msg.text || '').slice(0, 200) } : null;
+      broadcastPresence(room);
+      return;
+    }
+
+    if (msg.type === 'clear-signals' && ws.role === 'teacher') {
+      const who = String(msg.id || '');
+      for (const student of room.students.values()) {
+        if (!who || student.id === who) {
+          student.signals = {};
+          student.handUp = false;
+        }
+      }
+      broadcastPresence(room);
+      return;
+    }
+
     if (msg.type === 'raise' && ws.role === 'student') {
       const student = room.students.get(ws.clientId);
       if (!student || student.muted) return;

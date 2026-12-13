@@ -287,6 +287,8 @@ function showHomework(text) {
   document.getElementById('homeworkDone').checked = done;
   document.getElementById('homeworkDone').onchange = (event) => {
     localStorage.setItem('homeworkDone:' + text, event.target.checked ? '1' : '0');
+    // بنبلّغ المعلم كمان، مش بنحفظها على الجهاز بس
+    send({ type: 'homework-done', done: event.target.checked, text });
   };
 }
 

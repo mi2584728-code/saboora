@@ -1431,6 +1431,13 @@ document.getElementById('planHomework').addEventListener('click', () => {
 });
 
 // ---------- زر «الحصة خلصت» ----------
+document.getElementById('signalsBar').addEventListener('click', (event) => {
+  const chip = event.target.closest('[data-clear]');
+  if (!chip) return;
+  send({ type: 'clear-signals', id: chip.dataset.clear });
+  chip.remove();
+});
+
 document.getElementById('lessonDone').addEventListener('click', () => {
   if (!confirm('تقفل الحصة وتطلع التقرير؟ الدخول هيتقفل والطلبة هيشوفوا رسالة النهاية.')) return;
   send({ type: 'close-room', closed: true });
@@ -2622,6 +2629,8 @@ function renderAttendance() {
   const onlineLine = document.getElementById('onlineLine');
   if (onlineLine) onlineLine.textContent = 'المتصلون الآن: ' + online;
   renderRaised();
+  renderSignals();
+  renderHomeworkWho();
 
   if (students.length === 0) {
     attendanceList.innerHTML = '<p class="small">لا يوجد طلاب بعد.</p>';
@@ -2800,6 +2809,35 @@ function renderAttendance() {
       row.appendChild(actions);
       attendanceList.appendChild(row);
     });
+}
+
+// شريط إشارات الفصل في تبويب السبورة: أيادي مرفوعة + مش فاهم + بطّل الشرح
+function renderSignals() {
+  const bar = document.getElementById('signalsBar');
+  if (!bar) return;
+  const hands = students.filter((s) => s.handUp);
+  const confused = students.filter((s) => s.signals && s.signals.confused);
+  const slow = students.filter((s) => s.signals && s.signals.slow);
+  const chips = [];
+  hands.forEach((s) => chips.push({ cls: 'hand', id: s.id, text: '✋ ' + s.name }));
+  confused.forEach((s) => chips.push({ cls: '', id: s.id, text: 'مش فاهم: ' + s.name }));
+  slow.forEach((s) => chips.push({ cls: 'slow', id: s.id, text: 'بطّل الشرح: ' + s.name }));
+  if (!chips.length) { bar.hidden = true; bar.innerHTML = ''; return; }
+  bar.hidden = false;
+  bar.innerHTML = chips.map((c) =>
+    '<button class="signal-chip ' + c.cls + '" data-clear="' + c.id + '" title="اضغط عشان تشيل الإشارة">' +
+    escapeHtml(c.text) + ' ✕</button>').join('');
+}
+
+// مين خلّص الواجب ومين لأ
+function renderHomeworkWho() {
+  const box = document.getElementById('homeworkWho');
+  if (!box) return;
+  const done = students.filter((s) => s.homeworkDone);
+  if (!students.length) { box.textContent = ''; return; }
+  const names = done.map((s) => s.name);
+  box.innerHTML = '<strong>الواجب:</strong> خلّصه ' + done.length + ' من ' + students.length +
+    (names.length ? ' — ' + escapeHtml(names.join('، ')) : '');
 }
 
 // الطلاب اللي رفعوا إيدهم
