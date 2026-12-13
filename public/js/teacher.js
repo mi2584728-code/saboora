@@ -796,6 +796,79 @@ document.getElementById('saveLessonTime').addEventListener('click', () => {
   showStatus(at ? 'الموعد اتحفظ، والطلاب هيشوفوا إشعار قبله.' : 'تم مسح موعد الحصة.');
 });
 
+// ---------- وصف نصي للسبورة لقارئ الشاشة ----------
+// بنحسب اللي على السبورة ونعلنه في منطقة aria-live، عشان اللي بيستخدم قارئ شاشة يعرف إيه اللي حصل
+let describeTimer = null;
+
+function describeBoard() {
+  const box = document.getElementById('boardDesc');
+  if (!box) return;
+  const items = (typeof board !== 'undefined' && Array.isArray(board.items)) ? board.items : [];
+  const texts = items.filter((item) => item && item.kind === 'text').length;
+  const lines = items.length - texts;
+  const total = items.length;
+  box.textContent = total === 0
+    ? 'السبورة فاضلة.'
+    : 'السبورة فيها ' + total + ' عنصر: ' + lines + ' رسم و' + texts + ' نص.';
+}
+
+function scheduleDescribe() {
+  if (describeTimer) return;
+  describeTimer = setTimeout(() => {
+    describeTimer = null;
+    describeBoard();
+  }, 800);
+}
+
+// ---------- خطة حصة جاهزة ----------
+function setPlanStep(text) {
+  const box = document.getElementById('planStep');
+  if (box) box.textContent = 'الخطوة الحالية: ' + text;
+}
+
+document.getElementById('planExplain').addEventListener('click', () => {
+  send({ type: 'board-flag', locked: true });
+  setPlanStep('شرح — السبورة مقفولة على الطلبة');
+  showStatus('الشرح: السبورة اتقفلت، الطلبة بيشوفوا بس.');
+});
+
+document.getElementById('planQuiz').addEventListener('click', () => {
+  document.querySelector('.tab[data-panel="quizPanel"]').click();
+  setPlanStep('كويز — اكتب سؤال وابعته');
+});
+
+document.getElementById('planSummary').addEventListener('click', () => {
+  document.getElementById('showSummary').click();
+  setPlanStep('تلخيص — الملخص ظهر للطلبة');
+});
+
+document.getElementById('planHomework').addEventListener('click', () => {
+  const input = document.getElementById('homeworkText');
+  if (input) input.focus();
+  setPlanStep('واجب — اكتب الواجب وابعته');
+});
+
+// ---------- زر «الحصة خلصت» ----------
+document.getElementById('lessonDone').addEventListener('click', () => {
+  if (!confirm('تقفل الحصة وتطلع التقرير؟ الدخول هيتقفل والطلبة هيشوفوا رسالة النهاية.')) return;
+  send({ type: 'close-room', closed: true });
+  announceToClass('خلصت الحصة النهاردة. شكراً ليكم!');
+  renderReport(lastBoard, lastHistory);
+  const box = document.getElementById('reportBox');
+  if (box) {
+    // لو مفيش أسئلة في الحصة، بنكتب تقرير مختصر بالحضور
+    if (!box.textContent.trim()) {
+      box.innerHTML = '<h3 style="margin:0 0 8px;font-size:16px">تقرير الحصة</h3>' +
+        '<p class="small">الطلاب: ' + students.length + ' — ' +
+        'حاضر: ' + students.filter((s) => s.manual !== 'absent').length + ' — ' +
+        'غايب: ' + students.filter((s) => s.manual === 'absent').length + '</p>' +
+        '<p class="small">مفيش أسئلة كويز في الحصة دي.</p>';
+    }
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  showStatus('الحصة خلصت. التقرير تحت.');
+});
+
 // ---------- مؤقت الحصة + تنبيه قبل النهاية بـ٥ دقايق ----------
 let lessonTimerId = null;
 let warnedFive = false;
@@ -1323,6 +1396,12 @@ if (localStorage.getItem('lessonEnd:' + code)) {
 
 renderBank();
 document.getElementById('bankSearch').addEventListener('input', renderBank);
+
+// بنحدّث الوصف النصي للسبورة مع كل رسم جديد
+document.addEventListener('pointerup', scheduleDescribe);
+document.addEventListener('keyup', scheduleDescribe);
+setInterval(scheduleDescribe, 4000);
+setTimeout(describeBoard, 1500);
 
 // بنرسم كود QR أول ما الصفحة تفتح
 renderQr();

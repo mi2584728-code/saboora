@@ -44,6 +44,9 @@ function makeCode() {
   return code;
 }
 
+// عدد الغرف اللي كل جهاز عملها في آخر ١٠ دقايق (حماية من الإغراق)
+const roomCreations = new Map();
+
 function createRoom() {
   const code = makeCode();
   const room = {
@@ -202,6 +205,13 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && url.pathname === '/api/rooms') {
     // حد أقصى لعدد الغرف المتزامنة (حماية الذاكرة على الخطة المجانية)
     if (rooms.size >= 200) return sendJson(res, 503, { error: 'too_many_rooms' });
+    // حد لعدد الغرف اللي نفس الجهاز يقدر يعملها في وقت قصير (حماية من الإغراق)
+    const ip = String(req.socket.remoteAddress || 'unknown');
+    const now = Date.now();
+    const recent = (roomCreations.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+    if (recent.length >= 20) return sendJson(res, 429, { error: 'too_many_rooms_from_you' });
+    recent.push(now);
+    roomCreations.set(ip, recent);
     const room = createRoom();
     return sendJson(res, 200, { code: room.code });
   }

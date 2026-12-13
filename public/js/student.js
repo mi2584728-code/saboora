@@ -641,6 +641,17 @@ function renderMatchQuiz() {
   box.appendChild(sendBtn);
 }
 
+// ---------- وصف نصي للسبورة لقارئ الشاشة ----------
+function describeStudentBoard() {
+  const box = document.getElementById('boardDesc');
+  if (!box) return;
+  const items = (typeof board !== 'undefined' && Array.isArray(board.items)) ? board.items : [];
+  const total = items.length;
+  box.textContent = total === 0 ? 'السبورة فاضلة.' : 'السبورة فيها ' + total + ' عنصر من رسم المعلم.';
+}
+setInterval(describeStudentBoard, 5000);
+setTimeout(describeStudentBoard, 2000);
+
 // ---------- الاتصال ----------
 
 // لو الاتصال لسه بيفتح، بنحفظ الرسائل ونبعتها أول ما يفتح
