@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.44.0">
+  <meta name="app-version" content="1.45.0">
   <meta name="theme-color" content="#0f172a">
   <title>سبورة — سبورة مشتركة وكويز وحضور</title>
   <meta name="description" content="سبورة: غرفة فصل بكود، سبورة مشتركة وكويز لحظي وحضور تلقائي بدون تسجيل.">
   <meta property="og:title" content="سبورة — سبورة مشتركة وكويز وحضور">
   <meta property="og:description" content="افتح غرفة، خد كود، والطلاب يدخلوا باسمهم. سبورة مشتركة وكويز لحظي وحضور.">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="/css/style.css?v=1.44.0">
+  <link rel="stylesheet" href="/css/style.css?v=1.45.0">
 </head>
 <body>
 
@@ -21,6 +21,25 @@
   </header>
 
   <main class="wrap">
+
+    <!-- دخول سريع بالدور (ديمو): الضغطة بتفتح الغرفة على شاشة الدور الصح -->
+    <section class="card" id="rolesCard">
+      <h2 data-en="Quick demo login">دخول سريع بالدور (ديمو)</h2>
+      <p class="hint" data-en="Press a role to open the demo room on that screen. Demo data only — nothing real.">
+        اضغط على الدور وهيدخّلك على غرفة الديمو بشاشة الدور ده. بيانات ديمو وهمية، مش بتوصل لأي بيانات حقيقية.
+      </p>
+      <div class="btn-row" id="roleButtons">
+        <button class="btn" id="roleTeacher" data-en="Teacher">معلم</button>
+        <button class="btn ok" id="roleStudent" data-en="Student">طالب</button>
+        <button class="btn ghost" id="roleListener" data-en="Listener">مستمع</button>
+      </div>
+      <div class="small" style="margin-top:10px;line-height:1.9">
+        <div><strong>معلم:</strong> يفتح الغرفة، يكتب على السبورة، يبعت أسئلة، يشوف الحضور والتقرير.</div>
+        <div><strong>طالب:</strong> يشوف السبورة، يجاوب الأسئلة، يرفع إيده، ويكتب ملاحظاته.</div>
+        <div><strong>مستمع:</strong> يشوف السبورة والأسئلة بس — من غير رسم ولا إجابة.</div>
+      </div>
+      <div id="roleError" class="notice error" hidden></div>
+    </section>
 
     <!-- المعلم: إنشاء غرفة والحصول على كود -->
     <section class="card">
@@ -69,6 +88,40 @@
   </main>
 
   <script>
+    // ---------- دخول سريع بالدور (ديمو) ----------
+    const roleError = document.getElementById('roleError');
+    const roleButtons = {
+      roleTeacher: 'teacherUrl',
+      roleStudent: 'studentUrl',
+      roleListener: 'listenerUrl'
+    };
+
+    async function demoLogin(buttonId) {
+      const btn = document.getElementById(buttonId);
+      const original = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'بندخّلك…';
+      roleError.hidden = true;
+      try {
+        const res = await fetch('/api/demo-room', { method: 'POST' });
+        if (!res.ok) throw new Error('demo_failed');
+        const data = await res.json();
+        const target = data[roleButtons[buttonId]];
+        if (!target) throw new Error('no_target');
+        location.href = target;
+      } catch (err) {
+        roleError.textContent = 'تعذر الدخول للديمو. تأكد من الاتصال وجرّب تاني.';
+        roleError.hidden = false;
+        btn.disabled = false;
+        btn.textContent = original;
+      }
+    }
+
+    Object.keys(roleButtons).forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener('click', () => demoLogin(id));
+    });
+
     // ---------- إنشاء غرفة (للمعلم) ----------
     const createBtn = document.getElementById('createRoom');
     const createError = document.getElementById('createError');

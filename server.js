@@ -60,8 +60,8 @@ function logError(where, error) {
   console.error('[خطأ] ' + where + ' — ' + ((error && error.stack) || error));
 }
 
-function createRoom() {
-  const code = makeCode();
+function createRoom(fixedCode) {
+  const code = fixedCode || makeCode();
   const room = {
     code,
     createdAt: Date.now(),
@@ -117,7 +117,7 @@ function withSeq(room, msg) {
 }
 
 // دخول طالب فعلي للغرفة (بيتستخدم في الدخول العادي وبعد موافقة المعلم)
-function handleStudentEntry(room, ws, name, clientId, deviceId) {
+function handleStudentEntry(room, ws, name, clientId, deviceId, studentRole) {
   let student = room.students.get(clientId);
 
   // نفس الطالب من جهاز/تاب تاني: بنعرفها من بصمة الجهاز + نفس الاسم،
@@ -167,6 +167,9 @@ function handleStudentEntry(room, ws, name, clientId, deviceId) {
   ws.role = 'student';
   ws.room = room;
   ws.clientId = clientId;
+
+  // الدور بيتخزن مع الطالب، فلو الصفحة اتعملها تحديث بيرجع مستمع زي ما كان
+  if (studentRole) student.role = studentRole;
 
   send(ws, { type: 'joined', role: 'student', code: room.code, studentId: clientId, color: student.color, name: student.name });
   sendState(ws, room);
@@ -410,6 +413,49 @@ const server = http.createServer((req, res) => {
     return sendJson(res, 200, { code: room.code });
   }
 
+  // غرفة ديمو جاهزة (أزرار الأدوار في الصفحة الرئيسية):
+  // غرفة واحدة ثابتة في الذاكرة، فيها سبورة وواجب ومهام، عشان اللي يدوس «معلم» أو «طالب»
+  // يلاقي شاشة فيها حياة على طول. بياناتها وهمية ومابتلمسش أي غرفة حقيقية.
+  if (req.method === 'POST' && url.pathname === '/api/demo-room') {
+    let room = rooms.get('DEMO1');
+    if (!room) {
+      room = createRoom('DEMO1');
+      room.title = 'غرفة ديمو — سبورة';
+      room.notes = 'غرفة تجريبية: بياناتها وهمية ومش بتوصل لأي بيانات حقيقية.';
+      room.homework = 'جرّب: ارسم حاجة على السبورة، وبعدها ابعت سؤال للطالب الديمو.';
+      room.strokes.push({
+        id: 'demo-text',
+        kind: 'text',
+        x: 0.08,
+        y: 0.12,
+        text: 'أهلًا في غرفة الديمو 👋',
+        color: '#1d4ed8',
+        size: 0.06,
+        author: 'teacher'
+      });
+      room.strokes.push({
+        id: 'demo-stroke',
+        kind: 'stroke',
+        tool: 'pen',
+        color: '#16a34a',
+        width: 0.004,
+        points: [[0.1, 0.3], [0.25, 0.35], [0.4, 0.3], [0.55, 0.36]],
+        author: 'teacher'
+      });
+      room.tasks = [
+        { id: 'task0', text: 'شرح الفكرة الأولى', done: true },
+        { id: 'task1', text: 'سؤال سريع على الفصل', done: false }
+      ];
+      room.announcement = 'دي غرفة ديمو: جرّب فيها براحتك.';
+    }
+    return sendJson(res, 200, {
+      code: room.code,
+      teacherUrl: '/teacher.html?code=' + room.code,
+      studentUrl: '/student.html?code=' + room.code + '&name=' + encodeURIComponent('طالب ديمو'),
+      listenerUrl: '/student.html?code=' + room.code + '&name=' + encodeURIComponent('مستمع ديمو') + '&role=listener'
+    });
+  }
+
   // التأكد من وجود غرفة قبل دخول الطالب
   const match = url.pathname.match(/^\/api\/rooms\/([A-Z0-9]{4,8})$/);
   if (req.method === 'GET' && match) {
@@ -537,6 +583,7 @@ function sendState(ws, room) {
     send(ws, {
       ...base,
       // نقط الطالب نفسه (بند ٤٩٥)
+      role: me ? (me.role || 'speaker') : 'speaker',
       myPoints: me ? (me.points || 0) : 0,
       quiz: room.quiz ? {
         kind: room.quiz.kind,
@@ -736,7 +783,9 @@ wss.on('connection', (ws) => {
         }
 
         // دخول عادي (أو رجوع بعد انقطاع)
-        handleStudentEntry(room, ws, name, clientId, deviceId);
+        // دور الطالب من الرابط (زرار «مستمع» في صفحة الدخول)
+        const studentRole = msg.studentRole === 'listener' ? 'listener' : 'speaker';
+        handleStudentEntry(room, ws, name, clientId, deviceId, studentRole);
       }
       return;
     }

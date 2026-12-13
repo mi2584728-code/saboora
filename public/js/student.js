@@ -769,6 +769,12 @@ if (understoodNo) {
   understoodNo.addEventListener('click', () => send({ type: 'understanding-answer', value: false }));
 }
 
+// دور الطالب من الرابط: ?role=listener يعني مستمع (بيشوف بس)
+function roleFromLink() {
+  const wanted = new URLSearchParams(location.search).get('role');
+  return wanted === 'listener' ? 'listener' : 'speaker';
+}
+
 function connect() {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   socket = new WebSocket(protocol + '//' + location.host + '/ws');
@@ -785,7 +791,9 @@ function connect() {
       clientId,
       deviceId,
       password: roomPassword,
-      token: joinToken || undefined
+      token: joinToken || undefined,
+      // زرار «مستمع» في صفحة الدخول بيبعت الدور من الرابط
+      studentRole: roleFromLink()
     });
     errorBox.hidden = true;
     startPingWatch();
