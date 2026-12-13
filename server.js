@@ -542,8 +542,8 @@ wss.on('connection', (ws) => {
 
     // ---- السبورة ----
     if (msg.type === 'draw-start' && msg.stroke && canDraw(room, ws)) {
-      const tools = ['pen', 'eraser', 'line', 'rect', 'ellipse'];
-      const isShape = ['line', 'rect', 'ellipse'].includes(msg.stroke.tool);
+      const tools = ['pen', 'eraser', 'line', 'rect', 'ellipse', 'triangle', 'arrow', 'star', 'compass', 'highlighter'];
+      const isShape = ['line', 'rect', 'ellipse', 'triangle', 'arrow', 'star', 'compass'].includes(msg.stroke.tool);
       const stroke = {
         id: String(msg.stroke.id),
         kind: 'stroke',

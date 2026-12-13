@@ -903,6 +903,14 @@ document.getElementById('restoreBoardCopy').addEventListener('click', () => {
   showStatus('اترجعت النسخة: ' + saves[index].name);
 });
 
+// ---------- المسطرة: دليل أفقي بيتحرك مع المؤشر ----------
+document.getElementById('rulerBtn').addEventListener('click', (event) => {
+  const on = !board.ruler;
+  board.ruler = on ? { y: 0.5 } : null;
+  event.currentTarget.textContent = on ? 'إخفاء المسطرة' : 'مسطرة';
+  board.redraw();
+});
+
 // ---------- تحديد عنصر وتعديله ----------
 // كل تعديل بنبعته للسيرفر كـ item-update عشان الطلبة يشوفوه
 function sendItemUpdate(item) {

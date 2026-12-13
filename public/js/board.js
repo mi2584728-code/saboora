@@ -104,7 +104,7 @@ class Board {
         if (this.distanceToSegment(point, points[0], points[points.length - 1]) < threshold) return item;
         continue;
       }
-      if (['rect', 'ellipse', 'triangle', 'arrow', 'star'].includes(item.tool) && points.length >= 2) {
+      if (['rect', 'ellipse', 'triangle', 'arrow', 'star', 'compass'].includes(item.tool) && points.length >= 2) {
         const [x1, y1] = points[0];
         const [x2, y2] = points[points.length - 1];
         const left = Math.min(x1, x2) - threshold;
@@ -201,6 +201,11 @@ class Board {
       const point = this.toPoint(event);
       this.lastPoint = point;
       this.onCursor(point[0], point[1], this.tool === 'laser');
+      // المسطرة بتتحرك مع المؤشر
+      if (this.ruler) {
+        this.ruler.y = point[1];
+        this.redraw();
+      }
       // مؤشر الليزر: نقطة حمراء كبيرة بتتحرك مع الإصبع من غير ما ترسم
       if (this.tool === 'laser') {
         this.laser = { x: point[0], y: point[1] };
@@ -434,6 +439,13 @@ class Board {
       ctx.moveTo(x2 * this.width - head * Math.cos(angle - Math.PI / 7), y2 * this.height - head * Math.sin(angle - Math.PI / 7));
       ctx.lineTo(x2 * this.width, y2 * this.height);
       ctx.lineTo(x2 * this.width - head * Math.cos(angle + Math.PI / 7), y2 * this.height - head * Math.sin(angle + Math.PI / 7));
+    } else if (item.tool === 'compass') {
+      // فرجار: دايرة كاملة مركزها أول نقطة ونص قطرها المسافة للسحب
+      const cx = x1 * this.width;
+      const cy = y1 * this.height;
+      const radius = Math.hypot((x2 - x1) * this.width, (y2 - y1) * this.height);
+      ctx.moveTo(cx + radius, cy);
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     } else if (item.tool === 'star') {
       // نجمة خماسية جوه المربع المحيط
       const cx = left + w / 2;
@@ -594,6 +606,30 @@ class Board {
       ctx.fillText(cursor.name, cursor.x * this.width + 8, cursor.y * this.height - 8);
       ctx.restore();
     }
+  }
+
+  // المسطرة: شريط أفقي شفاف بعلامات، بيتحرك مع المؤشر كدليل
+  drawRuler() {
+    if (!this.ruler) return;
+    const ctx = this.ctx;
+    const y = this.ruler.y * this.height;
+    ctx.save();
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.12)';
+    ctx.fillRect(0, y - 18, this.width, 36);
+    ctx.strokeStyle = 'rgba(37, 99, 235, 0.7)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < this.width; x += 40) {
+      const tall = (x / 40) % 5 === 0;
+      ctx.beginPath();
+      ctx.moveTo(x, y - (tall ? 12 : 6));
+      ctx.lineTo(x, y + (tall ? 12 : 6));
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(this.width, y);
+    ctx.stroke();
+    ctx.restore();
   }
 
   // نقطة الليزر: دايرة حمراء شفافة حوالين مكان المؤشر
@@ -775,6 +811,7 @@ class Board {
     }
     this.drawSelectionFrame();
     this.drawCursors();
+    this.drawRuler();
     this.drawLaser();
     this.drawSelectionPreview();
     this.drawSpotlight();
