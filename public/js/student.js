@@ -426,10 +426,23 @@ function renderQuiz() {
 
 // ---------- الاتصال ----------
 
+// لو الاتصال لسه بيفتح، بنحفظ الرسائل ونبعتها أول ما يفتح
+// (مهم على الخطة المجانية لأن السيرفر بياخد وقت لحد ما يصحى)
+const outbox = [];
+
 function send(message) {
   if (socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(message));
+    return;
   }
+  // بنحفظ آخر ٢٠ رسالة بالكتير عشان الذاكرة
+  outbox.push(message);
+  if (outbox.length > 20) outbox.shift();
+}
+
+function flushOutbox() {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  while (outbox.length) socket.send(JSON.stringify(outbox.shift()));
 }
 
 function showStatus(text) {
@@ -449,6 +462,7 @@ function connect() {
   socket = new WebSocket(protocol + '//' + location.host + '/ws');
 
   socket.addEventListener('open', () => {
+    setTimeout(flushOutbox, 50);   // بعد ما رسالة join تتبعت
     // لو النت لسه واقع فعليًا، مانشيلش شريط القراءة فقط
     setReadOnly(!navigator.onLine);
     send({ type: 'join', role: 'student', code, name: name || 'طالب', clientId, password: roomPassword });
