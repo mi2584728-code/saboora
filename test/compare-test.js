@@ -31,9 +31,19 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
   const sb = await launch({ width: 390, height: 844 });
   const s1 = await sb.newPage();
   await s1.goto(BASE + '/student.html?code=' + code + '&name=' + encodeURIComponent('سارة'), { waitUntil: 'networkidle2' });
-  await sleep(1500);
+  // نستنى لحد ما الطالب يدخل فعلًا (السيرفر المجاني بياخد وقت)
+  for (let i = 0; i < 40; i++) {
+    const joined = await s1.evaluate(() => document.getElementById('waitingOverlay').hidden).catch(() => false);
+    if (joined) break;
+    await sleep(250);
+  }
   await t.evaluate(() => document.querySelector('.tab[data-panel="attendPanel"]').click());
   await sleep(600);
+  for (let i = 0; i < 20; i++) {
+    const has = await t.evaluate(() => document.getElementById('attendanceList').textContent.includes('سارة'));
+    if (has) break;
+    await sleep(250);
+  }
 
   const compare = await t.evaluate(() => {
     const box = document.getElementById('compareBox');

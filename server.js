@@ -407,12 +407,19 @@ wss.on('connection', (ws) => {
       }
 
       if (msg.role === 'teacher') {
-        // معلم واحد بس: لو فيه معلم متصل، التاني بياخد رسالة واضحة
+        // معلم واحد بس: نفس الجهاز يعمل تحديث عادي، وجهاز تاني بياخد رسالة واضحة
+        const teacherId = String(msg.teacherId || '');
         if (room.teacher && room.teacher !== ws && room.teacher.readyState === 1) {
-          send(ws, { type: 'error', message: 'teacher_taken' });
-          return;
+          const sameDevice = teacherId && room.teacher.teacherId === teacherId;
+          if (!sameDevice) {
+            send(ws, { type: 'error', message: 'teacher_taken' });
+            return;
+          }
+          // نفس الجهاز: نقفل الاتصال القديم ونكمّل بالجديد
+          try { room.teacher.close(); } catch { /* تجاهل */ }
         }
         room.teacher = ws;
+        ws.teacherId = teacherId;
         ws.role = 'teacher';
         ws.room = room;
         send(ws, { type: 'joined', role: 'teacher', code: room.code });

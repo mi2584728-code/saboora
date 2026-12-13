@@ -1661,7 +1661,14 @@ function connect() {
 
   socket.addEventListener('open', () => {
     setTimeout(flushOutbox, 50);   // بعد ما رسالة join تتبعت
-    send({ type: 'join', role: 'teacher', code });
+    // معرّف ثابت للمعلم على الجهاز: نفس الجهاز يعمل تحديث للصفحة عادي،
+    // وجهاز تاني بياخد رسالة إن الغرفة مفتوحة عند معلم تاني
+    let teacherId = localStorage.getItem('teacherId');
+    if (!teacherId) {
+      teacherId = 't' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem('teacherId', teacherId);
+    }
+    send({ type: 'join', role: 'teacher', code, teacherId });
     errorBox.hidden = true;
     startPingWatch('connBadge');
   });
