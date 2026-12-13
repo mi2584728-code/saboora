@@ -58,6 +58,24 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
   const back = await s.evaluate(() => ({ dir: document.documentElement.dir, hand: document.getElementById('raiseHand').textContent.trim() }));
   check('الرجوع للعربي شغال', back.dir === 'rtl' && back.hand.includes('إيد مرفوعة'), JSON.stringify(back));
 
+  // ٤ب) صفحة المعلم بالإنجليزي
+  const code2 = await fetch(BASE + '/api/rooms', { method: 'POST' }).then((r) => r.json()).then((d) => d.code);
+  const tb = await launch({ width: 1280, height: 900 });
+  const tp = await tb.newPage();
+  await tp.goto(BASE + '/teacher.html?code=' + code2, { waitUntil: 'networkidle2' });
+  await sleep(1200);
+  await tp.evaluate(() => document.getElementById('langToggle').click());
+  await sleep(1500);
+  const te = await tp.evaluate(() => ({
+    dir: document.documentElement.dir,
+    title: document.querySelector('h1').textContent.trim(),
+    start: document.getElementById('startQuiz').textContent.trim(),
+    copy: document.getElementById('copyLink').textContent.trim(),
+    tab: document.querySelector('.tab[data-panel="quizPanel"]').textContent.trim()
+  }));
+  check('صفحة المعلم اتترجمت', te.dir === 'ltr' && te.start === 'Send question' && te.copy === 'Copy link', JSON.stringify(te));
+  await tb.close();
+
   // ٥) جهاز بلمسة واحدة: تظهر ملاحظة توضيحية
   const s2b = await launch({ width: 390, height: 844 });
   const s2 = await s2b.newPage();

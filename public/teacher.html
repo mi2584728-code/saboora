@@ -3,20 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.9.1">
+  <meta name="app-version" content="1.9.2">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.9.1">
+  <link rel="stylesheet" href="/css/style.css?v=1.9.2">
 </head>
 <body>
 
   <header class="topbar">
-    <h1>غرفة المعلم — سبورة</h1>
+    <h1 data-en="Teacher room — Saboora">غرفة المعلم — سبورة</h1>
     <span class="code-chip" id="codeChip">—</span>
     <span class="small" id="connBadge" title="جودة الاتصال بالسيرفر" style="opacity:.85">●</span>
-    <button class="btn ghost" id="presentBtn" style="width:auto;padding:8px 12px;font-size:14px" aria-label="وضع العرض على البروجيكتور" title="وضع العرض">عرض ⛶</button>
+    <button class="btn ghost" id="langToggle" style="width:auto;padding:6px 10px;font-size:13px">English</button>
+    <button class="btn ghost" id="presentBtn" style="width:auto;padding:8px 12px;font-size:14px" aria-label="وضع العرض على البروجيكتور" title="وضع العرض" data-en="Present ⛶">عرض ⛶</button>
   </header>
 
   <div id="waitingOverlay" class="waiting-overlay">
@@ -32,9 +33,9 @@
       <div><strong>رابط الطالب:</strong></div>
       <div class="mono small" id="studentLink" style="word-break:break-all">—</div>
       <div class="btn-row" style="margin-top:10px">
-        <button class="btn ghost" id="copyLink" style="width:auto">نسخ الرابط</button>
-        <button class="btn ghost" id="copyCode" style="width:auto">نسخ الكود</button>
-        <button class="btn ghost" id="shareWhatsapp" style="width:auto">إرسال على واتساب</button>
+        <button class="btn ghost" id="copyLink" style="width:auto" data-en="Copy link">نسخ الرابط</button>
+        <button class="btn ghost" id="copyCode" style="width:auto" data-en="Copy code">نسخ الكود</button>
+        <button class="btn ghost" id="shareWhatsapp" style="width:auto" data-en="Send on WhatsApp">إرسال على واتساب</button>
       </div>
       <div class="small" id="onlineLine" style="margin-top:8px">المتصلون الآن: 0</div>
     </div>
@@ -55,16 +56,16 @@
         <button class="tool-btn" id="useTemplate">استخدام</button>
       </div>
       <div class="btn-row" style="margin-top:10px">
-        <button class="btn ghost" id="sendAnnounce">إرسال الإعلان</button>
-        <button class="btn ghost" id="clearAnnounce">مسح الإعلان</button>
+        <button class="btn ghost" id="sendAnnounce" data-en="Send announcement">إرسال الإعلان</button>
+        <button class="btn ghost" id="clearAnnounce" data-en="Clear announcement">مسح الإعلان</button>
       </div>
       <div class="small" id="sentLog" style="margin-top:8px"></div>
     </div>
     <div class="notice error" id="errorBox" hidden></div>
 
     <nav class="tabs">
-      <button class="tab active" data-panel="boardPanel">السبورة</button>
-      <button class="tab" data-panel="quizPanel">الكويز</button>
+      <button class="tab active" data-panel="boardPanel" data-en="Board">السبورة</button>
+      <button class="tab" data-panel="quizPanel" data-en="Quiz">الكويز</button>
       <button class="tab" data-panel="attendPanel">الحضور <span class="counter" id="attendCount">0</span></button>
     </nav>
 
@@ -133,20 +134,20 @@
         </div>
 
         <div class="btn-row" style="margin-top:12px">
-          <button class="btn secondary" id="undoBtn">تراجع</button>
-          <button class="btn secondary" id="redoBtn">إعادة</button>
-          <button class="btn ghost" id="savePngBtn">حفظ صورة</button>
-          <button class="btn ghost" id="uploadImageBtn">صورة على السبورة</button>
-          <button class="btn ghost" id="insertTableBtn">جدول</button>
+          <button class="btn secondary" id="undoBtn" data-en="Undo">تراجع</button>
+          <button class="btn secondary" id="redoBtn" data-en="Redo">إعادة</button>
+          <button class="btn ghost" id="savePngBtn" data-en="Save image">حفظ صورة</button>
+          <button class="btn ghost" id="uploadImageBtn" data-en="Image on board">صورة على السبورة</button>
+          <button class="btn ghost" id="insertTableBtn" data-en="Table">جدول</button>
           <input type="file" id="boardImageFile" accept="image/*" hidden>
-          <button class="btn danger" id="clearBtn">مسح السبورة</button>
+          <button class="btn danger" id="clearBtn" data-en="Clear board">مسح السبورة</button>
         </div>
 
         <div class="tools" style="margin-top:16px">
           <button class="btn ghost" id="prevPage" aria-label="الصفحة السابقة">◀ صفحة قبل</button>
           <span class="small" id="pageLabel">صفحة ١ من ١</span>
           <button class="btn ghost" id="nextPage" aria-label="الصفحة التالية">صفحة بعد ▶</button>
-          <button class="btn ghost" id="addPage" aria-label="أضف صفحة سبورة جديدة">صفحة جديدة +</button>
+          <button class="btn ghost" id="addPage" aria-label="أضف صفحة سبورة جديدة" data-en="New page +">صفحة جديدة +</button>
           <button class="btn ghost" id="exportPdf">تصدير السبورة PDF</button>
         </div>
 
@@ -222,9 +223,9 @@
         </select>
 
         <div class="btn-row" style="margin-top:14px">
-          <button class="btn" id="startQuiz">أرسل السؤال للطلاب</button>
-          <button class="btn ok" id="revealQuiz" disabled>أظهر الإجابة</button>
-          <button class="btn secondary" id="endQuiz" disabled>إنهاء السؤال</button>
+          <button class="btn" id="startQuiz" data-en="Send question">أرسل السؤال للطلاب</button>
+          <button class="btn ok" id="revealQuiz" disabled data-en="Reveal answer">أظهر الإجابة</button>
+          <button class="btn secondary" id="endQuiz" disabled data-en="End question">إنهاء السؤال</button>
         </div>
 
         <div class="btn-row" style="margin-top:10px">
@@ -321,12 +322,12 @@
 
         <label for="homeworkText">واجب آخر الحصة</label>
         <input type="text" id="homeworkText" placeholder="مثال: حل تمارين صفحة ٤٢ رقم ١ إلى ٥">
-        <button class="btn" id="sendHomework" style="margin-top:8px">إرسال الواجب للطلبة</button>
+        <button class="btn" id="sendHomework" style="margin-top:8px" data-en="Send homework">إرسال الواجب للطلبة</button>
         <div class="small" id="homeworkSent" hidden>الواجب اتبعت لكل الطلاب.</div>
         <div class="btn-row" style="margin-top:14px">
-          <button class="btn ghost" id="pickStudent">اختيار طالب عشوائي</button>
+          <button class="btn ghost" id="pickStudent" data-en="Pick a student">اختيار طالب عشوائي</button>
           <button class="btn ghost" id="copySummary">نسخ ملخص الحصة</button>
-          <button class="btn ghost" id="printAttendance">طباعة كشف الحضور</button>
+          <button class="btn ghost" id="printAttendance" data-en="Print attendance">طباعة كشف الحضور</button>
           <button class="btn ghost" id="exportReportPdf">تقرير الحصة PDF</button>
           <button class="btn ghost" id="exportRoom">تصدير بيانات الغرفة JSON</button>
           <button class="btn ghost" id="showEvents">سجل أحداث الغرفة</button>
@@ -337,14 +338,15 @@
           <input type="text" id="roomPassword" maxlength="30" placeholder="كلمة سر الغرفة (اختياري)" style="flex:1;min-width:180px">
           <button class="tool-btn" id="savePassword">حفظ كلمة السر</button>
           <button class="tool-btn" id="showAttempts">سجل محاولات الدخول</button>
-          <button class="btn secondary" id="exportCsv">تصدير CSV</button>
+          <button class="btn secondary" id="exportCsv" data-en="Export CSV">تصدير CSV</button>
         </div>
       </div>
     </section>
 
   </main>
 
-  <script src="/js/board.js?v=1.9.1"></script>
-  <script src="/js/teacher.js?v=1.9.1"></script>
+  <script src="/js/i18n.js?v=1.9.2"></script>
+  <script src="/js/board.js?v=1.9.2"></script>
+  <script src="/js/teacher.js?v=1.9.2"></script>
 </body>
 </html>
