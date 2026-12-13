@@ -395,3 +395,25 @@ body.no-fx *, body.no-fx *::before, body.no-fx *::after {
   .topbar h1 { font-size: 15px; line-height: 1.3; }
   .topbar .btn { padding: 8px 10px !important; }
 }
+
+/* مؤقت كبير على شاشة المعلم: يبان من آخر الفصل */
+#bigTimer {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  padding: 10px 26px;
+  border-radius: 14px;
+  font-size: 44px;
+  font-weight: 700;
+  z-index: 150;
+  font-variant-numeric: tabular-nums;
+}
+#bigTimer[hidden] { display: none; }
+
+/* رسم أعمدة الحضور */
+.chart-row { display: flex; align-items: flex-end; gap: 6px; height: 90px; margin-top: 8px; }
+.chart-bar { flex: 1; background: #2563eb; border-radius: 6px 6px 0 0; min-height: 4px; position: relative; }
+.chart-bar span { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--muted); }

@@ -563,6 +563,30 @@ document.getElementById('addPage').addEventListener('click', () => {
   send({ type: 'page-add' });
 });
 
+// ---------- مجموعات الفصل ----------
+document.getElementById('makeGroups').addEventListener('click', () => {
+  const count = Number(prompt('عدد المجموعات؟', '2'));
+  if (!count || count < 2) return;
+  const names = students.map((s) => s.name);
+  if (names.length < 2) return alert('محتاج طالبين على الأقل.');
+  // ترتيب عشوائي (Fisher–Yates)
+  for (let i = names.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [names[i], names[j]] = [names[j], names[i]];
+  }
+  const groups = Array.from({ length: Math.min(count, names.length) }, () => []);
+  names.forEach((name, index) => groups[index % groups.length].push(name));
+
+  const box = document.getElementById('groupsBox');
+  box.innerHTML = groups.map((group, i) =>
+    '<div style="margin:4px 0"><strong>مجموعة ' + (i + 1) + ':</strong> ' + escapeHtml(group.join('، ')) + '</div>'
+  ).join('');
+});
+
+document.getElementById('clearGroups').addEventListener('click', () => {
+  document.getElementById('groupsBox').innerHTML = '';
+});
+
 // ---------- اسم المكان ولونه ----------
 document.getElementById('saveBrand').addEventListener('click', () => {
   send({
@@ -622,6 +646,7 @@ document.getElementById('clearArchive').addEventListener('click', () => {
 
 function renderArchive() {
   renderMonthlySummary();
+  renderAttendanceChart();
   const box = document.getElementById('archiveList');
   if (!box) return;
   const query = (document.getElementById('archiveSearch').value || '').trim();
@@ -687,6 +712,23 @@ function renderMonthlySummary() {
   for (const entry of recent) for (const name of entry.students || []) names.add(name);
   box.hidden = false;
   box.textContent = 'آخر ٣٠ يوم: ' + recent.length + ' حصة، و' + names.size + ' طالب مختلف.';
+}
+
+// ---------- رسم بياني للحضور آخر ٨ حصص ----------
+function renderAttendanceChart() {
+  const box = document.getElementById('attendanceChart');
+  if (!box) return;
+  const list = readArchive().slice(-8);
+  if (!list.length) { box.innerHTML = ''; return; }
+  const max = Math.max(...list.map((entry) => (entry.students || []).length), 1);
+  box.innerHTML = '<strong>حضور آخر ' + list.length + ' حصة</strong><div class="chart-row">' +
+    list.map((entry) => {
+      const count = (entry.students || []).length;
+      const height = Math.max(6, Math.round((count / max) * 70));
+      const day = new Date(entry.at).toLocaleDateString('ar-EG', { day: '2-digit', month: '2-digit' });
+      return '<div class="chart-bar" style="height:' + height + 'px" title="' + day + ' — ' + count + ' طالب">' +
+        '<span>' + count + '</span></div>';
+    }).join('') + '</div>';
 }
 
 // ---------- ملخص لولي الأمر ----------
@@ -1010,6 +1052,7 @@ endQuizBtn.addEventListener('click', () => {
 
 function resetQuizUI() {
   clearInterval(quizTimer);
+  showBigTimer(null);
   document.getElementById('timerLine').hidden = true;
   renderDetail([]);
   startQuizBtn.disabled = false;
@@ -1023,6 +1066,16 @@ function resetQuizUI() {
   currentQuiz = null;
 }
 
+// مؤقت كبير يبان من آخر الفصل
+function showBigTimer(seconds) {
+  const box = document.getElementById('bigTimer');
+  const value = document.getElementById('bigTimerValue');
+  if (!box || !value) return;
+  if (seconds === null || seconds === undefined) { box.hidden = true; return; }
+  box.hidden = false;
+  value.textContent = seconds;
+}
+
 // مؤقت السؤال: نعد تنازليًا على شاشة المعلم، وعند الصفر نكشف الإجابة
 let quizTimer = null;
 let lastQuizDetail = [];
@@ -1031,15 +1084,17 @@ let lastQuiz = null;
 function startTimer(endsAt) {
   clearInterval(quizTimer);
   const line = document.getElementById('timerLine');
-  if (!endsAt) { line.hidden = true; return; }
+  if (!endsAt) { line.hidden = true; showBigTimer(null); return; }
   line.hidden = false;
 
   const tick = () => {
     const left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
     line.textContent = 'الوقت المتبقي: ' + left + ' ثانية';
+    showBigTimer(left);   // نفس الرقم بس كبير في وسط الشاشة
     if (left === 0) {
       clearInterval(quizTimer);
       line.textContent = 'انتهى وقت السؤال.';
+      showBigTimer(null);
       if (!revealBtn.disabled) revealBtn.click();
     }
   };
@@ -1203,7 +1258,13 @@ function renderAttendance() {
       const leave = student.leftAt
         ? ' — خرج ' + new Date(student.leftAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
         : (student.connected ? '' : ' — خرج');
-      right.textContent = time + leave + (student.manual === 'absent' ? ' — غايب' : student.manual === 'present' ? ' — حاضر' : '');
+      const points = student.points || 0;
+      const behavior = (student.behavior || []);
+      const lastBehavior = behavior.length ? behavior[behavior.length - 1] : null;
+      right.textContent = time + leave +
+        (student.manual === 'absent' ? ' — غايب' : student.manual === 'present' ? ' — حاضر' : '') +
+        ' — ' + points + ' نقطة' +
+        (lastBehavior ? (lastBehavior.kind === 'positive' ? ' · +' : ' · −') + (lastBehavior.note || '') : '');
 
       const actions = document.createElement('span');
       const presentBtn = document.createElement('button');
@@ -1239,6 +1300,22 @@ function renderAttendance() {
           logSent('رسالة لـ ' + student.name + ': ' + text.trim());
         }
       });
+      const behaviorBtn = document.createElement('button');
+      behaviorBtn.className = 'tool-btn';
+      behaviorBtn.textContent = 'ملاحظة';
+      behaviorBtn.style.marginRight = '6px';
+      behaviorBtn.addEventListener('click', () => {
+        const note = prompt('ملاحظة على ' + student.name + ' (اكتب الملاحظة، أو s قبلها عشان سلبية):');
+        if (!note || !note.trim()) return;
+        const negative = note.trim().startsWith('s ');
+        send({
+          type: 'behavior',
+          id: student.id,
+          kind: negative ? 'negative' : 'positive',
+          note: (negative ? note.trim().slice(2) : note.trim())
+        });
+      });
+
       const kickBtn = document.createElement('button');
       kickBtn.className = 'tool-btn';
       kickBtn.textContent = 'طرد';
@@ -1250,6 +1327,7 @@ function renderAttendance() {
       actions.appendChild(absentBtn);
       actions.appendChild(muteBtn);
       actions.appendChild(dmBtn);
+      actions.appendChild(behaviorBtn);
       actions.appendChild(kickBtn);
 
       row.appendChild(left);

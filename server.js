@@ -198,7 +198,11 @@ function studentList(room) {
     manual: s.manual || null,
     color: s.color,
     muted: Boolean(s.muted),
-    handUp: Boolean(s.handUp)
+    handUp: Boolean(s.handUp),
+    points: s.points || 0,
+    hands: s.hands || 0,
+    answers: s.answers || 0,
+    behavior: s.behavior || []
   }));
 }
 
@@ -735,6 +739,21 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- ملاحظة سلوك على طالب (إيجابية أو سلبية) ----
+    if (msg.type === 'behavior' && ws.role === 'teacher') {
+      const student = room.students.get(String(msg.id || ''));
+      if (!student) return;
+      const kind = msg.kind === 'negative' ? 'negative' : 'positive';
+      const note = String(msg.note || '').slice(0, 120);
+      student.behavior = student.behavior || [];
+      student.behavior.push({ kind, note, at: Date.now() });
+      if (student.behavior.length > 20) student.behavior.shift();
+      if (kind === 'positive') student.points = (student.points || 0) + 2;
+      logEvent(room, (kind === 'positive' ? 'ملاحظة إيجابية' : 'ملاحظة سلبية') + ': ' + student.name);
+      broadcast(room, { type: 'presence', students: studentList(room) });
+      return;
+    }
+
     // ---- كلمة سر الغرفة ----
     if (msg.type === 'set-password' && ws.role === 'teacher') {
       room.password = String(msg.password || '').slice(0, 30);
@@ -926,6 +945,12 @@ wss.on('connection', (ws) => {
 
       quiz.answers.set(ws.clientId, answer);
       quiz.answerTimes.set(ws.clientId, Date.now() - quiz.startedAt);
+      if (answerer) {
+        answerer.answers = (answerer.answers || 0) + 1;
+        answerer.points = (answerer.points || 0) + 1;   // نقطة على المشاركة
+        room.events.push({ at: Date.now(), text: 'إجابة: ' + answerer.name });
+        if (room.events.length > 50) room.events.shift();
+      }
 
       send(ws, { type: 'quiz-answered', choice: typeof answer === 'number' ? answer : null, text: typeof answer === 'string' ? answer : null });
       send(room.teacher, {
@@ -953,6 +978,8 @@ wss.on('connection', (ws) => {
         if (isCorrect) score.correct += 1;
         score.name = (room.students.get(id) || {}).name || score.name;
         room.scores.set(id, score);
+        const student = room.students.get(id);
+        if (student && isCorrect) student.points = (student.points || 0) + 2;
       }
 
       // نضيف السؤال لسجل الحصة
@@ -1006,6 +1033,12 @@ wss.on('connection', (ws) => {
     if (msg.type === 'raise' && ws.role === 'student') {
       const student = room.students.get(ws.clientId);
       if (!student || student.muted) return;
+      // أول ما يرفع الإيد (مش لما ينزّلها) بنحسبها مشاركة
+      if (msg.up && !student.handUp) {
+        student.hands = (student.hands || 0) + 1;
+        student.points = (student.points || 0) + 1;
+        room.events.push({ at: Date.now(), text: 'رفع إيد: ' + student.name });
+      }
       student.handUp = Boolean(msg.up);
       send(room.teacher, { type: 'raise', id: student.id, name: student.name, up: student.handUp });
       broadcastPresence(room);
