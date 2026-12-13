@@ -72,6 +72,8 @@ function createRoom() {
     grid: false,              // شبكة خلفية على السبورة
     locked: false,            // السبورة مقفولة مؤقتًا وقت الشرح
     allowStudentDraw: false,  // هل سمح المعلم للطلاب بالرسم؟
+    teams: [],                // فرق الفصل: [{ name, members: [معرّف الطالب] }]
+    teamTotals: new Map(),    // مجموع نقاط كل فريق عبر الأسئلة
     spotlight: { on: false, x: 0.5, y: 0.5, radius: 0.18 }, // تظليل للتركيز
     quiz: null,               // سؤال الكويز الحالي إن وُجد
     announcement: '',         // إعلان مثبت للطلاب
@@ -1097,6 +1099,35 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- فرق الفصل (كويز بين الفرق) ----
+    if (msg.type === 'set-teams' && ws.role === 'teacher') {
+      const raw = Array.isArray(msg.teams) ? msg.teams.slice(0, 8) : [];
+      room.teams = raw
+        .map((members, index) => ({
+          name: 'فريق ' + (index + 1),
+          members: (Array.isArray(members) ? members : []).map((id) => String(id)).filter((id) => room.students.has(id))
+        }))
+        .filter((team) => team.members.length > 0);
+      room.teamTotals = new Map();
+      room.teams.forEach((team) => room.teamTotals.set(team.name, { correct: 0, answered: 0 }));
+      // كل طالب يعرف فريقه
+      room.teams.forEach((team) => {
+        team.members.forEach((id) => {
+          const student = room.students.get(id);
+          if (student && student.socket) send(student.socket, { type: 'your-team', name: team.name });
+        });
+      });
+      broadcast(room, {
+        type: 'teams',
+        teams: room.teams.map((team) => ({
+          name: team.name,
+          members: team.members.map((id) => (room.students.get(id) || {}).name || 'طالب')
+        }))
+      });
+      logEvent(room, 'المعلم قسّم الفصل ' + room.teams.length + ' فرق');
+      return;
+    }
+
     // ---- مشاركة شاشة المعلم (WebRTC) ----
     // السيرفر بيمرّر العرض والجواب وعناوين الاتصال بس؛ الصورة بتمشي مباشرة بين الجهازين
     if (msg.type === 'rtc-offer' && ws.role === 'teacher') {
@@ -1388,6 +1419,26 @@ wss.on('connection', (ws) => {
         if (student && earnsPoints) student.points = (student.points || 0) + (quiz.points || 2);
       }
 
+      // كويز بين الفرق: نجمع صح/غلط كل فريق في السؤال ده
+      let teamRound = [];
+      if (room.teams.length) {
+        teamRound = room.teams.map((team) => {
+          let correct = 0;
+          let answered = 0;
+          team.members.forEach((id) => {
+            if (!quiz.answers.has(id)) return;
+            answered += 1;
+            if (isAnswerRight(quiz, quiz.answers.get(id))) correct += 1;
+          });
+          const total = room.teamTotals.get(team.name) || { correct: 0, answered: 0 };
+          total.correct += correct;
+          total.answered += answered;
+          room.teamTotals.set(team.name, total);
+          return { name: team.name, correct, answered, totalCorrect: total.correct, totalAnswered: total.answered };
+        });
+        broadcast(room, { type: 'team-scores', round: teamRound });
+      }
+
       // نضيف السؤال لسجل الحصة
       const times = [...quiz.answerTimes.values()];
       const avgMs = times.length ? Math.round(times.reduce((a, b) => a + b, 0) / times.length) : 0;
@@ -1416,7 +1467,8 @@ wss.on('connection', (ws) => {
         points: quiz.points || 2,
         detail: quizDetail(room, quiz),
         leaderboard: leaderboard(room),
-        history: room.quizHistory
+        history: room.quizHistory,
+        teamRound
       });
       // نحدّث قائمة الطلاب عند المعلم عشان النقاط الجديدة تبان فورًا
       send(ws, { type: 'presence', students: studentList(room) });

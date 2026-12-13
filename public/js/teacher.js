@@ -639,25 +639,53 @@ function renderPending(list) {
 document.getElementById('makeGroups').addEventListener('click', () => {
   const count = Number(prompt('عدد المجموعات؟', '2'));
   if (!count || count < 2) return;
-  const names = students.map((s) => s.name);
-  if (names.length < 2) return alert('محتاج طالبين على الأقل.');
+  const online = students.filter((s) => s.connected);
+  if (online.length < 2) return alert('محتاج طالبين على الأقل.');
   // ترتيب عشوائي (Fisher–Yates)
-  for (let i = names.length - 1; i > 0; i--) {
+  for (let i = online.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [names[i], names[j]] = [names[j], names[i]];
+    [online[i], online[j]] = [online[j], online[i]];
   }
-  const groups = Array.from({ length: Math.min(count, names.length) }, () => []);
-  names.forEach((name, index) => groups[index % groups.length].push(name));
+  const groupCount = Math.min(count, online.length);
+  const groups = Array.from({ length: groupCount }, () => []);
+  online.forEach((student, index) => groups[index % groupCount].push(student));
 
   const box = document.getElementById('groupsBox');
   box.innerHTML = groups.map((group, i) =>
-    '<div style="margin:4px 0"><strong>مجموعة ' + (i + 1) + ':</strong> ' + escapeHtml(group.join('، ')) + '</div>'
+    '<div style="margin:4px 0"><strong>فريق ' + (i + 1) + ':</strong> ' + escapeHtml(group.map((st) => st.name).join('، ')) + '</div>'
   ).join('');
+
+  // الفرق بتتحفظ على السيرفر عشان الكويز يعرف مين مع مين
+  send({ type: 'set-teams', teams: groups.map((group) => group.map((st) => st.id)) });
+  if (document.getElementById('teamQuiz').checked) {
+    showStatus('الفرق اتقسمت. ابدأ السؤال والنقط هتتجمع لكل فريق.');
+  }
 });
 
 document.getElementById('clearGroups').addEventListener('click', () => {
   document.getElementById('groupsBox').innerHTML = '';
+  const teamBox = document.getElementById('teamBox');
+  if (teamBox) { teamBox.hidden = true; teamBox.innerHTML = ''; }
+  send({ type: 'set-teams', teams: [] });
 });
+
+// ترتيب الفرق: أعلى مجموع صح الأول، وبعده نسبة الإجابات
+function renderTeamScores(round) {
+  const box = document.getElementById('teamBox');
+  if (!box) return;
+  if (!round || !round.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  const sorted = [...round].sort((a, b) => (b.totalCorrect - a.totalCorrect) || (b.totalAnswered - a.totalAnswered));
+  box.hidden = false;
+  box.innerHTML = '<h3 style="margin:0 0 6px">ترتيب الفرق</h3>' + sorted.map((team, index) =>
+    '<div style="margin:4px 0">' + (index + 1) + '. <strong>' + escapeHtml(team.name) + '</strong> — ' +
+    team.totalCorrect + ' صح من ' + team.totalAnswered + ' إجابة' +
+    ' <span class="small">(السؤال ده: ' + team.correct + ' من ' + team.answered + ')</span></div>'
+  ).join('');
+}
 
 // ---------- اسم المكان ولونه ----------
 document.getElementById('saveBrand').addEventListener('click', () => {
@@ -2619,6 +2647,10 @@ function connect() {
         }
         break;
 
+      case 'team-scores':
+        renderTeamScores(msg.round);
+        break;
+
       case 'rtc-answer': {
         const pc = sharePeers.get(msg.from);
         if (pc && msg.sdp) pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp }).catch(() => {});
@@ -2811,6 +2843,7 @@ function connect() {
 
       case 'quiz-counts':
         renderResults(msg.counts, msg.answered, false, null);
+        if (msg.teamRound) renderTeamScores(msg.teamRound);
         if (msg.leaderboard) { lastBoard = msg.leaderboard; renderReport(msg.leaderboard, msg.history); }
         if (msg.detail) { lastDetail = msg.detail; renderDetail(msg.detail); renderWordCloud(msg.detail); }
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);

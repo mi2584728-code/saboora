@@ -890,6 +890,31 @@ function connect() {
         }
         break;
 
+      case 'your-team': {
+        myTeam = msg.name || '';
+        let badge = document.getElementById('teamBadge');
+        if (!badge) {
+          badge = document.createElement('div');
+          badge.id = 'teamBadge';
+          badge.className = 'notice info';
+          const main = document.querySelector('main');
+          if (main) main.prepend(badge);
+        }
+        badge.textContent = 'أنت في ' + myTeam + ' — النقط بتتحسب للفريق كله.';
+        badge.hidden = !myTeam;
+        break;
+      }
+
+      case 'team-scores': {
+        const box = document.getElementById('teamScores');
+        const list = (msg.round || []).slice().sort((a, b) => (b.totalCorrect - a.totalCorrect) || (b.totalAnswered - a.totalAnswered));
+        if (!list.length || !box) break;
+        box.hidden = false;
+        box.innerHTML = '<strong>ترتيب الفرق:</strong> ' + list.map((team, index) =>
+          (index + 1) + '. ' + team.name + ' — ' + team.totalCorrect + ' صح').join(' · ');
+        break;
+      }
+
       case 'rtc-offer':
         handleTeacherOffer(msg.sdp).catch(() => hideTeacherScreen());
         break;
@@ -998,6 +1023,7 @@ function setLessonNotice(at, text) {
 
 // ---------- شاشة المعلم (بند ٩) ----------
 // الطالب بيستقبل صورة شاشة المعلم مباشرة من جهازه، من غير أي مكتبة
+let myTeam = '';
 let teacherPeer = null;
 let screenBox = null;
 
