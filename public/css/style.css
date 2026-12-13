@@ -909,16 +909,22 @@ html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px
    شبكة ٤ في سطر على الشاشة الكبيرة و٢×٢ على الموبايل، عشان مايفضلش زرار لوحده. */
 .quick-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   margin: 0 0 8px;
 }
 @media (max-width: 430px) {
   /* أربعة في سطر واحد على الموبايل، والتسميات كاملة مش مقصوصة */
-  .quick-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .quick-bar .btn { font-size: 12px; padding: 6px 2px; min-height: 44px; line-height: 1.2; }
+  .quick-bar { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+  .quick-bar .btn { font-size: 10.5px; padding: 6px 1px; min-height: 44px; line-height: 1.2; }
 }
 .quick-bar .btn { white-space: nowrap; }
+/* على الموبايل بنستخدم التسمية القصيرة، والكاملة على الشاشة الكبيرة */
+.quick-bar .lbl-short { display: none; }
+@media (max-width: 430px) {
+  .quick-bar .lbl-wide { display: none; }
+  .quick-bar .lbl-short { display: inline; }
+}
 .quick-bar .btn { width: auto; padding: 8px 12px; font-size: 13px; min-height: 40px; }
 
 /* مؤقت الحصة عند المعلم: ثابت تحت الشريط العلوي وبيبان في كل التبويبات */

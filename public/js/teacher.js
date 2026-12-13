@@ -2719,7 +2719,8 @@ function renderResults(counts, totalAnswered, revealed, correct) {
 // ---------- الحضور ----------
 
 function renderAttendance() {
-  attendCount.textContent = students.length;
+  // عدد الطلاب على التبويب بأرقام عربية زي باقي الشاشة
+  attendCount.textContent = String(students.length).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
   const online = students.filter((s) => s.connected).length;
   const onlineLine = document.getElementById('onlineLine');
   if (onlineLine) onlineLine.textContent = 'المتصلون الآن: ' + online;
@@ -4564,10 +4565,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const done = [...box.querySelectorAll('input[data-prep]')].filter((input) => input.checked).length;
     const line = document.getElementById('prepLine');
     if (line) {
-      // أرقام لاتينية عن قصد: ٥ العربي شبه ٠ في الخط الصغير، والناس بتقراها غلط
+      // أرقام عربية زي باقي الشاشة، وعدّة واحدة بس (كانت مكتوبة مرتين 0 من 5 و0/5)
+      const ar = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
       line.textContent = done >= total
-        ? 'كل حاجة جاهزة ✓ — الحصة تبدأ. (' + total + '/' + total + ')'
-        : 'خلصت ' + done + ' من ' + total + ' (' + done + '/' + total + ')';
+        ? 'خلصت ' + ar(done) + ' من ' + ar(total) + ' ✓ — الحصة تبدأ'
+        : 'خلصت ' + ar(done) + ' من ' + ar(total);
     }
     box.querySelectorAll('input[data-prep]').forEach((input) => {
       input.addEventListener('change', () => {
@@ -5090,6 +5092,32 @@ document.addEventListener('DOMContentLoaded', () => {
     const all = document.getElementById('markAllPresent');
     if (all && !all.disabled) all.click();
   });
+
+  // سؤال متابعة: ياخد سؤال من البنك ويبعته لللي غلطوا بس — بضغطة واحدة
+  const quickFollowup = document.getElementById('quickFollowup');
+  const retryBtn = document.getElementById('retryWrong');
+  if (quickFollowup) {
+    quickFollowup.addEventListener('click', () => {
+      const wrong = lastDetail.filter((d) => d.correct === false).map((d) => d.id).filter(Boolean);
+      if (!wrong.length) { showStatus('كل الطلاب جاوبوا صح، مفيش حد نعيد له.'); return; }
+      let bank = [];
+      try { bank = JSON.parse(localStorage.getItem('quizBank') || '[]'); } catch { bank = []; }
+      // نفضّل سؤال مختلف عن اللي لسه اتشرح، وإلا نعيد نفس السؤال
+      const current = lastQuizConfig ? lastQuizConfig.text : '';
+      const candidates = bank.filter((q) => q && q.text && q.text !== current);
+      const next = candidates.length ? candidates[candidates.length - 1] : null;
+      const config = next
+        ? { kind: next.kind || 'mcq', text: next.text, options: next.options || [], correct: Number.isInteger(next.correct) ? next.correct : 0, points: 2 }
+        : lastQuizConfig;
+      if (!config) { showStatus('مفيش سؤال نبعته. ابدأ سؤال الأول.'); return; }
+      sendQuiz(config, wrong);
+      showStatus(next ? 'اتبعت سؤال متابعة من البنك لللي غلطوا (' + wrong.length + ').' : 'اتعاد نفس السؤال لللي غلطوا (' + wrong.length + ').');
+    });
+    // بيبقى متاح بس لما يكون فيه حد غلط (نفس شرط زرار «أعد السؤال للغلطانيين»)
+    const syncFollow = () => { if (retryBtn) quickFollowup.disabled = retryBtn.hidden; };
+    try { new MutationObserver(syncFollow).observe(retryBtn, { attributes: true, attributeFilter: ['hidden'] }); } catch { /* تجاهل */ }
+    syncFollow();
+  }
 
   const quickTask = document.getElementById('quickTask');
   if (quickTask) quickTask.addEventListener('click', () => {
