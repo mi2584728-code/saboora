@@ -570,6 +570,10 @@ function connect() {
       case 'approved':
         document.getElementById('approvalCard').hidden = true;
         break;
+      case 'lesson-schedule':
+        setLessonNotice(msg.at, msg.text);
+        break;
+
       case 'role':
         applyRole(msg.role);
         break;
@@ -578,6 +582,7 @@ function connect() {
         hideWaiting();
         applyBrand(msg.title, msg.accent);
         setAnnouncement(msg.announcement);
+        setLessonNotice(msg.startAt || 0, msg.startNotice || '');
         board.setStrokes(msg.strokes || []);
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));
@@ -727,6 +732,42 @@ function connect() {
     setReadOnly(true);
     setTimeout(connect, 2000);
   });
+}
+
+// إشعار قبل بداية الحصة: «الحصة هتبدأ الساعة كذا — باقي كام دقيقة»
+let lessonTimer = null;
+
+function setLessonNotice(at, text) {
+  let box = document.getElementById('lessonNotice');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'lessonNotice';
+    box.className = 'notice info';
+    box.style.position = 'sticky';
+    box.style.top = '0';
+    box.style.zIndex = '44';
+    document.querySelector('main').prepend(box);
+  }
+  if (lessonTimer) { clearInterval(lessonTimer); lessonTimer = null; }
+  const start = Number(at) || 0;
+  if (!start) { box.hidden = true; box.textContent = ''; return; }
+
+  const tick = () => {
+    const left = start - Date.now();
+    if (left > 0) {
+      const mins = Math.ceil(left / 60000);
+      const time = new Date(start).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+      box.hidden = false;
+      box.textContent = (text ? text + ' — ' : '') + 'الحصة هتبدأ الساعة ' + time +
+        (mins >= 1 ? ' (باقي ' + mins + ' دقيقة)' : ' (باقي أقل من دقيقة)');
+    } else {
+      box.textContent = 'الحصة بدأت.';
+      box.hidden = false;
+      if (lessonTimer) { clearInterval(lessonTimer); lessonTimer = null; }
+    }
+  };
+  tick();
+  lessonTimer = setInterval(tick, 15000);
 }
 
 // دور الطالب: مستمع = بيشوف بس

@@ -73,6 +73,8 @@ function createRoom() {
     events: [],               // سجل أحداث مختصر (للمعلم)
     closed: false,            // قفل الدخول بعد بدء الحصة
     password: '',             // كلمة سر اختيارية للغرفة
+    startAt: 0,               // موعد بداية الحصة (للإشعار اللي قبلها)
+    startNotice: '',          // نص الإشعار اللي بيظهر للطلاب قبل البداية
     attempts: [],             // محاولات دخول فاشلة (للمعلم)
     quizHistory: [],          // كل الأسئلة اللي اتعرضت في الحصة
     scores: new Map()         // نتيجة كل طالب: إجابات صح
@@ -272,6 +274,8 @@ function sendState(ws, room) {
     grid: room.grid,
     locked: room.locked,
     announcement: room.announcement,
+    startAt: room.startAt || 0,
+    startNotice: room.startNotice || '',
     closed: room.closed,
     notes: room.notes || '',
     homework: room.homework || '',
@@ -1052,6 +1056,16 @@ wss.on('connection', (ws) => {
         answered: quiz.answers.size,
         detail: quizDetail(room, quiz)
       });
+      return;
+    }
+
+    // موعد الحصة + إشعار قبلها بيظهر للطلاب
+    if (msg.type === 'lesson-schedule' && ws.role === 'teacher') {
+      const at = Number(msg.at) || 0;
+      room.startAt = at > 0 ? at : 0;
+      room.startNotice = String(msg.text || '').slice(0, 200);
+      logEvent(room, room.startAt ? 'موعد الحصة: ' + new Date(room.startAt).toLocaleString('ar-EG') : 'تم مسح موعد الحصة');
+      broadcast(room, { type: 'lesson-schedule', at: room.startAt, text: room.startNotice });
       return;
     }
 

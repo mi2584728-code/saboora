@@ -698,6 +698,7 @@ document.getElementById('clearArchive').addEventListener('click', () => {
 
 function renderArchive() {
   renderMonthlySummary();
+  renderWeekly();
   renderAttendanceChart();
   const box = document.getElementById('archiveList');
   if (!box) return;
@@ -753,6 +754,96 @@ document.getElementById('archiveList').addEventListener('click', async (event) =
 });
 
 document.getElementById('archiveSearch').addEventListener('input', renderArchive);
+
+// ---------- موعد الحصة + إشعار قبلها ----------
+document.getElementById('saveLessonTime').addEventListener('click', () => {
+  const value = document.getElementById('lessonStart').value;
+  const text = document.getElementById('lessonNotice').value.trim();
+  const at = value ? new Date(value).getTime() : 0;
+  if (value && !at) return alert('الموعد مش مفهوم، جرّب تاني.');
+  send({ type: 'lesson-schedule', at, text });
+  showStatus(at ? 'الموعد اتحفظ، والطلاب هيشوفوا إشعار قبله.' : 'تم مسح موعد الحصة.');
+});
+
+// ---------- ملخص أسبوعي ----------
+// بنجمع آخر ٧ أيام من الأرشيف في كارت واحد يقدر المعلم ينسخه ويبعته لنفسه
+function buildWeeklySummary() {
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const list = readArchive().filter((entry) => new Date(entry.at).getTime() >= weekAgo);
+  if (!list.length) return null;
+  const names = new Set();
+  let totalStudents = 0;
+  let totalQuestions = 0;
+  let rightAnswers = 0;
+  let answered = 0;
+  for (const entry of list) {
+    for (const name of entry.students || []) names.add(name);
+    totalStudents += (entry.students || []).length;
+    for (const q of entry.questions || []) {
+      totalQuestions += 1;
+      rightAnswers += q.correctCount || 0;
+      answered += q.answered || 0;
+    }
+  }
+  const avgStudents = Math.round(totalStudents / list.length);
+  const accuracy = answered ? Math.round((rightAnswers / answered) * 100) : 0;
+  return {
+    sessions: list.length,
+    students: names.size,
+    avgStudents,
+    totalQuestions,
+    accuracy,
+    text: 'ملخص آخر ٧ أيام: ' + list.length + ' حصة، ' + names.size + ' طالب مختلف، ' +
+      'متوسط ' + avgStudents + ' طالب في الحصة، ' + totalQuestions + ' سؤال، ' +
+      'ونسبة الإجابات الصح ' + accuracy + '٪.'
+  };
+}
+
+function renderWeekly() {
+  const box = document.getElementById('weeklyBox');
+  if (!box) return;
+  const summary = buildWeeklySummary();
+  if (!summary) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = '<strong>الملخص الأسبوعي</strong><br>' + escapeHtml(summary.text) +
+    ' <button class="btn ghost" style="width:auto;margin-top:6px" id="copyWeekly">انسخ الملخص</button>';
+  const copy = document.getElementById('copyWeekly');
+  if (copy) {
+    copy.addEventListener('click', () => {
+      navigator.clipboard.writeText(summary.text).then(
+        () => { copy.textContent = 'اتنسخ ✓'; },
+        () => { copy.textContent = 'انسخه بإيدك'; }
+      );
+    });
+  }
+}
+
+// ---------- قائمة طلابي: أسماء محفوظة على الجهاز، ونشوف مين ناقص ----------
+function readRoster() {
+  try { return JSON.parse(localStorage.getItem('myStudents') || '[]'); } catch { return []; }
+}
+
+document.getElementById('saveRoster').addEventListener('click', () => {
+  const names = students.map((s) => s.name);
+  if (!names.length) return alert('مفيش طلاب في الغرفة دلوقتي.');
+  const old = readRoster();
+  const merged = [...new Set([...old, ...names])];
+  localStorage.setItem('myStudents', JSON.stringify(merged));
+  showStatus('قائمة طلابك بقت ' + merged.length + ' اسم.');
+});
+
+document.getElementById('checkRoster').addEventListener('click', () => {
+  const box = document.getElementById('rosterBox');
+  const list = readRoster();
+  if (!list.length) return alert('لسه مفيش قائمة محفوظة. احفظ القائمة في حصة فيها طلاب.');
+  const joined = new Set(students.map((s) => s.name));
+  const missing = list.filter((name) => !joined.has(name));
+  box.hidden = false;
+  box.innerHTML = '<strong>مين ناقص النهاردة؟</strong><br>' +
+    (missing.length
+      ? 'ناقص ' + missing.length + ' من ' + list.length + ': ' + missing.map(escapeHtml).join('، ')
+      : 'كل اللي في قائمتك (' + list.length + ') موجودين.');
+});
 
 // ---------- تصدير Excel بكل الأوراق ----------
 // بنبني ملف XML Spreadsheet 2003، وExcel وLibreOffice بيفتحوه بأكتر من ورقة.
