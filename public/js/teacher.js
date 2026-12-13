@@ -563,6 +563,15 @@ document.getElementById('addPage').addEventListener('click', () => {
   send({ type: 'page-add' });
 });
 
+// ---------- اسم المكان ولونه ----------
+document.getElementById('saveBrand').addEventListener('click', () => {
+  send({
+    type: 'room-brand',
+    title: document.getElementById('roomTitle').value.trim(),
+    accent: document.getElementById('roomAccent').value
+  });
+});
+
 // ---------- أرشيف الحصص (محفوظ في متصفح المعلم) ----------
 function readArchive() {
   try { return JSON.parse(localStorage.getItem('sessionArchive') || '[]'); } catch { return []; }
@@ -1511,6 +1520,8 @@ function connect() {
 
       case 'state':
         hideWaiting();
+        if (msg.title) document.getElementById('roomTitle').value = msg.title;
+        if (msg.accent) document.getElementById('roomAccent').value = msg.accent;
         codeChip.textContent = msg.code;
         if (typeof msg.announcement === 'string') document.getElementById('announceText').value = msg.announcement;
         if (typeof msg.closed === 'boolean') document.getElementById('closeRoom').checked = msg.closed;
@@ -1618,6 +1629,9 @@ function connect() {
       case 'item-add': board.addItem(msg.item); break;
       case 'item-delete': board.removeItem(msg.id); break;
       case 'stroke-replace': board.replaceStroke(msg.id, msg.points); break;
+      case 'room-brand-saved':
+        document.getElementById('brandSaved').hidden = false;
+        break;
       case 'join-failures':
         // طالب فشل يدخل ٣ مرات: ننبّه المعلم باسمه
         showStatus('طالب اسمه «' + msg.name + '» فشل يدخل ' + msg.count + ' مرات (' + msg.reason + ').');

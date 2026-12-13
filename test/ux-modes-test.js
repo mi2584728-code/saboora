@@ -54,7 +54,13 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
   const sb = await launch({ width: 390, height: 844 });
   const s = await sb.newPage();
   await s.goto(BASE + '/student.html?code=' + code + '&name=' + encodeURIComponent('سارة'), { waitUntil: 'networkidle2' });
-  await sleep(1500);
+  // نستنى لحد ما الطالب يدخل فعلًا (شاشة الانتظار تختفي)
+  for (let i = 0; i < 40; i++) {
+    const joined = await s.evaluate(() => document.getElementById('waitingOverlay').hidden);
+    if (joined) break;
+    await sleep(250);
+  }
+  await sleep(500);
   await t.evaluate(() => {
     document.querySelector('.tab[data-panel="quizPanel"]').click();
     document.getElementById('qText').value = '١ + ٢ = ؟';
@@ -71,7 +77,12 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
     }
     return Math.round(performance.now() - started);
   });
-  const appeared = await s.evaluate(() => document.getElementById('quizQuestion').textContent);
+  let appeared = '';
+  for (let i = 0; i < 20; i++) {
+    appeared = await s.evaluate(() => document.getElementById('quizQuestion').textContent);
+    if (appeared.includes('١ + ٢')) break;
+    await sleep(250);
+  }
   check('السؤال ظهر عند الطالب', appeared.includes('١ + ٢'), appeared);
   check('زمن الاستجابة من الضغط للظهور أقل من ٢ ثانية', latency < 2000, latency + ' مللي');
 

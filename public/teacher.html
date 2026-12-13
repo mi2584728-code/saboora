@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.8.4">
+  <meta name="app-version" content="1.9.0">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.8.4">
+  <link rel="stylesheet" href="/css/style.css?v=1.9.0">
 </head>
 <body>
 
@@ -281,6 +281,15 @@
             <button class="btn ghost" style="width:auto" id="planHomework">روح للواجب</button></li>
         </ol>
 
+        <h2 style="margin-top:18px">اسم المكان (اختياري)</h2>
+        <p class="hint">لو بتدرّس في سنتر أو مدرسة، اكتب الاسم هنا وهيظهر فوق شاشة الطلاب.</p>
+        <div class="btn-row" style="margin:0 0 8px">
+          <input type="text" id="roomTitle" maxlength="40" placeholder="مثال: سنتر النخبة — رياضة ٣ ثانوي">
+          <input type="color" id="roomAccent" value="#2563eb" aria-label="لون المكان" style="width:56px;padding:4px">
+          <button class="btn ghost" id="saveBrand" style="width:auto">حفظ</button>
+        </div>
+        <div class="small" id="brandSaved" hidden>الاسم واللون اتحفظوا وظهرت للطلاب.</div>
+
         <h2 style="margin-top:18px">أرشيف الحصص</h2>
         <p class="hint">احفظ الحصة بعد ما تخلص، وارجع لها في أي وقت وابحث باسم طالب.</p>
         <div class="btn-row" style="margin:0 0 8px">
@@ -335,7 +344,7 @@
 
   </main>
 
-  <script src="/js/board.js?v=1.8.4"></script>
-  <script src="/js/teacher.js?v=1.8.4"></script>
+  <script src="/js/board.js?v=1.9.0"></script>
+  <script src="/js/teacher.js?v=1.9.0"></script>
 </body>
 </html>

@@ -88,6 +88,22 @@ function sendChat() {
 document.getElementById('chatSend').addEventListener('click', sendChat);
 document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
 
+// اسم المكان ولون المكان (باكدج السنتر)
+function applyBrand(title, accent) {
+  const chip = document.getElementById('roomTitleChip');
+  if (chip) {
+    chip.textContent = title || '';
+    chip.hidden = !title;
+  }
+  if (title) document.title = title + ' — سبورة';
+  if (/^#[0-9a-fA-F]{6}$/.test(accent || '')) {
+    document.documentElement.style.setProperty('--accent', accent);
+    document.querySelectorAll('.btn:not(.ghost):not(.danger), .tab.active').forEach((el) => {
+      el.style.background = accent;
+    });
+  }
+}
+
 // نخفي شاشة الانتظار أول ما الحالة توصل
 function hideWaiting() {
   const overlay = document.getElementById('waitingOverlay');
@@ -489,6 +505,7 @@ function connect() {
 
       case 'state':
         hideWaiting();
+        applyBrand(msg.title, msg.accent);
         setAnnouncement(msg.announcement);
         board.setStrokes(msg.strokes || []);
         board.setGrid(Boolean(msg.grid));
@@ -532,6 +549,9 @@ function connect() {
       case 'chat': renderChat(msg); break;
       case 'summary':
         showSummary(msg.points);
+        break;
+      case 'room-brand':
+        applyBrand(msg.title, msg.accent);
         break;
       case 'homework':
         showHomework(msg.text);

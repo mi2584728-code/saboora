@@ -63,6 +63,8 @@ function createRoom() {
     homework: '',             // واجب آخر الحصة
     summary: [],              // ملخص الحصة اللي اتبعت للطلبة
     chat: [],                 // آخر رسائل الدردشة
+    title: '',                // اسم السنتر/المدرسة اللي يظهر للطلاب
+    accent: '#2563eb',        // لون المكان
     seq: 0,                   // ترتيب رسائل السبورة (لمنع القديم اللي بيوصل متأخر)
     pageIndex: 0,             // صفحة السبورة الحالية
     pages: null,              // صفحات السبورة (كل صفحة مصفوفة عناصر)
@@ -226,6 +228,8 @@ function sendState(ws, room) {
     homework: room.homework || '',
     summary: room.summary || [],
     chat: room.chat.slice(-30),
+    title: room.title || '',
+    accent: room.accent || '#2563eb',
     hasPassword: Boolean(room.password),
     allowStudentDraw: room.allowStudentDraw,
     spotlight: room.spotlight
@@ -692,6 +696,16 @@ wss.on('connection', (ws) => {
         count: room.pages.length,
         strokes: room.strokes
       });
+      return;
+    }
+
+    // ---- اسم المكان ولونه (باكدج السنتر) ----
+    if (msg.type === 'room-brand' && ws.role === 'teacher') {
+      room.title = String(msg.title || '').trim().slice(0, 40);
+      const accent = String(msg.accent || '').trim();
+      room.accent = /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : '#2563eb';
+      broadcast(room, { type: 'room-brand', title: room.title, accent: room.accent });
+      send(ws, { type: 'room-brand-saved', title: room.title, accent: room.accent });
       return;
     }
 
