@@ -189,7 +189,7 @@ input:focus, textarea:focus, select:focus {
 .btn.secondary { background: #475569; }
 .btn.ghost { background: #fff; color: var(--ink); border: 1.5px solid var(--line); }
 .btn.danger { background: var(--danger); }
-.btn.ok { background: var(--ok); }
+.btn.ok { background: #15803d; } /* ٥.٠:١ مع الأبيض بدل ٣.٣:١ */
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }

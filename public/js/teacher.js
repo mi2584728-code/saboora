@@ -894,17 +894,44 @@ function checkLessonReminder() {
   if (lessonRemindedFor === lessonStartAt) return;
   lessonRemindedFor = lessonStartAt;
   const minutes = Math.max(1, Math.round(left / 60000));
-  showStatus('تذكير: باقي ' + minutes + ' دقيقة على الحصة.');
+  showStatus('تذكير: باقي ' + arCount(minutes, AR_FORMS.minutes) + ' على الحصة.');
   const box = document.getElementById('lessonReminderBox');
   if (box) {
     box.hidden = false;
-    box.textContent = 'تذكير: حصتك هتبدأ بعد ' + minutes + ' دقيقة. اتأكد إن الكود وصل للطلاب.';
+    box.textContent = 'تذكير: حصتك هتبدأ بعد ' + arCount(minutes, AR_FORMS.minutes) + '. اتأكد إن الكود وصل للطلاب.';
   }
 }
 
 setInterval(checkLessonReminder, 30000);
 
 // ---------- موعد الحصة + إشعار قبلها ----------
+// (٢) المتصفح بيكتب تاريخ الموعد بلغته هو («mm / dd / yyyy») — فبنكتبه بالعربي تحته قبل الحفظ
+const lessonStartEl = document.getElementById('lessonStart');
+const lessonStartHuman = document.getElementById('lessonStartHuman');
+function renderLessonStartHuman() {
+  if (!lessonStartEl || !lessonStartHuman) return;
+  const raw = lessonStartEl.value;
+  if (!raw) { lessonStartHuman.hidden = true; lessonStartHuman.textContent = ''; return; }
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) { lessonStartHuman.hidden = true; return; }
+  let text = '';
+  try {
+    text = new Intl.DateTimeFormat('ar-EG', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+      hour: 'numeric', minute: '2-digit'
+    }).format(d);
+  } catch {
+    text = toArabicDigits(d.toLocaleString());
+  }
+  lessonStartHuman.textContent = 'الموعد: ' + text;
+  lessonStartHuman.hidden = false;
+}
+if (lessonStartEl) {
+  lessonStartEl.addEventListener('input', renderLessonStartHuman);
+  lessonStartEl.addEventListener('change', renderLessonStartHuman);
+  renderLessonStartHuman();
+}
+
 document.getElementById('saveLessonTime').addEventListener('click', () => {
   const value = document.getElementById('lessonStart').value;
   const text = document.getElementById('lessonNotice').value.trim();
@@ -1602,7 +1629,7 @@ function startLessonTimer(minutes) {
 document.getElementById('startLessonTimer').addEventListener('click', () => {
   const minutes = getLessonMinutes();
   startLessonTimer(minutes);
-  showStatus('مؤقت الحصة بدأ: ' + minutes + ' دقيقة.');
+  showStatus('مؤقت الحصة بدأ: ' + arCount(minutes, AR_FORMS.minutes) + '.');
 });
 
 // ---------- ملخص أسبوعي ----------
@@ -3001,16 +3028,10 @@ function renderOnlineChip() {
   chip.title = quiet.length
     ? 'فيه ' + toArabicDigits(quiet.length) + ' طالب متصل وساكت — اضغط تشوف الأسماء'
     : 'اعرض أسماء المتصلين دلوقتي';
-  const ar = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
   // الكلمة تتبع العدد: واحد / متصلين (٢-١٠) / متصلاً (١١+)
   const word = document.getElementById('onlineWord');
-  if (online.length === 1) {
-    count.textContent = '';
-    if (word) word.textContent = 'متصل واحد';
-  } else {
-    count.textContent = ar(online.length);
-    if (word) word.textContent = ' ' + (online.length >= 11 ? 'متصلاً' : 'متصلين');
-  }
+  count.textContent = arCount(online.length, AR_FORMS.online);
+  if (word) word.textContent = '';
   if (list.hidden) return;
   if (!online.length) {
     list.innerHTML = '<p class="small" style="margin:0">مفيش حد متصل دلوقتي.</p>';
@@ -3033,7 +3054,7 @@ function renderOnlineChip() {
     if (student.signals && student.signals.slow) marks.push('بطّل الشرح');
     const mins = quietMinutes(student);
     if (isQuiet(student)) {
-      marks.push('ساكت من ' + toArabicDigits(mins) + ' دقايق');
+      marks.push('ساكت من ' + arCount(mins, AR_FORMS.minutes));
       state.classList.add('quiet');
     }
     if (!marks.length) marks.push(student.answers ? 'شارك' : 'متصل');
@@ -3747,7 +3768,7 @@ function connect() {
         showStatus('طالب اسمه «' + msg.name + '» فشل يدخل ' + msg.count + ' مرات (' + msg.reason + ').');
         break;
       case 'room-old':
-        const span = msg.hours >= 1 ? (msg.hours + ' ساعات') : (msg.minutes + ' دقيقة');
+        const span = msg.hours >= 1 ? arCount(msg.hours, AR_FORMS.hours) : arCount(msg.minutes, AR_FORMS.minutes);
         errorBox.textContent = 'الغرفة فاضلة مفتوحة من ' + span + '. اقفل الحصة وافتح غرفة جديدة.';
         errorBox.hidden = false;
         break;
@@ -4698,10 +4719,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const line = document.getElementById('prepLine');
     if (line) {
       // أرقام عربية زي باقي الشاشة، وعدّة واحدة بس (كانت مكتوبة مرتين 0 من 5 و0/5)
-      const ar = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
-      line.textContent = done >= total
-        ? 'خلصت ' + ar(done) + ' من ' + ar(total) + ' ✓ — الحصة تبدأ'
-        : 'خلصت ' + ar(done) + ' من ' + ar(total);
+          line.textContent = done >= total
+        ? 'خلصت ' + arDigits(done) + ' من ' + arDigits(total) + ' ✓ — الحصة تبدأ'
+        : 'خلصت ' + arDigits(done) + ' من ' + arDigits(total);
     }
     box.querySelectorAll('input[data-prep]').forEach((input) => {
       input.addEventListener('change', () => {
@@ -4925,8 +4945,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!ms || ms < 0) return '—';
     const mins = Math.round(ms / 60000);
     if (mins < 1) return 'أقل من دقيقة';
-    if (mins < 60) return mins + ' دقيقة';
-    return Math.floor(mins / 60) + ' ساعة و' + (mins % 60) + ' دقيقة';
+    if (mins < 60) return arCount(mins, AR_FORMS.minutes);
+    const rest = mins % 60;
+    return arCount(Math.floor(mins / 60), AR_FORMS.hours) + (rest ? ' و' + arCount(rest, AR_FORMS.minutes) : '');
   }
   // أرقام لاتينية: العربي في الخط الصغير بيتقري غلط (٥ بتشبه ٠)
   function stamp(d) {

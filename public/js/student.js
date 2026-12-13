@@ -1578,7 +1578,7 @@ function setLessonNotice(at, text) {
       const time = new Date(start).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
       box.hidden = false;
       box.textContent = (text ? text + ' — ' : '') + 'الحصة هتبدأ الساعة ' + time +
-        (mins >= 1 ? ' (باقي ' + mins + ' دقيقة)' : ' (باقي أقل من دقيقة)');
+        (mins >= 1 ? ' (باقي ' + arCount(mins, AR_FORMS.minutes) + ')' : ' (باقي أقل من دقيقة)');
     } else {
       box.textContent = 'الحصة بدأت.';
       box.hidden = false;
