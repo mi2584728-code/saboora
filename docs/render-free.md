@@ -26,3 +26,13 @@ node scripts/health-check.js https://saboora.onrender.com
 
 - خطة Render المدفوعة (٧ دولار في الشهر تقريبًا) بتشيل النوم.
 - أو خدمة ping مجانية كل ١٠ دقايق — بس دي بتخالف شروط بعض الخطط المجانية، فالأفضل تدفع أو تفتح الموقع قبل الحصة.
+
+## طريقة النشر الثابتة (اتأكدت بالتجربة)
+1. خد lease على config-h على صفحة الـ deploys.
+2. استنى ~٨ ثواني لحد ما الصفحة تحمّل.
+3. اعمل `cloud_browser read-page` وهات ref زرار "Manual Deploy".
+4. كليك حقيقي بالـ ref (مش execute-js) — ده اللي بيفتح القائمة.
+5. بعد ٣ ثواني: execute-js يختار `[role=menuitem]` اللي نصه "Deploy latest commit".
+6. تقرأ الصفحة: لازم تشوف "Manually deployed by you via Dashboard" و commit الجديد.
+7. report + release.
+8. تحقق من النشر: `curl teacher.html | grep -o 'js/teacher.js?v=[0-9.]*'` — لازم يطابق الإصدار الجديد.
