@@ -894,7 +894,11 @@ function connect() {
 
       case 'state':
         hideWaiting();
-        if (typeof msg.myPoints === 'number') updatePointsBar(msg.myPoints);
+        if (typeof msg.myPoints === 'number') {
+          updatePointsBar(msg.myPoints);
+          window.dispatchEvent(new CustomEvent('saboora-points', { detail: msg.myPoints }));
+        }
+        window.dispatchEvent(new CustomEvent('saboora-state'));
         applyBrand(msg.title, msg.accent);
         setAnnouncement(msg.announcement);
         setLessonNotice(msg.startAt || 0, msg.startNotice || '');
@@ -1016,6 +1020,7 @@ function connect() {
 
       case 'quiz-answered':
         announce('تم إرسال إجابتك.');
+        window.dispatchEvent(new CustomEvent('saboora-answered'));
         myAnswer = msg.text !== null && msg.text !== undefined ? msg.text : msg.choice;
         // (463) في الامتحان الإجابة بتتقفل بعد أول اختيار
         if (currentQuiz && currentQuiz.exam) currentQuiz.locked = true;
@@ -1092,6 +1097,7 @@ function connect() {
 
       case 'my-points':
         updatePointsBar(msg.points);
+        window.dispatchEvent(new CustomEvent('saboora-points', { detail: msg.points }));
         break;
 
       case 'quiz-lock':
@@ -1406,4 +1412,43 @@ if (!code) {
     document.body.classList.toggle('student-away', away);
   });
   window.addEventListener('temp-leave', () => {});
+})();
+
+// ---------- سجل صغير على جهاز الطالب عشان الحصة تنجو لو السيرفر اتعاد تشغيله ----------
+// السيرفر المجاني بيمسح الغرف من الذاكرة لما يتعاد تشغيله. هنا بنحفظ اسم الطالب ووقت
+// دخوله ونقطه وعدد إجاباته، وبنبعته للسيرفر أول ما ندخل، فيرجّع اسمه في الحضور تاني.
+(function attendanceRescue() {
+  const key = 'attendanceLog:' + code;
+  let log = null;
+  try { log = JSON.parse(localStorage.getItem(key) || 'null'); } catch { log = null; }
+  if (!log || typeof log !== 'object') {
+    log = { name: name || 'طالب', joinedAt: Date.now(), points: 0, answers: 0 };
+  }
+  if (name) log.name = name;
+
+  function save() {
+    try { localStorage.setItem(key, JSON.stringify(log)); } catch { /* تجاهل */ }
+  }
+  save();
+
+  // أول ما الحالة توصل: بنبعت سجلنا للسيرفر (لو هو أصلًا عارفنا مش هيحصل حاجة)
+  let sent = false;
+  const origPush = null;
+  document.addEventListener('saboora-state', () => {
+    if (sent) return;
+    sent = true;
+    send({ type: 'restore-attendance', log });
+  });
+
+  // أي نقطة أو إجابة بتيجي من السيرفر بنحدّث السجل
+  window.addEventListener('saboora-points', (event) => {
+    const points = Number(event.detail);
+    if (!Number.isFinite(points)) return;
+    log.points = Math.max(log.points || 0, points);
+    save();
+  });
+  window.addEventListener('saboora-answered', () => {
+    log.answers = (log.answers || 0) + 1;
+    save();
+  });
 })();

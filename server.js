@@ -289,7 +289,8 @@ const KNOWN_TYPES = new Set([
   'quiz-lock',
   'anon-question',
   'temp-leave',
-  'get-quality'
+  'get-quality',
+  'restore-attendance'
 ]);
 
 // أقصى طول مسموح لأي نص جوه رسالة
@@ -2029,6 +2030,35 @@ wss.on('connection', (ws) => {
         answered: quiz.answers.size,
         detail: quizDetail(room, quiz)
       });
+      return;
+    }
+
+    // استرجاع الحضور من جهاز الطالب بعد إعادة تشغيل السيرفر:
+    // السيرفر المجاني بيمسح الذاكرة، فكل طالب عنده سجل صغير على جهازه بيرجّعه بنفسه.
+    if (msg.type === 'restore-attendance' && ws.role === 'student') {
+      const log = msg.log && typeof msg.log === 'object' ? msg.log : null;
+      if (!log) return;
+      let student = room.students.get(ws.clientId);
+      if (!student) {
+        student = {
+          id: ws.clientId,
+          name: String(log.name || 'طالب').slice(0, 30),
+          joinedAt: Number(log.joinedAt) || Date.now(),
+          connected: true,
+          socket: ws,
+          color: '#2563eb',
+          points: Math.max(0, Math.min(999, Number(log.points) || 0)),
+          answers: Math.max(0, Math.min(999, Number(log.answers) || 0)),
+          restored: true
+        };
+        room.students.set(ws.clientId, student);
+      } else {
+        // موجود أصلًا: بنكمّل أعلى قيمة (مش بنقلل حد)
+        student.points = Math.max(student.points || 0, Math.min(999, Number(log.points) || 0));
+        student.answers = Math.max(student.answers || 0, Math.min(999, Number(log.answers) || 0));
+      }
+      broadcastPresence(room);
+      logEvent(room, student.name + ' رجّع حضوره من جهازه');
       return;
     }
 
