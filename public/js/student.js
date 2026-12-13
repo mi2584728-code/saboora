@@ -1021,11 +1021,16 @@ function beep() {
 }
 
 // شريط نقطي (بند ٤٩٥)
+// أرقام عربية زي باقي الشاشة
+function arNum(n) {
+  return String(n == null ? 0 : n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+}
+
 function updatePointsBar(points) {
   const bar = document.getElementById('studentPointsBar');
   const value = document.getElementById('studentPointsValue');
   if (!bar || !value) return;
-  value.textContent = String(points || 0);
+  value.textContent = arNum(points || 0);
   bar.hidden = false;
 }
 
