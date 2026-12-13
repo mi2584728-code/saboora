@@ -3359,6 +3359,24 @@ function connect() {
         break;
       }
 
+      case 'lesson-reset-done':
+        if (typeof board !== 'undefined' && board.setStrokes) board.setStrokes([]);
+        lastHistory = [];
+        lastDetail = [];
+        lastBoard = [];
+        lastQuizDetail = [];
+        currentQuiz = null;
+        window.__lessonStartedAt = 0;
+        document.getElementById('homeworkText').value = '';
+        document.getElementById('teacherNotes').value = '';
+        document.getElementById('announceText').value = '';
+        const startBtn = document.getElementById('startLessonBtn');
+        if (startBtn) startBtn.textContent = 'ابدأ الحصة ▶';
+        const steps = document.getElementById('startLessonSteps');
+        if (steps) steps.hidden = true;
+        showStatus('حصة جديدة جاهزة بنفس الكود.');
+        break;
+
       case 'presence':
         students = msg.students || [];
         if (msg.participation) lastParticipation = msg.participation;
@@ -4864,9 +4882,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btn) { btn.textContent = 'اتحفظت ✓'; btn.disabled = true; }
   });
   on('sheetNewLesson', () => {
-    const next = '/teacher.html?code=' + encodeURIComponent(code);
+    // حصة جديدة بنفس الكود: بنفضّي السبورة والكويز والواجب، والطلاب بيفضلوا في الغرفة
+    if (!confirm('تبدأ حصة جديدة بنفس الكود؟ السبورة والكويز والواجب هيتفضّوا، والطلاب هيفضلوا في الغرفة.')) return;
+    send({ type: 'new-lesson' });
     localStorage.removeItem('boardCache:' + code + ':teacher');
-    window.open(next, '_blank');
+    close();
+    showStatus('حصة جديدة بنفس الكود. الطلاب لسه معاك.');
   });
   on('sheetClose', close);
   modal.addEventListener('click', (event) => {

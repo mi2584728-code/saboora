@@ -239,6 +239,7 @@ const KNOWN_TYPES = new Set([
   'lesson-schedule',
   'mark-attendance',
   'mark-all-attendance',
+  'new-lesson',
   'mute',
   'notes',
   'offer',
@@ -1595,6 +1596,38 @@ wss.on('connection', (ws) => {
     }
 
     // ---- تعليم الحضور يدويًا (حاضر/غايب) ----
+    // حصة جديدة بنفس الكود: بنفضّي السبورة والكويز والواجب، والطلاب يفضلوا في الغرفة.
+    // ده اللي المعلم محتاجه كل يوم: نفس الكود ونفس الطلبة من غير ما يعيدوا الدخول.
+    if (msg.type === 'new-lesson' && ws.role === 'teacher') {
+      room.strokes = [];
+      room.future = [];
+      room.pageIndex = 0;
+      room.pages = [[]];
+      room.quiz = null;
+      room.quizHistory = [];
+      room.announcement = '';
+      room.notes = '';
+      room.homework = '';
+      room.summary = [];
+      room.closed = false;
+      room.locked = false;
+      room.chat = [];
+      room.understanding = null;
+      room.teamTotals = new Map();
+      for (const student of room.students.values()) {
+        student.points = 0;
+        student.answers = 0;
+        student.handUp = false;
+        student.signals = {};
+        student.homeworkDone = null;
+      }
+      room.events.push({ at: Date.now(), text: 'بدأت حصة جديدة بنفس الكود' });
+      broadcast(room, { type: 'lesson-reset' });
+      broadcastPresence(room);
+      send(ws, { type: 'lesson-reset-done' });
+      return;
+    }
+
     // تسجيل حضور جماعي: «الكل حاضر» أو «الكل غايب» بضغطة واحدة
     if (msg.type === 'mark-all-attendance' && ws.role === 'teacher') {
       const status = msg.status === 'absent' ? 'absent' : 'present';

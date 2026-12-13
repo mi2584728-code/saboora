@@ -169,6 +169,7 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
   }, { timeout: 15000 }).then(() => true).catch(() => false);
   log('الطالب شاف شاشة نهاية الحصة', overShown, overShown ? await s.$eval('#lessonOverStats', (e) => e.textContent) : 'مفيش شاشة');
   await shot(s, '09b-student-lesson-over');
+
   await shot(t, '09-report');
 
   // ورقة ملخص الحصة: أرقام + تصدير
@@ -204,6 +205,19 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
     try { return JSON.parse(raw).length; } catch { return -1; }
   });
   log('الحصة اتحفظت في الأرشيف', saved > 0, 'عدد الحصص في الأرشيف: ' + saved);
+
+
+  // حصة جديدة بنفس الكود: الطالب يفضل في الغرفة وشاشة النهاية تختفي
+  await clickReal(t, '#sheetNewLesson');
+  await sleep(2000);
+  const resetOk = await s.evaluate(() => {
+    const over = document.getElementById('lessonOverCard');
+    const board = document.getElementById('boardPanel');
+    return Boolean(over && over.hidden && board && board.classList.contains('active'));
+  });
+  const stillThere = await t.$eval('#onlineLine', (e) => e.textContent);
+  log('حصة جديدة بنفس الكود والطالب فضل معلم', resetOk && /1/.test(stillThere), stillThere);
+  await shot(t, '10b-new-lesson');
 
   fs.writeFileSync(OUT + '/results.json', JSON.stringify(results, null, 1));
   const fails = results.filter((r) => !r.ok).length;

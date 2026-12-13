@@ -1167,6 +1167,23 @@ function connect() {
         renderQuiz();
         break;
 
+      case 'lesson-reset':
+        // المعلم بدأ حصة جديدة بنفس الكود: نرجع الطالب للسبورة ونشيل شاشة النهاية
+        currentQuiz = null;
+        myAnswer = null;
+        const overCard = document.getElementById('lessonOverCard');
+        if (overCard) overCard.hidden = true;
+        const hwCard = document.getElementById('homeworkCard');
+        if (hwCard) hwCard.hidden = true;
+        renderQuiz();
+        quizBadge.hidden = true;
+        // نرجّعه لتبويب السبورة كمان، مش بس نقفل بطاقة النهاية
+        const boardTab = document.querySelector('.tab[data-panel="boardPanel"]');
+        if (boardTab) boardTab.click();
+        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { window.scrollTo(0, 0); }
+        announce('بدأت حصة جديدة.');
+        break;
+
       case 'lesson-over':
         showLessonOver(msg);
         break;
