@@ -166,6 +166,12 @@ function handleStudentEntry(room, ws, name, clientId, deviceId, studentRole) {
   } else {
     student.name = name;
     student.connected = true;
+    // نفس الطالب رجع من تاب/جهاز تاني (نفس المعرّف): التاب القديم لازم يقف
+    // ويقول له إيه اللي حصل، بدل ما يفضل شايف سبورة قديمة ساكتة.
+    if (student.socket && student.socket !== ws && student.socket.readyState === 1) {
+      send(student.socket, { type: 'session_moved' });
+      try { student.socket.close(); } catch { /* تجاهل */ }
+    }
     student.socket = ws;
   }
 
