@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.20.1">
+  <meta name="app-version" content="1.21.0">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.20.1">
+  <link rel="stylesheet" href="/css/style.css?v=1.21.0">
 </head>
 <body>
 
@@ -89,6 +89,10 @@
           <button class="tool-btn" data-tool="rect">مستطيل</button>
           <button class="tool-btn" data-tool="ellipse">دائرة</button>
           <button class="tool-btn" data-tool="text">نص</button>
+          <button class="tool-btn" data-tool="highlighter">قلم فسفوري</button>
+          <button class="tool-btn" data-tool="triangle">مثلث</button>
+          <button class="tool-btn" data-tool="arrow">سهم</button>
+          <button class="tool-btn" data-tool="star">نجمة</button>
           <button class="tool-btn" data-tool="select">تحديد جزء</button>
         </div>
 
@@ -147,6 +151,8 @@
           <button class="btn secondary" id="undoBtn" data-en="Undo">تراجع</button>
           <button class="btn secondary" id="redoBtn" data-en="Redo">إعادة</button>
           <button class="btn ghost" id="savePngBtn" data-en="Save image">حفظ صورة</button>
+          <button class="btn ghost" id="hideStudentInk">إخفاء رسم الطلاب</button>
+          <span class="small" id="drawersLine"></span>
           <button class="btn ghost" id="uploadImageBtn" data-en="Image on board">صورة على السبورة</button>
           <button class="btn ghost" id="insertTableBtn" data-en="Table">جدول</button>
           <input type="file" id="boardImageFile" accept="image/*" hidden>
@@ -427,8 +433,8 @@
 
   <script src="/js/theme.js"></script>
   <script src="/js/i18n.js?v=1.9.2"></script>
-  <script src="/js/board.js?v=1.20.1"></script>
+  <script src="/js/board.js?v=1.21.0"></script>
   <script src="/js/qr.js"></script>
-  <script src="/js/teacher.js?v=1.20.1"></script>
+  <script src="/js/teacher.js?v=1.21.0"></script>
 </body>
 </html>

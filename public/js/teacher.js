@@ -796,6 +796,31 @@ document.getElementById('saveLessonTime').addEventListener('click', () => {
   showStatus(at ? 'الموعد اتحفظ، والطلاب هيشوفوا إشعار قبله.' : 'تم مسح موعد الحصة.');
 });
 
+// ---------- عدّاد الطلاب اللي رسموا + إخفاء رسمهم ----------
+let hideStudentInk = false;
+
+function studentAuthors() {
+  const authors = new Set();
+  const studentIds = new Set(students.map((s) => s.id));
+  (board.items || []).forEach((item) => {
+    if (item && item.author && studentIds.has(item.author)) authors.add(item.author);
+  });
+  return authors;
+}
+
+function renderDrawers() {
+  const line = document.getElementById('drawersLine');
+  if (!line) return;
+  const count = studentAuthors().size;
+  line.textContent = count ? ('طلاب رسموا: ' + count) : '';
+}
+
+document.getElementById('hideStudentInk').addEventListener('click', (event) => {
+  hideStudentInk = !hideStudentInk;
+  event.currentTarget.textContent = hideStudentInk ? 'إظهار رسم الطلاب' : 'إخفاء رسم الطلاب';
+  board.setFilter((item) => !hideStudentInk || !studentAuthors().has(item.author));
+});
+
 // ---------- وصف نصي للسبورة لقارئ الشاشة ----------
 // بنحسب اللي على السبورة ونعلنه في منطقة aria-live، عشان اللي بيستخدم قارئ شاشة يعرف إيه اللي حصل
 let describeTimer = null;
@@ -1963,6 +1988,14 @@ function renderAttendance() {
       kickBtn.addEventListener('click', () => {
         if (confirm('طرد ' + student.name + ' من الغرفة؟')) send({ type: 'kick', id: student.id });
       });
+      const clearInkBtn = document.createElement('button');
+      clearInkBtn.className = 'tool-btn';
+      clearInkBtn.textContent = 'امسح رسمه';
+      clearInkBtn.addEventListener('click', () => {
+        if (!confirm('تمسح كل رسم ' + student.name + ' من السبورة؟')) return;
+        send({ type: 'clear-student-ink', id: student.id });
+      });
+      actions.appendChild(clearInkBtn);
       actions.appendChild(presentBtn);
       actions.appendChild(roleBtn);
       actions.appendChild(absentBtn);
@@ -2412,6 +2445,12 @@ function connect() {
       case 'spotlight':
         board.setSpotlight({ on: msg.on, x: msg.x, y: msg.y, radius: msg.radius });
         break;
+      case 'board-clear-author':
+        board.items = (board.items || []).filter((item) => item.author !== msg.id);
+        board.redraw();
+        renderDrawers();
+        break;
+
       case 'board-flags':
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));

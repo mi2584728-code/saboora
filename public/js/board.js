@@ -104,7 +104,7 @@ class Board {
         if (this.distanceToSegment(point, points[0], points[points.length - 1]) < threshold) return item;
         continue;
       }
-      if ((item.tool === 'rect' || item.tool === 'ellipse') && points.length >= 2) {
+      if (['rect', 'ellipse', 'triangle', 'arrow', 'star'].includes(item.tool) && points.length >= 2) {
         const [x1, y1] = points[0];
         const [x2, y2] = points[points.length - 1];
         const left = Math.min(x1, x2) - threshold;
@@ -182,7 +182,7 @@ class Board {
       };
 
       // الأشكال الهندسية لا ترسل إلا في النهاية (نعرضها كمعاينة محلية)
-      if (this.tool === 'pen' || this.tool === 'eraser') {
+      if (this.tool === 'pen' || this.tool === 'eraser' || this.tool === 'highlighter') {
         this.items.push(this.drawing);
         this.drawItem(this.drawing);
         this.onStrokeStart(this.drawing);
@@ -202,7 +202,7 @@ class Board {
 
       if (!this.drawing) return;
 
-      if (this.tool === 'pen' || this.tool === 'eraser') {
+      if (this.tool === 'pen' || this.tool === 'eraser' || this.tool === 'highlighter') {
         const points = this.drawing.points;
         const last = points[points.length - 1];
         // تجاهل الحركات الصغيرة جدًا: رسم أنعم ورسائل أقل
@@ -223,9 +223,9 @@ class Board {
       const shape = this.drawing;
       this.drawing = null;
 
-      if (this.tool === 'pen' || this.tool === 'eraser') {
+      if (this.tool === 'pen' || this.tool === 'eraser' || this.tool === 'highlighter') {
         // ضغط الخط: لو النقاط كتير بنبعت نسخة مبسّطة للطلاب (نفس الشكل، بيانات أقل)
-        if (this.tool === 'pen' && shape.points.length > 24) {
+        if ((this.tool === 'pen' || this.tool === 'highlighter') && shape.points.length > 24) {
           const simplified = this.simplifyPoints(shape.points);
           if (simplified.length < shape.points.length) {
             shape.points = simplified;
@@ -367,6 +367,15 @@ class Board {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
+    if (item.tool === 'highlighter') {
+      // قلم فسفوري: لون شفاف وأعرض من القلم العادي
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = ctx.lineWidth * 2.5;
+      for (let i = 1; i < points.length; i++) this.drawSegment(item, points[i - 1], points[i]);
+      ctx.globalAlpha = 1;
+      return;
+    }
+
     if (item.tool === 'pen' || item.tool === 'eraser') {
       if (points.length === 1) {
         const [x, y] = points[0];
@@ -395,6 +404,36 @@ class Board {
       ctx.rect(left, top, w, h);
     } else if (item.tool === 'ellipse') {
       ctx.ellipse(left + w / 2, top + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    } else if (item.tool === 'triangle') {
+      ctx.moveTo(left + w / 2, top);
+      ctx.lineTo(left + w, top + h);
+      ctx.lineTo(left, top + h);
+      ctx.closePath();
+    } else if (item.tool === 'arrow') {
+      // سهم: خط + رأس سهم في النهاية
+      const dx = (x2 - x1) * this.width;
+      const dy = (y2 - y1) * this.height;
+      const angle = Math.atan2(dy, dx);
+      const head = Math.max(12, Math.min(28, Math.hypot(dx, dy) / 4));
+      ctx.moveTo(x1 * this.width, y1 * this.height);
+      ctx.lineTo(x2 * this.width, y2 * this.height);
+      ctx.moveTo(x2 * this.width - head * Math.cos(angle - Math.PI / 7), y2 * this.height - head * Math.sin(angle - Math.PI / 7));
+      ctx.lineTo(x2 * this.width, y2 * this.height);
+      ctx.lineTo(x2 * this.width - head * Math.cos(angle + Math.PI / 7), y2 * this.height - head * Math.sin(angle + Math.PI / 7));
+    } else if (item.tool === 'star') {
+      // نجمة خماسية جوه المربع المحيط
+      const cx = left + w / 2;
+      const cy = top + h / 2;
+      const outer = Math.max(w, h) / 2;
+      const inner = outer * 0.45;
+      for (let i = 0; i < 10; i += 1) {
+        const radius = i % 2 === 0 ? outer : inner;
+        const angle = (Math.PI / 5) * i - Math.PI / 2;
+        const px = cx + radius * Math.cos(angle);
+        const py = cy + radius * Math.sin(angle);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
     }
     ctx.stroke();
   }
@@ -541,12 +580,22 @@ class Board {
     ctx.restore();
   }
 
+  // فلتر عرض (مش بيغيّر البيانات، بس بيخفي عناصر من الرسم)
+  setFilter(fn) {
+    this.filter = typeof fn === 'function' ? fn : null;
+    this.redraw();
+  }
+
   redraw() {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.ctx.fillStyle = '#ffffff';
     this.ctx.fillRect(0, 0, this.width, this.height);
     this.drawGrid();
-    for (const item of this.items) this.drawItem(item);
+    for (const item of this.items) {
+      // فلتر اختياري: المعلم يقدر يخفي رسم الطلاب مؤقتًا
+      if (this.filter && !this.filter(item)) continue;
+      this.drawItem(item);
+    }
     this.drawCursors();
     this.drawSelectionPreview();
     this.drawSpotlight();

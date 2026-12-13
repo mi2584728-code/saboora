@@ -704,6 +704,20 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- مسح رسم طالب معيّن ----
+    if (msg.type === 'clear-student-ink' && ws.role === 'teacher') {
+      const id = String(msg.id || '');
+      const student = room.students.get(id);
+      room.strokes = room.strokes.filter((stroke) => stroke.author !== id);
+      // صفحات السبورة: كل صفحة مصفوفة عناصر
+      if (Array.isArray(room.pages)) {
+        room.pages = room.pages.map((page) => (Array.isArray(page) ? page.filter((stroke) => stroke.author !== id) : page));
+      }
+      logEvent(room, 'مسح رسم ' + (student ? student.name : 'طالب'));
+      broadcast(room, { type: 'board-clear-author', id });
+      return;
+    }
+
     // ---- قفل السبورة والشبكة ----
     if (msg.type === 'board-flag' && ws.role === 'teacher') {
       if (typeof msg.locked === 'boolean') room.locked = msg.locked;
