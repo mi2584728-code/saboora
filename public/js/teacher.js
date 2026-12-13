@@ -796,6 +796,51 @@ document.getElementById('saveLessonTime').addEventListener('click', () => {
   showStatus(at ? 'الموعد اتحفظ، والطلاب هيشوفوا إشعار قبله.' : 'تم مسح موعد الحصة.');
 });
 
+// ---------- مؤقت الحصة + تنبيه قبل النهاية بـ٥ دقايق ----------
+let lessonTimerId = null;
+let warnedFive = false;
+
+function renderLessonClock() {
+  const box = document.getElementById('lessonClock');
+  if (!box) return;
+  const end = Number(localStorage.getItem('lessonEnd:' + code) || 0);
+  if (!end) { box.hidden = true; return; }
+  const left = end - Date.now();
+  box.hidden = false;
+  if (left <= 0) {
+    box.className = 'notice error';
+    box.textContent = 'خلصت الحصة. اقفل الغرفة أو ابدأ حصة جديدة.';
+    if (lessonTimerId) { clearInterval(lessonTimerId); lessonTimerId = null; }
+    return;
+  }
+  const mins = Math.floor(left / 60000);
+  const secs = Math.floor((left % 60000) / 1000);
+  box.className = left <= 5 * 60000 ? 'notice error' : 'notice info';
+  box.textContent = 'باقي في الحصة ' + mins + ':' + String(secs).padStart(2, '0');
+
+  // تنبيه قبل النهاية بـ٥ دقايق (مرة واحدة)
+  if (left <= 5 * 60000 && !warnedFive) {
+    warnedFive = true;
+    showStatus('باقي ٥ دقايق على نهاية الحصة.');
+    announceToClass('باقي ٥ دقايق على نهاية الحصة. جهّز واجبك.');
+  }
+}
+
+function startLessonTimer(minutes) {
+  const end = Date.now() + Math.max(1, minutes) * 60000;
+  localStorage.setItem('lessonEnd:' + code, String(end));
+  warnedFive = false;
+  if (lessonTimerId) clearInterval(lessonTimerId);
+  lessonTimerId = setInterval(renderLessonClock, 1000);
+  renderLessonClock();
+}
+
+document.getElementById('startLessonTimer').addEventListener('click', () => {
+  const minutes = Math.max(5, Math.min(240, Number(document.getElementById('lessonMinutes').value) || 60));
+  startLessonTimer(minutes);
+  showStatus('مؤقت الحصة بدأ: ' + minutes + ' دقيقة.');
+});
+
 // ---------- ملخص أسبوعي ----------
 // بنجمع آخر ٧ أيام من الأرشيف في كارت واحد يقدر المعلم ينسخه ويبعته لنفسه
 function buildWeeklySummary() {
@@ -1084,6 +1129,13 @@ function renderChat(entry) {
   list.scrollTop = list.scrollHeight;
 }
 
+// إعلان سريع للفصل كله (بيستخدم نفس مسار الإعلان المثبت)
+function announceToClass(text) {
+  const value = String(text || '').trim();
+  if (!value) return;
+  send({ type: 'announce', text: value.slice(0, 200) });
+}
+
 function sendChat() {
   const input = document.getElementById('chatInput');
   const text = input.value.trim();
@@ -1212,6 +1264,24 @@ function readBank() {
 
 function writeBank(list) {
   localStorage.setItem('questionBank', JSON.stringify(list));
+}
+
+// بنرجّع مؤقت الحصة لو الصفحة اتعملها تحديث
+if (localStorage.getItem('lessonEnd:' + code)) {
+  lessonTimerId = setInterval(renderLessonClock, 1000);
+  renderLessonClock();
+}
+
+// بنحفظ آخر غرفتين على الجهاز عشان التبديل السريع من الصفحة الرئيسية
+(function rememberRoom() {
+  try {
+    const list = JSON.parse(localStorage.getItem('recentRooms') || '[]')
+      .filter((entry) => entry && entry.code !== code);
+    list.unshift({ code, at: Date.now() });
+    localStorage.setItem('recentRooms', JSON.stringify(list.slice(0, 2)));
+  } catch { /* تجاهل */ }
+})();
+
 renderBank();
 document.getElementById('bankSearch').addEventListener('input', renderBank);
 
@@ -1239,14 +1309,20 @@ document.getElementById('bankFile').addEventListener('change', async (event) => 
     if (!Array.isArray(imported)) throw new Error('bad file');
     const clean = imported
       .filter((q) => q && q.text && Array.isArray(q.options))
-      .map((q) => ({ text: String(q.text), options: q.options.map(String), correct: Number(q.correct) || 0 }));
+      .map((q) => ({
+        text: String(q.text),
+        options: q.options.map(String),
+        correct: Number(q.correct) || 0,
+        kind: q.kind || 'mcq',
+        subject: q.subject ? String(q.subject) : '',
+        lesson: q.lesson ? String(q.lesson) : ''
+      }));
     writeBank(readBank().concat(clean));
     showStatus('تم استيراد ' + clean.length + ' سؤال.');
   } catch {
     alert('الملف غير صالح. لازم يكون ملف JSON مصدّر من البنك.');
   }
 });
-}
 
 // بنك الأسئلة: كل سؤال ممكن يكون ليه مادة ودرس، ونقدر نسحب منه عشوائي
 function bankFiltered() {

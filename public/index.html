@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.17.0">
+  <meta name="app-version" content="1.18.0">
   <meta name="theme-color" content="#0f172a">
   <title>سبورة — سبورة مشتركة وكويز وحضور</title>
   <meta name="description" content="سبورة: غرفة فصل بكود، سبورة مشتركة وكويز لحظي وحضور تلقائي بدون تسجيل.">
   <meta property="og:title" content="سبورة — سبورة مشتركة وكويز وحضور">
   <meta property="og:description" content="افتح غرفة، خد كود، والطلاب يدخلوا باسمهم. سبورة مشتركة وكويز لحظي وحضور.">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="/css/style.css?v=1.17.0">
+  <link rel="stylesheet" href="/css/style.css?v=1.18.0">
 </head>
 <body>
 
@@ -48,6 +48,11 @@
       <button class="btn ok" id="joinRoom" data-en="Join the class">دخول الفصل</button>
       <div id="joinError" class="notice error" hidden></div>
     </section>
+
+    <div id="roomsBox" class="notice info" hidden style="margin-top:12px">
+      <strong>غرفك الأخيرة</strong>
+      <div id="recentRooms" class="small" style="margin-top:6px"></div>
+    </div>
 
     <div id="recentBox" class="notice info" hidden style="margin-top:12px">
       <strong>آخر حصصك</strong>
@@ -128,6 +133,21 @@
   </script>
   <script src="/js/theme.js"></script>
   <script>
+    // غرفك الأخيرة: تبديل سريع بين آخر غرفتين
+    (function () {
+      let rooms = [];
+      try { rooms = JSON.parse(localStorage.getItem('recentRooms') || '[]'); } catch { rooms = []; }
+      rooms = rooms.filter((r) => r && r.code);
+      if (!rooms.length) return;
+      const box = document.getElementById('roomsBox');
+      const holder = document.getElementById('recentRooms');
+      if (!box || !holder) return;
+      box.hidden = false;
+      holder.innerHTML = rooms.map((r) =>
+        '<a href="/teacher.html?code=' + encodeURIComponent(r.code) + '" style="margin-left:12px">افتح غرفة ' + r.code + '</a>'
+      ).join('');
+    })();
+
     // آخر ٥ حصص محفوظة على الجهاز (من الأرشيف اللي بيتحفظ بعد كل حصة)
     (function () {
       let list = [];
