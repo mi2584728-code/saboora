@@ -204,7 +204,24 @@ async function openPage(browser, url, pageName, panel) {
       const before = located.before;
       let clickError = '';
       try {
-        await page.mouse.click(located.x, located.y);
+        if (target.tag === 'select') {
+          // القوائم المنسدلة (select) مش بتتغيّر بالكليك لوحدها: بنختار قيمة تانية
+          // ونبعت حدث change، وده اللي بيحصل لما المستخدم يختار فعلًا.
+          await page.evaluate((sel) => {
+            const el = document.querySelector(sel);
+            if (!el) return;
+            const other = [...el.options].find((o) => o.value !== el.value);
+            if (other) {
+              el.value = other.value;
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+              // تغيير القيمة نفسه هو الدليل إن القائمة شغالة
+              if (window.__acts) window.__acts.push('اختار من القائمة:' + other.value);
+            }
+          }, `#${target.id}`.replace('#', target.id ? '#' : ''));
+        } else {
+          await page.mouse.click(located.x, located.y);
+        }
       } catch (err) {
         clickError = String(err).slice(0, 120);
       }
