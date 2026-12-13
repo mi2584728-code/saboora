@@ -63,6 +63,8 @@ function createRoom() {
     homework: '',             // واجب آخر الحصة
     summary: [],              // ملخص الحصة اللي اتبعت للطلبة
     chat: [],                 // آخر رسائل الدردشة
+    waitingMode: false,       // هل الطلاب يستنوا موافقة المعلم قبل الدخول؟
+    pending: new Map(),       // طلاب مستنيين الموافقة
     title: '',                // اسم السنتر/المدرسة اللي يظهر للطلاب
     accent: '#2563eb',        // لون المكان
     seq: 0,                   // ترتيب رسائل السبورة (لمنع القديم اللي بيوصل متأخر)
@@ -90,6 +92,48 @@ function roundPoint(p) {
 function withSeq(room, msg) {
   room.seq += 1;
   return { ...msg, seq: room.seq };
+}
+
+// دخول طالب فعلي للغرفة (بيتستخدم في الدخول العادي وبعد موافقة المعلم)
+function handleStudentEntry(room, ws, name, clientId) {
+  let student = room.students.get(clientId);
+
+  if (!student) {
+    const palette = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2'];
+    let uniqueName = name;
+    let counter = 2;
+    const taken = () => [...room.students.values()].some((st) => st.name === uniqueName);
+    while (taken()) {
+      uniqueName = name + ' (' + counter + ')';
+      counter += 1;
+      if (counter > 50) break;
+    }
+    student = {
+      id: clientId,
+      name: uniqueName,
+      joinedAt: Date.now(),
+      connected: true,
+      socket: ws,
+      color: palette[room.students.size % palette.length]
+    };
+    room.students.set(clientId, student);
+  } else {
+    student.name = name;
+    student.connected = true;
+    student.socket = ws;
+  }
+
+  ws.role = 'student';
+  ws.room = room;
+  ws.clientId = clientId;
+
+  send(ws, { type: 'joined', role: 'student', code: room.code, studentId: clientId, color: student.color, name: student.name });
+  sendState(ws, room);
+  broadcastPresence(room);
+  logEvent(room, name + ' دخل الفصل');
+  if (room.teacher && room.teacher.readyState === 1) {
+    send(room.teacher, { type: 'toast', text: name + ' دخل الفصل' });
+  }
 }
 
 // ---------- HTTP: الملفات الثابتة + إنشاء غرفة ----------
@@ -377,44 +421,24 @@ wss.on('connection', (ws) => {
         const clientId = String(msg.clientId || crypto.randomUUID());
         let student = room.students.get(clientId);
 
-        if (!student) {
-          // طالب جديد: يُسجَّل في الحضور، وله لون ثابت في الرسم المشترك
-          const palette = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2'];
-          // الاسم لازم يبقى واضح ومش مكرر: لو موجود بنزيد رقم
-          let uniqueName = name;
-          let counter = 2;
-          const taken = () => [...room.students.values()].some((st) => st.name === uniqueName);
-          while (taken()) {
-            uniqueName = name + ' (' + counter + ')';
-            counter += 1;
-            if (counter > 50) break;
+        // وضع الانتظار: الطالب الجديد بيستنى لحد ما المعلم يوافق
+        if (!student && room.waitingMode) {
+          room.pending.set(clientId, { id: clientId, name, socket: ws, at: Date.now() });
+          ws.role = 'student';
+          ws.room = room;
+          ws.clientId = clientId;
+          send(ws, { type: 'waiting', name });
+          if (room.teacher && room.teacher.readyState === 1) {
+            send(room.teacher, {
+              type: 'pending-list',
+              list: [...room.pending.values()].map((p) => ({ id: p.id, name: p.name, at: p.at }))
+            });
           }
-          student = {
-            id: clientId,
-            name: uniqueName,
-            joinedAt: Date.now(),
-            connected: true,
-            socket: ws,
-            color: palette[room.students.size % palette.length]
-          };
-          room.students.set(clientId, student);
-        } else {
-          // نفس الطالب عاد بعد انقطاع أو تحديث الصفحة: لا نكرره في الحضور
-          student.name = name;
-          student.connected = true;
-          student.socket = ws;
+          return;
         }
 
-        ws.role = 'student';
-        ws.room = room;
-        ws.clientId = clientId;
-
-        send(ws, { type: 'joined', role: 'student', code: room.code, studentId: clientId, color: student.color, name: student.name });
-        sendState(ws, room);
-        broadcastPresence(room);
-        // إشعار للمعلم بدخول طالب جديد
-        logEvent(room, name + ' دخل الفصل');
-        send(room.teacher, { type: 'toast', text: name + ' دخل الفصل' });
+        // دخول عادي (أو رجوع بعد انقطاع)
+        handleStudentEntry(room, ws, name, clientId);
       }
       return;
     }
@@ -736,6 +760,48 @@ wss.on('connection', (ws) => {
       room.homework = String(msg.text || '').slice(0, 300);
       room.events.push({ at: Date.now(), text: 'واجب: ' + room.homework.slice(0, 40) });
       broadcast(room, { type: 'homework', text: room.homework });
+      return;
+    }
+
+    // ---- وضع الانتظار: موافقة المعلم قبل دخول الطالب ----
+    if (msg.type === 'waiting-mode' && ws.role === 'teacher') {
+      room.waitingMode = Boolean(msg.on);
+      send(ws, {
+        type: 'waiting-mode',
+        on: room.waitingMode,
+        list: [...room.pending.values()].map((p) => ({ id: p.id, name: p.name, at: p.at }))
+      });
+      return;
+    }
+
+    if (msg.type === 'approve-student' && ws.role === 'teacher') {
+      const waiting = room.pending.get(String(msg.id || ''));
+      if (!waiting) return;
+      room.pending.delete(waiting.id);
+      const pendingSocket = waiting.socket;
+      // نعيد تشغيل نفس مسار الدخول للطالب الموافق عليه
+      if (pendingSocket && pendingSocket.readyState === 1) {
+        pendingSocket.send(JSON.stringify({ type: 'approved' }));
+        handleStudentEntry(room, pendingSocket, waiting.name, waiting.id);
+      }
+      send(ws, {
+        type: 'pending-list',
+        list: [...room.pending.values()].map((p) => ({ id: p.id, name: p.name, at: p.at }))
+      });
+      return;
+    }
+
+    if (msg.type === 'reject-student' && ws.role === 'teacher') {
+      const waiting = room.pending.get(String(msg.id || ''));
+      if (!waiting) return;
+      room.pending.delete(waiting.id);
+      if (waiting.socket && waiting.socket.readyState === 1) {
+        waiting.socket.send(JSON.stringify({ type: 'error', message: 'join_rejected' }));
+      }
+      send(ws, {
+        type: 'pending-list',
+        list: [...room.pending.values()].map((p) => ({ id: p.id, name: p.name, at: p.at }))
+      });
       return;
     }
 

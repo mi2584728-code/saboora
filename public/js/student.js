@@ -107,6 +107,9 @@ function applyBrand(title, accent) {
 // الأجهزة اللي بتدعم لمسة واحدة بس (شاشات قديمة أو ماوس): الرسم بيشتغل عادي
 const singleTouch = typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints <= 1;
 
+// نعرض الواجبات المحفوظة أول ما الصفحة تفتح
+document.addEventListener('DOMContentLoaded', renderHomeworkList);
+
 // نخفي شاشة الانتظار أول ما الحالة توصل
 function hideWaiting() {
   const overlay = document.getElementById('waitingOverlay');
@@ -142,6 +145,48 @@ function showSummary(points) {
   card.hidden = false;
 }
 
+// واجباتي: بنحفظ كل واجب بيوصل على جهاز الطالب عشان يرجع له بعدين
+function saveHomeworkToList(text, code) {
+  try {
+    const list = JSON.parse(localStorage.getItem('homeworkList') || '[]');
+    if (!list.some((item) => item.text === text)) {
+      list.push({ text, code, at: Date.now() });
+      localStorage.setItem('homeworkList', JSON.stringify(list.slice(-30)));
+    }
+    renderHomeworkList();
+  } catch { /* مساحة ممتلئة */ }
+}
+
+function renderHomeworkList() {
+  const card = document.getElementById('myHomeworkCard');
+  const box = document.getElementById('myHomeworkList');
+  if (!card || !box) return;
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem('homeworkList') || '[]'); } catch { list = []; }
+  if (!list.length) { card.hidden = true; return; }
+  card.hidden = false;
+  box.innerHTML = '';
+  list.slice().reverse().forEach((item) => {
+    const row = document.createElement('div');
+    row.style.margin = '6px 0';
+    const label = document.createElement('label');
+    label.className = 'check';
+    const box2 = document.createElement('input');
+    box2.type = 'checkbox';
+    box2.checked = localStorage.getItem('hwDone:' + item.text) === '1';
+    box2.addEventListener('change', () => {
+      localStorage.setItem('hwDone:' + item.text, box2.checked ? '1' : '0');
+    });
+    const text = document.createElement('span');
+    const date = new Date(item.at).toLocaleDateString('ar-EG');
+    text.textContent = item.text + ' (' + date + ')';
+    label.appendChild(box2);
+    label.appendChild(text);
+    row.appendChild(label);
+    box.appendChild(row);
+  });
+}
+
 // واجب الحصة: بيظهر في كارت فوق التبويبات
 function showHomework(text) {
   const card = document.getElementById('homeworkCard');
@@ -149,6 +194,7 @@ function showHomework(text) {
   if (!text) { card.hidden = true; return; }
   box.textContent = text;
   card.hidden = false;
+  saveHomeworkToList(text, code);
   // علامة «خلصت» محفوظة على جهاز الطالب
   const done = localStorage.getItem('homeworkDone:' + text) === '1';
   document.getElementById('homeworkDone').checked = done;
@@ -506,6 +552,13 @@ function connect() {
         }
         break;
 
+      case 'waiting':
+        document.getElementById('approvalCard').hidden = false;
+        showStatus('مستني موافقة المعلم…');
+        break;
+      case 'approved':
+        document.getElementById('approvalCard').hidden = true;
+        break;
       case 'state':
         hideWaiting();
         applyBrand(msg.title, msg.accent);
@@ -635,6 +688,9 @@ function connect() {
         }
         if (msg.message === 'room_closed') {
           showError('الحصة بدأت والدخول مقفول. اطلب من المعلم يفتح الدخول.');
+        }
+        if (msg.message === 'join_rejected') {
+          showError('المعلم مادخّلكش الغرفة. كلّم المعلم لو ده حصل بالغلط.');
         }
         if (msg.message === 'room_not_found') {
           showError('الكود غير صحيح أو الغرفة انتهت. رجع للصفحة الرئيسية واكتب الكود من جديد.');

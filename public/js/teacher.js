@@ -563,6 +563,39 @@ document.getElementById('addPage').addEventListener('click', () => {
   send({ type: 'page-add' });
 });
 
+// ---------- غرفة الانتظار ----------
+document.getElementById('waitingToggle').addEventListener('change', (event) => {
+  send({ type: 'waiting-mode', on: event.target.checked });
+});
+
+function renderPending(list) {
+  const box = document.getElementById('pendingBox');
+  if (!box) return;
+  if (!list || !list.length) { box.innerHTML = '<p class="small">مفيش حد مستني.</p>'; return; }
+  box.innerHTML = '';
+  list.forEach((item) => {
+    const row = document.createElement('div');
+    row.className = 'attendee';
+    const name = document.createElement('span');
+    name.textContent = item.name;
+    const actions = document.createElement('span');
+    const okBtn = document.createElement('button');
+    okBtn.className = 'tool-btn';
+    okBtn.textContent = 'موافقة';
+    okBtn.addEventListener('click', () => send({ type: 'approve-student', id: item.id }));
+    const noBtn = document.createElement('button');
+    noBtn.className = 'tool-btn';
+    noBtn.style.marginRight = '6px';
+    noBtn.textContent = 'رفض';
+    noBtn.addEventListener('click', () => send({ type: 'reject-student', id: item.id }));
+    actions.appendChild(okBtn);
+    actions.appendChild(noBtn);
+    row.appendChild(name);
+    row.appendChild(actions);
+    box.appendChild(row);
+  });
+}
+
 // ---------- مجموعات الفصل ----------
 document.getElementById('makeGroups').addEventListener('click', () => {
   const count = Number(prompt('عدد المجموعات؟', '2'));
@@ -604,6 +637,21 @@ function readArchive() {
 function writeArchive(list) {
   localStorage.setItem('sessionArchive', JSON.stringify(list.slice(-20)));
   renderArchive();
+}
+
+// إحصاءات من الأرشيف: كم حصة ظهر فيها كل طالب (آخر ٥ حصص)
+function archiveStats() {
+  const list = readArchive().slice(-5);
+  const counts = new Map();
+  for (const entry of list) {
+    for (const name of entry.students || []) {
+      counts.set(name, (counts.get(name) || 0) + 1);
+    }
+  }
+  const average = list.length
+    ? Math.round(list.reduce((sum, entry) => sum + (entry.students || []).length, 0) / list.length)
+    : 0;
+  return { sessions: list.length, counts, average, list };
 }
 
 function currentStudents() {
@@ -1239,6 +1287,39 @@ function renderAttendance() {
     return;
   }
 
+  // مقارنة بحصص سابقة + تنبيه الغياب المتكرر
+  const stats = archiveStats();
+  const compareBox = document.getElementById('compareBox');
+  if (compareBox) {
+    if (stats.sessions) {
+      compareBox.hidden = false;
+      compareBox.textContent = 'مقارنة: متوسط حضور آخر ' + stats.sessions + ' حصة ' + stats.average +
+        ' طالب — النهاردة ' + students.length + ' طالب.';
+    } else {
+      compareBox.hidden = true;
+    }
+  }
+
+  const absenceBox = document.getElementById('absenceBox');
+  if (absenceBox) {
+    if (stats.sessions >= 2) {
+      // الطلاب اللي كانوا بيحضروا وغابوا آخر حصتين مسجلتين
+      const lastTwo = stats.list.slice(-2);
+      const regulars = [...stats.counts.entries()]
+        .filter(([name]) => !lastTwo.some((entry) => (entry.students || []).includes(name)))
+        .filter(([, count]) => count >= 1)
+        .map(([name]) => name);
+      if (regulars.length) {
+        absenceBox.hidden = false;
+        absenceBox.textContent = 'غياب متكرر: ' + regulars.join('، ');
+      } else {
+        absenceBox.hidden = true;
+      }
+    } else {
+      absenceBox.hidden = true;
+    }
+  }
+
   attendanceList.innerHTML = '';
   students
     .slice()
@@ -1264,6 +1345,7 @@ function renderAttendance() {
       right.textContent = time + leave +
         (student.manual === 'absent' ? ' — غايب' : student.manual === 'present' ? ' — حاضر' : '') +
         ' — ' + points + ' نقطة' +
+        (stats.sessions ? ' · التزام ' + (stats.counts.get(student.name) || 0) + '/' + stats.sessions : '') +
         (lastBehavior ? (lastBehavior.kind === 'positive' ? ' · +' : ' · −') + (lastBehavior.note || '') : '');
 
       const actions = document.createElement('span');
@@ -1707,6 +1789,13 @@ function connect() {
       case 'item-add': board.addItem(msg.item); break;
       case 'item-delete': board.removeItem(msg.id); break;
       case 'stroke-replace': board.replaceStroke(msg.id, msg.points); break;
+      case 'waiting-mode':
+        document.getElementById('waitingToggle').checked = Boolean(msg.on);
+        renderPending(msg.list || []);
+        break;
+      case 'pending-list':
+        renderPending(msg.list || []);
+        break;
       case 'room-brand-saved':
         document.getElementById('brandSaved').hidden = false;
         break;
