@@ -2596,6 +2596,10 @@ document.getElementById('exportQuiz').addEventListener('click', () => {
 // رسم أعمدة النتائج: عمود لكل خيار، وطوله بنسبة عدد الإجابات
 function renderResults(counts, totalAnswered, revealed, correct) {
   const labels = currentQuiz ? currentQuiz.options : [];
+  // عنوان واضح للبارات: قبل كده كان فوقها زرار «جودة اتصال الطلاب»
+  // فكانت بتتقري كأنها جودة اتصال، وهي فعلاً توزيع إجابات على الخيارات.
+  const barsTitle = document.getElementById('barsTitle');
+  if (barsTitle) barsTitle.hidden = false;
 
   // الترتيب والتوصيل: مفيش أعمدة لكل خيار، بنعرض عدد اللي جاوبوا
   if (currentQuiz && (currentQuiz.kind === 'order' || currentQuiz.kind === 'match')) {
