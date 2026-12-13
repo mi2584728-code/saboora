@@ -38,7 +38,7 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
   check('المعلم التاني بياخد رسالة واضحة', err.includes('معلم تاني'), err);
 
   // ٤) الشاشات: صغيرة (320) وكبيرة (1920) بدون سكرول أفقي
-  for (const [w, h, label] of [[320, 640, 'صغيرة'], [1920, 1080, 'كبيرة']]) {
+  for (const [w, h, label] of [[320, 640, 'صغيرة'], [390, 844, 'موبايل'], [1920, 1080, 'كبيرة']]) {
     const b = await launch({ width: w, height: h });
     const p = await b.newPage();
     await p.goto(BASE + '/teacher.html?code=' + code, { waitUntil: 'networkidle2' });

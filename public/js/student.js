@@ -88,6 +88,20 @@ function sendChat() {
 document.getElementById('chatSend').addEventListener('click', sendChat);
 document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
 
+// نخفي شاشة الانتظار أول ما الحالة توصل
+function hideWaiting() {
+  const overlay = document.getElementById('waitingOverlay');
+  if (overlay) overlay.hidden = true;
+}
+
+// لو السيرفر ماردش في ٤٥ ثانية (الخطة المجانية بتنام)
+setTimeout(() => {
+  const overlay = document.getElementById('waitingOverlay');
+  if (!overlay || overlay.hidden) return;
+  const hint = overlay.querySelector('.hint');
+  if (hint) hint.textContent = 'السيرفر بيصحى من النوم. استنى شوية وهيدخل لوحده.';
+}, 45000);
+
 // إعلان صوتي لقارئ الشاشة (aria-live)
 function announce(text) {
   const box = document.getElementById('liveAnnounce');
@@ -460,6 +474,7 @@ function connect() {
         break;
 
       case 'state':
+        hideWaiting();
         setAnnouncement(msg.announcement);
         board.setStrokes(msg.strokes || []);
         board.setGrid(Boolean(msg.grid));

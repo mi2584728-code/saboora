@@ -353,3 +353,45 @@ body.big-text .topbar h1 { font-size: 21px; }
 
 .view-settings .tool-btn { flex: 1 1 auto; }
 .view-settings .tool-btn.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+
+/* ===== شاشة الانتظار لحد ما الغرفة تفتح ===== */
+.waiting-overlay {
+  position: fixed;
+  inset: 0;
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  padding: 24px;
+}
+.waiting-overlay[hidden] { display: none; }
+
+/* ===== وضع العرض على البروجيكتور: سبورة كبيرة وبس ===== */
+body.present #shareBox,
+body.present #chatCard,
+body.present #queueCard,
+body.present #archiveSummary,
+body.present .tabs,
+body.present #liveResults,
+body.present #planList,
+body.present #attendanceList,
+body.present #homeworkText,
+body.present #teacherNotes { display: none !important; }
+body.present .board-shell { max-height: 78vh; }
+body.present #board { font-size: 18px; }
+body.present .wrap { max-width: 100%; padding: 8px; }
+body.present .tool-btn, body.present .btn { font-size: 17px; }
+
+/* ===== جهاز بطاريته ضعيفة: نوقف الحركات ===== */
+body.no-fx *, body.no-fx *::before, body.no-fx *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* الشريط العلوي على الموبايل: كل حاجة في سطر واحد */
+@media (max-width: 520px) {
+  .topbar { gap: 8px; padding: 10px 12px; }
+  .topbar h1 { font-size: 15px; line-height: 1.3; }
+  .topbar .btn { padding: 8px 10px !important; }
+}

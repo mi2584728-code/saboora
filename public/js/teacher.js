@@ -430,6 +430,26 @@ document.getElementById('startQueue').addEventListener('click', () => {
   sendQuiz(next);
 });
 
+// ---------- وضع العرض على البروجيكتور ----------
+document.getElementById('presentBtn').addEventListener('click', () => {
+  document.body.classList.toggle('present');
+  const on = document.body.classList.contains('present');
+  document.getElementById('presentBtn').textContent = on ? 'خروج ✕' : 'عرض ⛶';
+  document.getElementById('presentBtn').setAttribute('aria-label', on ? 'خروج من وضع العرض' : 'وضع العرض على البروجيكتور');
+  // نعيد ضبط مقاس السبورة بعد تغيير الحجم
+  setTimeout(() => { board.setupCanvas(); board.redraw(); }, 100);
+});
+
+// ---------- البطارية الضعيفة: نوقف المؤثرات ----------
+if (navigator.getBattery) {
+  navigator.getBattery().then((battery) => {
+    const apply = () => document.body.classList.toggle('no-fx', battery.level <= 0.2 && !battery.charging);
+    apply();
+    battery.addEventListener('levelchange', apply);
+    battery.addEventListener('chargingchange', apply);
+  }).catch(() => {});
+}
+
 // ---------- جودة الاتصال + إعادة المزامنة ----------
 // كل ٥ ثواني بنقيس زمن الرد: أقل من ٣٠٠ مللي ممتاز، أقل من ٩٠٠ متوسط، غير كده ضعيف
 let pingTimer = null;
@@ -1476,6 +1496,7 @@ function connect() {
         break;
 
       case 'state':
+        hideWaiting();
         codeChip.textContent = msg.code;
         if (typeof msg.announcement === 'string') document.getElementById('announceText').value = msg.announcement;
         if (typeof msg.closed === 'boolean') document.getElementById('closeRoom').checked = msg.closed;
@@ -1669,6 +1690,20 @@ function connect() {
     setTimeout(connect, 2000);
   });
 }
+
+// نخفي شاشة الانتظار أول ما الحالة توصل
+function hideWaiting() {
+  const overlay = document.getElementById('waitingOverlay');
+  if (overlay) overlay.hidden = true;
+}
+
+// لو السيرفر ماردش في ٤٥ ثانية، نقول للمعلم إيه اللي بيحصل
+setTimeout(() => {
+  const overlay = document.getElementById('waitingOverlay');
+  if (!overlay || overlay.hidden) return;
+  const hint = overlay.querySelector('.hint');
+  if (hint) hint.textContent = 'السيرفر بيصحى من النوم (الخطة المجانية). استنى شوية أو اضغط تحديث.';
+}, 45000);
 
 // دالة صغيرة لحماية النصوص قبل إضافتها إلى الصفحة
 function escapeHtml(text) {
