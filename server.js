@@ -282,7 +282,9 @@ const KNOWN_TYPES = new Set([
   'view',
   'waiting-mode',
   'quiz-lock',
-  'anon-question'
+  'anon-question',
+  'temp-leave',
+  'get-quality'
 ]);
 
 // أقصى طول مسموح لأي نص جوه رسالة
@@ -495,6 +497,7 @@ function studentList(room) {
     color: s.color,
     muted: Boolean(s.muted),
     handUp: Boolean(s.handUp),
+    away: Boolean(s.away),
     points: s.points || 0,
     role: s.role || 'speaker',
     hands: s.hands || 0,
@@ -791,6 +794,12 @@ wss.on('connection', (ws) => {
     }
 
     const room = ws.room;
+
+    // (498) بنسجل آخر لحظة جت مننا رسالة من الطالب، عشان نقيس جودة اتصاله
+    if (ws.role === 'student' && ws.clientId) {
+      const self = room.students.get(ws.clientId);
+      if (self) self.lastSeen = Date.now();
+    }
 
     // تنبيه عند محاولة تلاعب متكررة: طالب بيبعت أوامر من حق المعلم بس
     const TEACHER_ONLY = [
@@ -1678,7 +1687,11 @@ wss.on('connection', (ws) => {
         only: only && only.length ? only : null,
         // ترتيب الخيارات لكل طالب (بند ٤٢٥): map من معرّف الطالب لترتيبه
         orders: new Map(),
-        shuffle: Boolean(msg.shuffle) && (kind === 'mcq' || kind === 'tf' || kind === 'poll')
+        shuffle: Boolean(msg.shuffle) && (kind === 'mcq' || kind === 'tf' || kind === 'poll'),
+        // (463) وضع الامتحان: مفيش نتايج للطلاب، والإجابة بتتقفل بعد أول اختيار، والكشف في الآخر بس
+        exam: Boolean(msg.exam),
+        // (494) حد أقصى للإجابات المقبولة (٠ = بدون حد)
+        maxAnswers: Math.max(0, Math.min(500, Number(msg.maxAnswers) || 0))
       };
 
       const baseMessage = {
@@ -1689,7 +1702,9 @@ wss.on('connection', (ws) => {
         seconds,
         endsAt: room.quiz.endsAt,
         only: room.quiz.only,
-        image: room.quiz.image
+        image: room.quiz.image,
+        exam: room.quiz.exam,
+        maxAnswers: room.quiz.maxAnswers
       };
 
       if (room.quiz.shuffle) {
@@ -1725,6 +1740,9 @@ wss.on('connection', (ws) => {
       if (quiz.locked) return;   // السؤال مقفول (بند ٤٨١)
       if (quiz.answers.has(ws.clientId)) return; // إجابة واحدة فقط لكل طالب
       if (quiz.only && !quiz.only.includes(ws.clientId)) return; // السؤال مش موجّه له
+
+      // (494) الحد الأقصى للإجابات المقبولة: بعد ما يوصل، مفيش إجابات جديدة
+      if (quiz.maxAnswers && quiz.answers.size >= quiz.maxAnswers) return;
 
       const answerer = room.students.get(ws.clientId);
       if (answerer && answerer.muted) return; // الطالب المكتوم مايقدرش يجاوب
@@ -1765,6 +1783,11 @@ wss.on('connection', (ws) => {
         if (room.events.length > 50) room.events.shift();
       }
 
+      // (480) مؤشر «بيجاوب دلوقتي» للمعلم: الاسم بيظهر لحظة وصول الإجابة
+      if (room.teacher && room.teacher.readyState === 1) {
+        send(room.teacher, { type: 'answering', name: answerer ? answerer.name : 'طالب' });
+      }
+
       send(ws, { type: 'quiz-answered', choice: typeof answer === 'number' ? answer : null, text: typeof answer === 'string' ? answer : null });
       send(room.teacher, {
         type: 'quiz-counts',
@@ -1772,6 +1795,51 @@ wss.on('connection', (ws) => {
         answered: quiz.answers.size,
         detail: quizDetail(room, quiz)
       });
+      return;
+    }
+
+    // (496) خروج مؤقت: بيتسجل في الحضور كخروج مش غياب
+    if (msg.type === 'temp-leave' && ws.role === 'student') {
+      const student = room.students.get(ws.clientId);
+      if (student) {
+        student.away = !student.away;
+        student.awayAt = student.away ? Date.now() : null;
+        logEvent(room, student.name + (student.away ? ' خرج مؤقتًا' : ' رجع للحصة'));
+        broadcastPresence(room);
+        send(ws, { type: 'temp-leave', away: student.away });
+        if (room.teacher && room.teacher.readyState === 1) {
+          send(room.teacher, {
+            type: 'toast',
+            text: student.name + (student.away ? ' خرج مؤقتًا' : ' رجع للحصة')
+          });
+        }
+      }
+      return;
+    }
+
+    // (498) جودة اتصال كل طالب: بنقيسها من اللي بيتبعت في السوكيت ومن آخر مرة سمعنا منه
+    if (msg.type === 'get-quality' && ws.role === 'teacher') {
+      const now = Date.now();
+      const list = [...room.students.values()].map((student) => {
+        const socket = student.socket;
+        if (!socket || socket.readyState !== 1) {
+          return { id: student.id, name: student.name, quality: 'offline', label: 'مش متصل' };
+        }
+        const buffered = socket.bufferedAmount || 0;
+        const silence = now - (student.lastSeen || now);
+        let quality = 'good';
+        if (buffered > 200000 || silence > 40000) quality = 'poor';
+        else if (buffered > 20000 || silence > 15000) quality = 'fair';
+        return {
+          id: student.id,
+          name: student.name,
+          quality,
+          label: quality === 'good' ? 'كويس' : (quality === 'fair' ? 'متوسط' : 'ضعيف'),
+          buffered,
+          silence
+        };
+      });
+      send(ws, { type: 'quality', list });
       return;
     }
 

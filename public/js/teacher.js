@@ -429,7 +429,10 @@ function readQuizForm() {
     image: quizImage,
     points,
     // بند ٤٢٥: ترتيب الخيارات مختلف لكل طالب
-    shuffle: Boolean(shuffleBox && shuffleBox.checked)
+    shuffle: Boolean(shuffleBox && shuffleBox.checked),
+    // (463) وضع امتحان + (494) حد أقصى للإجابات
+    exam: Boolean(document.getElementById('examToggle') && document.getElementById('examToggle').checked),
+    maxAnswers: Math.max(0, Number((document.getElementById('maxAnswers') || {}).value) || 0)
   };
 }
 
@@ -438,7 +441,13 @@ let lastDetail = [];         // تفصيل إجابات الطلاب على آخ
 let lastBoard = [];          // آخر لوحة نتائج وصلت (عشان إخفاء الأسماء يعيد الرسم)
 
 // إرسال سؤال. only = مصفوفة معرفات طلاب (لو عايزين السؤال لناس معيّنة)
-function sendQuiz(config, only) {
+function sendQuiz(config, only, skipCountdown) {
+  // (473) عدّاد «استعدنا» قبل ما السؤال يظهر، لو المعلم شغّله
+  const readyBox = document.getElementById('readyToggle');
+  if (!skipCountdown && readyBox && readyBox.checked && document.getElementById('readyCountdown')) {
+    countdownThenStart(3, () => sendQuiz(config, only, true));
+    return;
+  }
   lastQuizConfig = config;
   lastDetail = [];
   send({
@@ -451,6 +460,8 @@ function sendQuiz(config, only) {
     points: config.points || 2,
     image: config.image || null,
     shuffle: Boolean(config.shuffle),
+    exam: Boolean(config.exam),
+    maxAnswers: Number(config.maxAnswers) || 0,
     only: Array.isArray(only) && only.length ? only : null
   });
   startQuizBtn.disabled = true;
@@ -2737,6 +2748,28 @@ function renderAttendance() {
         });
       });
 
+      // (476) ملاحظة سلوك بضغطة واحدة من غير كتابة
+      const quickGood = document.createElement('button');
+      quickGood.className = 'tool-btn';
+      quickGood.textContent = 'سلوك +';
+      quickGood.style.marginRight = '6px';
+      quickGood.addEventListener('click', () => send({
+        type: 'behavior',
+        id: student.id,
+        kind: 'positive',
+        note: 'مشاركة كويسة'
+      }));
+      const quickBad = document.createElement('button');
+      quickBad.className = 'tool-btn';
+      quickBad.textContent = 'سلوك −';
+      quickBad.style.marginRight = '6px';
+      quickBad.addEventListener('click', () => send({
+        type: 'behavior',
+        id: student.id,
+        kind: 'negative',
+        note: 'تشويش'
+      }));
+
       const kickBtn = document.createElement('button');
       kickBtn.className = 'tool-btn';
       kickBtn.textContent = 'طرد';
@@ -2758,6 +2791,8 @@ function renderAttendance() {
       actions.appendChild(muteBtn);
       actions.appendChild(dmBtn);
       actions.appendChild(behaviorBtn);
+      actions.appendChild(quickGood);
+      actions.appendChild(quickBad);
       actions.appendChild(kickBtn);
 
       row.appendChild(left);
@@ -3316,6 +3351,12 @@ function connect() {
         document.getElementById('closeRoom').checked = Boolean(msg.closed);
         break;
 
+      // (480) مؤشر «بيجاوب دلوقتي»
+      case 'answering': showAnswering(msg.name); break;
+
+      // (498) جودة اتصال الطلاب
+      case 'quality': renderQuality(msg.list); break;
+
       case 'toast':
         showStatus(msg.text);
         break;
@@ -3538,3 +3579,499 @@ if (!code) {
   studentLinkEl.textContent = studentUrl();
   connect();
 }
+
+// ======================================================================
+// دفعة ٥٠١+: أدوات زيادة على السبورة والكويز
+// كل حاجة هنا بتشتغل من غير سيرفر زيادة إلا لو مكتوب غير كده
+// ======================================================================
+
+// ---------- (461) إحصاءات الحصة ----------
+function sessionStats() {
+  const names = new Set();
+  const questions = lastHistory.length;
+  let answers = 0;
+  let seconds = 0;
+  let timed = 0;
+  const perStudent = new Map();
+  for (const q of lastHistory) {
+    answers += q.answered || 0;
+  }
+  for (const row of lastQuizDetail) {
+    if (!row || !row.name) continue;
+    perStudent.set(row.name, (perStudent.get(row.name) || 0) + 1);
+    if (typeof row.seconds === 'number') { seconds += row.seconds; timed += 1; }
+  }
+  for (const s of students) names.add(s.name);
+  const avgSeconds = timed ? Math.round(seconds / timed) : 0;
+  const busiest = [...perStudent.entries()].sort((a, b) => b[1] - a[1])[0];
+  return {
+    studentCount: names.size,
+    questions,
+    answers,
+    avgSeconds,
+    perStudent: [...perStudent.entries()],
+    busiest: busiest ? busiest[0] : ''
+  };
+}
+
+function renderSessionStats() {
+  const box = document.getElementById('sessionStatsBox');
+  if (!box) return;
+  const st = sessionStats();
+  if (!st.studentCount && !st.questions) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = '<strong>إحصاءات الحصة</strong><br>' +
+    'الطلاب: ' + st.studentCount + ' · الأسئلة: ' + st.questions + ' · الإجابات: ' + st.answers +
+    (st.avgSeconds ? ' · متوسط زمن الإجابة: ' + st.avgSeconds + ' ث' : '') +
+    (st.busiest ? '<br>أكتر طالب مشارك: ' + escapeHtml(st.busiest) + ' (' + st.perStudent.find((p) => p[0] === st.busiest)[1] + ' إجابة)' : '');
+}
+
+// ---------- (488) تنبيه: طالب مش شارك ولا مرة ----------
+function renderQuietStudents() {
+  const box = document.getElementById('quietBox');
+  if (!box) return;
+  if (!lastQuizDetail.length || !students.length) { box.hidden = true; return; }
+  const active = new Set(lastQuizDetail.map((row) => row.name));
+  const quiet = students.filter((s) => !active.has(s.name)).map((s) => s.name);
+  if (!quiet.length) { box.hidden = true; return; }
+  box.hidden = false;
+  box.textContent = 'طلاب لسه ما شاركوش خالص: ' + quiet.join('، ');
+}
+
+// ---------- (474) أعد السؤال بنفس الترتيب ----------
+function reaskSame() {
+  if (!lastQuizConfig) { showStatus('مفيش سؤال اتبعت لسه.'); return; }
+  sendQuiz(lastQuizConfig);
+  showStatus('السؤال اتبعت تاني بنفس الترتيب.');
+}
+
+// ---------- (493) اسأل أول واحد رافع إيده ----------
+function askRaisedHand() {
+  const raised = students.filter((s) => s.handUp);
+  if (!raised.length) { showStatus('مفيش أيادٍ مرفوعة دلوقتي.'); return; }
+  const config = readQuizForm();
+  if (!config) return;
+  sendQuiz(config, [raised[0].id]);
+  showStatus('السؤال اتبعت لـ' + raised[0].name + ' بس.');
+}
+
+// ---------- (473) عدّاد «استعدنا» قبل السؤال ----------
+function countdownThenStart(seconds, done) {
+  const box = document.getElementById('readyCountdown');
+  let left = seconds;
+  if (!box) { done(); return; }
+  box.hidden = false;
+  box.textContent = 'استعد… ' + left;
+  const timer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(timer);
+      box.hidden = true;
+      done();
+      return;
+    }
+    box.textContent = 'استعد… ' + left;
+  }, 1000);
+}
+
+// ---------- (479) وضع البروجيكتور: السؤال كبير على شاشة المعلم ----------
+function toggleProjector() {
+  const box = document.getElementById('projectorBox');
+  if (!box) return;
+  if (!box.hidden) { box.hidden = true; document.body.classList.remove('projector'); return; }
+  const question = document.getElementById('qText').value.trim() || (lastQuiz && lastQuiz.text) || '';
+  const options = [...document.querySelectorAll('#optionsList .opt')]
+    .map((input) => input.value.trim()).filter(Boolean);
+  if (!question) { showStatus('اكتب السؤال الأول.'); return; }
+  box.innerHTML = '<div class="proj-q">' + escapeHtml(question) + '</div>' +
+    (options.length ? '<ol class="proj-opts">' + options.map((o) => '<li>' + escapeHtml(o) + '</li>').join('') + '</ol>' : '');
+  box.hidden = false;
+  document.body.classList.add('projector');
+  box.addEventListener('click', toggleProjector, { once: true });
+}
+
+// ---------- (472) إعدادات المعلم محفوظة (لون، سمك، شبكة) ----------
+function saveTeacherPrefs() {
+  const prefs = {
+    color: board.color || '',
+    width: board.size || '',
+    grid: document.getElementById('gridToggle') ? document.getElementById('gridToggle').checked : null,
+    gridSize: (document.getElementById('gridSizeSelect') || {}).value || ''
+  };
+  localStorage.setItem('teacherPrefs', JSON.stringify(prefs));
+}
+
+function applyTeacherPrefs() {
+  let prefs = null;
+  try { prefs = JSON.parse(localStorage.getItem('teacherPrefs') || 'null'); } catch { prefs = null; }
+  if (!prefs) return;
+  if (prefs.color) {
+    board.setColor(prefs.color);
+    document.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('active', b.dataset.color === prefs.color));
+  }
+  if (prefs.width) board.setSize(prefs.width);
+  if (prefs.gridSize && document.getElementById('gridSizeSelect')) document.getElementById('gridSizeSelect').value = prefs.gridSize;
+  if (typeof prefs.grid === 'boolean' && document.getElementById('gridToggle')) {
+    document.getElementById('gridToggle').checked = prefs.grid;
+  }
+}
+
+// ---------- (462) تصدير السبورة SVG ----------
+function boardToSvg() {
+  const w = board.width || 1600;
+  const h = board.height || 900;
+  const items = board.items || [];
+  const parts = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '">',
+    '<rect width="100%" height="100%" fill="#ffffff"/>'];
+  for (const item of items) {
+    if (item.kind === 'stroke' && Array.isArray(item.points) && item.points.length) {
+      const pts = item.points.map((p) => (p[0] * w).toFixed(1) + ',' + (p[1] * h).toFixed(1)).join(' ');
+      parts.push('<polyline points="' + pts + '" fill="none" stroke="' + (item.color || '#0f172a') +
+        '" stroke-width="' + Math.max(1, (item.width || 0.003) * w) + '" stroke-linecap="round" stroke-linejoin="round"/>');
+    } else if (item.kind === 'text' && item.text) {
+      parts.push('<text x="' + (item.x * w).toFixed(1) + '" y="' + (item.y * h).toFixed(1) + '" font-size="' +
+        Math.max(12, (item.size || 0.05) * h) + '" fill="' + (item.color || '#0f172a') + '">' +
+        escapeHtml(item.text) + '</text>');
+    } else if (item.kind === 'image' && typeof item.src === 'string') {
+      parts.push('<image href="' + item.src + '" x="' + (item.x * w) + '" y="' + (item.y * h) +
+        '" width="' + (item.w * w) + '" height="' + (item.h * h) + '"/>');
+    }
+  }
+  parts.push('</svg>');
+  return parts.join('\n');
+}
+
+// ---------- (486) تحميل كل صفحات السبورة كصور ----------
+async function downloadAllPages() {
+  const pages = board.pages && board.pages.length ? board.pages : [board.items || []];
+  if (pages.length <= 1) { showStatus('السبورة فيها صفحة واحدة.'); return; }
+  for (let i = 0; i < pages.length; i++) {
+    board.setStrokes(pages[i]);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const link = document.createElement('a');
+    link.href = board.toPng();
+    link.download = 'السبورة-' + code + '-صفحة' + (i + 1) + '.png';
+    link.click();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  board.setStrokes(pages[board.pageIndex || 0] || []);
+  showStatus('اتحمّلت ' + pages.length + ' صفحة.');
+}
+
+// ---------- (485) وضع أفقي للسبورة على الموبايل ----------
+function toggleLandscape() {
+  const on = document.body.classList.toggle('board-landscape');
+  const btn = document.getElementById('landscapeBtn');
+  if (btn) btn.textContent = on ? 'رجّع الوضع الرأسي' : 'وضع أفقي للسبورة';
+  if (on && screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {});
+  }
+}
+
+// ---------- (483) لصق صورة من الحافظة ----------
+document.addEventListener('paste', async (event) => {
+  const items = (event.clipboardData && event.clipboardData.items) || [];
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) { await addImageFile(file); event.preventDefault(); }
+      return;
+    }
+  }
+});
+
+// ---------- (484) سحب وإفلات صورة على السبورة ----------
+const boardCanvasEl = document.getElementById('board');
+if (boardCanvasEl) {
+  boardCanvasEl.addEventListener('dragover', (event) => { event.preventDefault(); });
+  boardCanvasEl.addEventListener('drop', async (event) => {
+    event.preventDefault();
+    const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) await addImageFile(file);
+  });
+}
+
+// نضيف صورة على السبورة من ملف (بنستخدمها للصق والسحب)
+async function addImageFile(file) {
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = reject;
+    image.src = dataUrl;
+  });
+  let maxWidth = 1000;
+  let quality = 0.7;
+  let out = dataUrl;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const scale = Math.min(1, maxWidth / img.naturalWidth);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    out = canvas.toDataURL('image/jpeg', quality);
+    if (out.length < 300000) break;
+    maxWidth = Math.round(maxWidth * 0.75);
+    quality = Math.max(0.45, quality - 0.1);
+  }
+  if (out.length > 320000) { showStatus('الصورة كبيرة جدًا.'); return; }
+  const boxW = 0.62;
+  const boxH = boxW * (img.naturalHeight / img.naturalWidth) * (board.width / board.height);
+  send({
+    type: 'item-add',
+    item: {
+      id: 'img' + Math.random().toString(36).slice(2) + Date.now().toString(36),
+      kind: 'image',
+      x: 0.19,
+      y: Math.max(0.02, 0.5 - boxH / 2),
+      w: boxW,
+      h: Math.min(0.9, boxH),
+      src: out
+    }
+  });
+  showStatus('الصورة اتحطت على السبورة.');
+}
+
+// ---------- (490) انسخ نص سؤال من البنك على السبورة كعنصر نص ----------
+function questionToBoard() {
+  const text = document.getElementById('qText').value.trim();
+  if (!text) { showStatus('مفيش نص سؤال.'); return; }
+  insertTextItem({ text, x: 0.12, y: 0.2, size: 0.05 });
+  showStatus('نص السؤال اتحط على السبورة.');
+}
+
+// ---------- (468) تقرير الحصة كصورة PNG جاهزة للمشاركة ----------
+function sessionReportPng() {
+  const st = sessionStats();
+  const lines = [
+    'تقرير حصة — سبورة',
+    'الكود: ' + code,
+    'التاريخ: ' + new Date().toLocaleDateString('ar-EG'),
+    'الطلاب: ' + st.studentCount,
+    'الأسئلة: ' + st.questions,
+    'الإجابات: ' + st.answers,
+    st.avgSeconds ? 'متوسط زمن الإجابة: ' + st.avgSeconds + ' ث' : ''
+  ].filter(Boolean);
+  const canvas = document.createElement('canvas');
+  canvas.width = 900;
+  canvas.height = 160 + lines.length * 46;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 40px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.direction = 'rtl';
+  lines.forEach((line, index) => {
+    ctx.font = (index === 0 ? 'bold 42px' : '30px') + ' sans-serif';
+    ctx.fillText(line, canvas.width - 40, 70 + index * 46);
+  });
+  const link = document.createElement('a');
+  link.href = canvas.toDataURL('image/png');
+  link.download = 'تقرير-الحصة-' + code + '.png';
+  link.click();
+  showStatus('تقرير الحصة اتحمّل كصورة.');
+}
+
+// ---------- (482) بطاقة مشاركة للحصة (كود + رابط) ----------
+function shareCardPng() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1000;
+  canvas.height = 620;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 1000, 620);
+  grad.addColorStop(0, '#1d4ed8');
+  grad.addColorStop(1, '#0f172a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 1000, 620);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 54px sans-serif';
+  ctx.fillText('سبورة — فصل مباشر', 500, 120);
+  ctx.font = 'bold 150px sans-serif';
+  ctx.fillText(code, 500, 320);
+  ctx.font = '30px sans-serif';
+  ctx.fillText('افتح الرابط واكتب الكود', 500, 400);
+  ctx.font = '28px monospace';
+  ctx.fillText(studentUrl(), 500, 470);
+  ctx.font = '26px sans-serif';
+  ctx.fillText('سبورة على الإنترنت', 500, 550);
+  const link = document.createElement('a');
+  link.href = canvas.toDataURL('image/png');
+  link.download = 'بطاقة-الحصة-' + code + '.png';
+  link.click();
+  showStatus('بطاقة المشاركة اتحمّلت.');
+}
+
+// ---------- (477) كشف الحضور CSV بترميز يفتح في إكسل عربي ----------
+function downloadAttendanceCsv() {
+  const names = currentStudents();
+  if (!names.length) { showStatus('مفيش طلاب في الكشف.'); return; }
+  const rows = [['الاسم', 'الحصة', 'التاريخ']].concat(
+    names.map((name) => [name, code, new Date().toLocaleDateString('ar-EG')])
+  );
+  const csv = rows.map((row) => row.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  // BOM عشان إكسل يفتح العربي صح
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'حضور-' + code + '.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+  showStatus('كشف الحضور اتحمّل CSV.');
+}
+
+// ---------- (467) سجل حضور أسبوعي لكل طالب (آخر ٥ حصص) ----------
+function renderWeeklyPerStudent() {
+  const box = document.getElementById('weeklyStudents');
+  if (!box) return;
+  const list = readArchive().slice(-5);
+  if (!list.length) { box.innerHTML = ''; return; }
+  const names = new Set();
+  list.forEach((entry) => (entry.students || []).forEach((n) => names.add(n)));
+  const rows = [...names].map((name) => {
+    const marks = list.map((entry) => ((entry.students || []).includes(name) ? '✓' : '—'));
+    return '<div class="attendee"><span>' + escapeHtml(name) + '</span><span class="small" dir="ltr">' + marks.join(' ') + '</span></div>';
+  });
+  box.innerHTML = '<strong>آخر ' + list.length + ' حصص</strong>' + rows.join('');
+}
+
+// ---------- (497) مقارنة بين حصتين: نسبة الفهم قبل وبعد ----------
+function renderSessionCompare() {
+  const box = document.getElementById('compareSessions');
+  if (!box) return;
+  const list = readArchive();
+  if (list.length < 2) { box.innerHTML = '<span class="small">محتاج حصتين في الأرشيف عشان تقارن.</span>'; return; }
+  const score = (entry) => {
+    const questions = entry.questions || [];
+    if (!questions.length) return 0;
+    const total = questions.reduce((sum, q) => sum + (q.answered || 0), 0);
+    const right = questions.reduce((sum, q) => sum + (q.correctCount || 0), 0);
+    return total ? Math.round((right / total) * 100) : 0;
+  };
+  const a = list[list.length - 2];
+  const b = list[list.length - 1];
+  const before = score(a);
+  const after = score(b);
+  const diff = after - before;
+  box.innerHTML = '<strong>مقارنة حصتين</strong><br>' +
+    'الحصة السابقة: ' + before + '٪ · الحصة الأخيرة: ' + after + '٪ · ' +
+    (diff === 0 ? 'زي ما هي' : (diff > 0 ? 'تحسّن ' + diff + ' نقطة' : 'نزل ' + Math.abs(diff) + ' نقطة'));
+}
+
+// ---------- (492) إعادة ترتيب الخيارات بالسحب قبل الإرسال ----------
+function makeOptionsSortable() {
+  const list = document.getElementById('optionsList');
+  if (!list || list.dataset.sortable === '1') return;
+  list.dataset.sortable = '1';
+  [...list.querySelectorAll('.opt')].forEach((input) => {
+    input.draggable = true;
+    input.addEventListener('dragstart', (event) => {
+      event.dataTransfer.setData('text/plain', input.dataset.index);
+      input.classList.add('dragging');
+    });
+    input.addEventListener('dragend', () => input.classList.remove('dragging'));
+    input.addEventListener('dragover', (event) => event.preventDefault());
+    input.addEventListener('drop', (event) => {
+      event.preventDefault();
+      const from = Number(event.dataTransfer.getData('text/plain'));
+      const to = Number(input.dataset.index);
+      if (Number.isNaN(from) || from === to) return;
+      const inputs = [...list.querySelectorAll('.opt')];
+      const values = inputs.map((el) => el.value);
+      const moved = values.splice(from, 1)[0];
+      values.splice(to, 0, moved);
+      inputs.forEach((el, index) => { el.value = values[index]; });
+      showStatus('اتغيّر ترتيب الخيارات.');
+    });
+  });
+}
+
+// نربط الأزرار الجديدة
+function bindExtraTools() {
+  const map = {
+    reaskSameBtn: reaskSame,
+    askRaisedBtn: askRaisedHand,
+    projectorBtn: toggleProjector,
+    exportSvgBtn: () => {
+      const blob = new Blob([boardToSvg()], { type: 'image/svg+xml;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'السبورة-' + code + '.svg';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+      showStatus('السبورة اتحمّلت SVG.');
+    },
+    downloadPagesBtn: downloadAllPages,
+    landscapeBtn: toggleLandscape,
+    questionToBoardBtn: questionToBoard,
+    reportPngBtn: sessionReportPng,
+    shareCardBtn: shareCardPng,
+    csvAttendanceBtn: downloadAttendanceCsv
+  };
+  Object.keys(map).forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', map[id]);
+  });
+
+  makeOptionsSortable();
+  applyTeacherPrefs();
+  ['gridSizeSelect', 'gridToggle'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', saveTeacherPrefs);
+  });
+  // أي تغيير في لون أو سُمك القلم بيتحفظ مع إعدادات المعلم
+  document.querySelectorAll('.swatch, .tool-btn[data-size]').forEach((btn) => {
+    btn.addEventListener('click', saveTeacherPrefs);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  bindExtraTools();
+  renderSessionStats();
+  renderQuietStudents();
+  renderWeeklyPerStudent();
+  renderSessionCompare();
+});
+
+// ---------- (480) مؤشر «بيجاوب دلوقتي» ----------
+let answeringTimers = new Map();
+function showAnswering(name) {
+  const box = document.getElementById('answeringBox');
+  if (!box || !name) return;
+  box.hidden = false;
+  box.textContent = '✍️ ' + name + ' بيجاوب دلوقتي…';
+  const key = 'now';
+  clearTimeout(answeringTimers.get(key));
+  answeringTimers.set(key, setTimeout(() => {
+    box.hidden = true;
+    box.textContent = '';
+  }, 2500));
+}
+
+// ---------- (498) جودة اتصال كل طالب ----------
+function renderQuality(list) {
+  const box = document.getElementById('qualityBox');
+  if (!box) return;
+  if (!Array.isArray(list) || !list.length) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = '<strong>جودة اتصال الطلاب</strong>' + list.map((row) => {
+    const icon = row.quality === 'good' ? '🟢' : (row.quality === 'fair' ? '🟡' : (row.quality === 'poor' ? '🔴' : '⚪'));
+    return '<div class="attendee"><span>' + escapeHtml(row.name) + '</span><span class="small">' + icon + ' ' + escapeHtml(row.label) + '</span></div>';
+  }).join('');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const qualityBtn = document.getElementById('qualityBtn');
+  if (qualityBtn) {
+    qualityBtn.addEventListener('click', () => {
+      send({ type: 'get-quality' });
+      showStatus('بنقيس جودة الاتصال…');
+    });
+  }
+});

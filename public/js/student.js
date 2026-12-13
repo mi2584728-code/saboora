@@ -430,6 +430,24 @@ function renderQuiz() {
     quizImageEl.hidden = true;
     quizImageEl.src = '';
   }
+  // (463) شارة وضع الامتحان
+  let examNote = document.getElementById('examNote');
+  if (currentQuiz.exam) {
+    if (!examNote) {
+      examNote = document.createElement('p');
+      examNote.id = 'examNote';
+      examNote.className = 'notice info';
+      examNote.style.margin = '8px 0';
+      quizQuestion.insertAdjacentElement('afterend', examNote);
+    }
+    examNote.textContent = currentQuiz.locked
+      ? 'وضع امتحان: إجابتك اتسجلت ومش هتتغير. النتيجة تظهر في الآخر.'
+      : 'وضع امتحان: هتختار مرة واحدة بس، والنتيجة تظهر في الآخر.';
+    examNote.hidden = false;
+  } else if (examNote) {
+    examNote.hidden = true;
+  }
+
   quizOptions.innerHTML = '';
 
   const shortBox = document.getElementById('shortAnswerBox');
@@ -933,7 +951,17 @@ function connect() {
           quizEmpty.querySelector('.hint').textContent = 'المعلم بيبعت سؤال لزمايلك اللي غلطوا. استنى السؤال الجاي.';
           break;
         }
-        currentQuiz = { kind: msg.kind || 'mcq', text: msg.text, options: msg.options, revealed: false, correct: null, image: msg.image || null, order: msg.order || null };
+        currentQuiz = {
+          kind: msg.kind || 'mcq',
+          text: msg.text,
+          options: msg.options,
+          revealed: false,
+          correct: null,
+          image: msg.image || null,
+          order: msg.order || null,
+          // (463) وضع امتحان: الإجابة بتتقفل بعد أول اختيار والكشف في الآخر بس
+          exam: Boolean(msg.exam)
+        };
         myAnswer = null;
         renderQuiz();
         startQuizTimer(msg.endsAt);
@@ -946,6 +974,8 @@ function connect() {
       case 'quiz-answered':
         announce('تم إرسال إجابتك.');
         myAnswer = msg.text !== null && msg.text !== undefined ? msg.text : msg.choice;
+        // (463) في الامتحان الإجابة بتتقفل بعد أول اختيار
+        if (currentQuiz && currentQuiz.exam) currentQuiz.locked = true;
         renderQuiz();
         break;
 
@@ -1312,3 +1342,18 @@ if (!code) {
 } else {
   connect();
 }
+
+// ---------- (496) خروج مؤقت: بيتسجل في الحضور كخروج مش غياب ----------
+(function bindTempLeave() {
+  const btn = document.getElementById('tempLeave');
+  if (!btn) return;
+  let away = false;
+  btn.addEventListener('click', () => {
+    away = !away;
+    send({ type: 'temp-leave' });
+    btn.textContent = away ? 'رجعت للحصة' : 'خروج مؤقت';
+    btn.classList.toggle('ok', away);
+    document.body.classList.toggle('student-away', away);
+  });
+  window.addEventListener('temp-leave', () => {});
+})();

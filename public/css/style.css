@@ -506,3 +506,44 @@ sup, sub { font-size: 0.72em; line-height: 0; }
   line-height: 1.2;
 }
 #studentPointsBar { margin: 6px 0; color: #334155; }
+
+/* وضع البروجيكتور (بند ٤٧٩): السؤال كبير على شاشة المعلم */
+.projector-box {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: #0f172a;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  padding: 6vh 6vw;
+  text-align: right;
+  cursor: zoom-out;
+}
+.projector-box .proj-q { font-size: clamp(26px, 5vw, 64px); font-weight: 700; line-height: 1.4; }
+.projector-box .proj-opts { font-size: clamp(20px, 3.4vw, 42px); line-height: 1.7; padding-inline-start: 28px; }
+
+/* عدّاد «استعد» قبل السؤال (بند ٤٧٣) */
+.ready-countdown {
+  margin: 10px 0;
+  padding: 18px;
+  border-radius: 14px;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* وضع أفقي للسبورة على الموبايل (بند ٤٨٥) */
+@media (max-width: 900px) {
+  body.board-landscape #board {
+    height: 62vh;
+    width: 100%;
+  }
+  body.board-landscape .board-wrap { padding: 0; }
+}
+
+.notice.warn { background: #fef3c7; border-color: #f59e0b; color: #78350f; }
