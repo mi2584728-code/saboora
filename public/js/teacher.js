@@ -1172,7 +1172,8 @@ const nameAlias = new Map();
 
 function aliasName(name) {
   if (!hideNames) return escapeHtml(name);
-  if (!nameAlias.has(name)) nameAlias.set(name, 'طالب ' + (nameAlias.size + 1));
+  // أرقام عربية عشان تبان طبيعية على الشاشة
+  if (!nameAlias.has(name)) nameAlias.set(name, 'طالب ' + String(nameAlias.size + 1).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]));
   return nameAlias.get(name);
 }
 

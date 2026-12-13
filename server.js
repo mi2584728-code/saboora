@@ -1090,6 +1090,8 @@ wss.on('connection', (ws) => {
         leaderboard: leaderboard(room),
         history: room.quizHistory
       });
+      // نحدّث قائمة الطلاب عند المعلم عشان النقاط الجديدة تبان فورًا
+      send(ws, { type: 'presence', students: studentList(room) });
       return;
     }
 
