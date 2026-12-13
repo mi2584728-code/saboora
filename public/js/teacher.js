@@ -4315,9 +4315,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const done = items.filter((item) => state[item.id]).length;
     const line = document.getElementById('prepLine');
     if (line) {
+      const ar = (n) => Number(n).toLocaleString('ar-EG');
       line.textContent = done === items.length
         ? 'كل حاجة جاهزة ✓ — الحصة تبدأ.'
-        : 'خلصت ' + done + ' من ' + items.length + '.';
+        : 'خلصت ' + ar(done) + ' من ' + ar(items.length) + '.';
     }
     box.querySelectorAll('input[data-prep]').forEach((input) => {
       input.addEventListener('change', () => {

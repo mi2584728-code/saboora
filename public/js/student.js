@@ -527,7 +527,8 @@ function renderQuiz() {
     shortSend.onclick = () => {
       const value = shortInput.value.trim();
       if (!value) return;
-      send({ type: 'quiz-answer', text: value });
+      if (window.sendAnswerReliable) window.sendAnswerReliable({ type: 'quiz-answer', text: value });
+      else send({ type: 'quiz-answer', text: value });
     };
   } else {
     shortBox.hidden = true;
@@ -571,7 +572,8 @@ function renderQuiz() {
 
     btn.addEventListener('click', () => {
       if (myAnswer !== null || currentQuiz.revealed) return;
-      send({ type: 'quiz-answer', choice: index });
+      if (window.sendAnswerReliable) window.sendAnswerReliable({ type: 'quiz-answer', choice: index });
+      else send({ type: 'quiz-answer', choice: index });
     });
 
     quizOptions.appendChild(btn);
@@ -663,7 +665,10 @@ function renderOrderQuiz() {
 
   sendBtn.hidden = answered || currentQuiz.revealed;
   sendBtn.disabled = orderPicked.length !== currentQuiz.options.length;
-  sendBtn.onclick = () => send({ type: 'quiz-answer', order: orderPicked.slice() });
+  sendBtn.onclick = () => {
+    const msg = { type: 'quiz-answer', order: orderPicked.slice() };
+    if (window.sendAnswerReliable) window.sendAnswerReliable(msg); else send(msg);
+  };
 
   // زرار ترجيع الاختيار
   let reset = document.getElementById('orderReset');
@@ -915,17 +920,66 @@ function connect() {
         break;
 
       // باقي عناصر السبورة بتوصل على دفعات (بند ٢٩٩)
-      case 'strokes-chunk':
-        if (Array.isArray(msg.strokes) && msg.strokes.length) {
-          board.setStrokes([...board.items, ...msg.strokes]);
+      case 'strokes-chunk': {
+        if (!Array.isArray(msg.strokes) || !msg.strokes.length) break;
+        // شبكة ضعيفة: بنتخطى الصور الكبيرة عشان السبورة تفضل تتحرك بسرعة
+        const weak = typeof window.shouldSkipHeavyItems === 'function' && window.shouldSkipHeavyItems();
+        const heavy = msg.strokes.filter((item) => typeof item.src === 'string' && item.src.length > 20000);
+        const keep = weak ? msg.strokes.filter((item) => !(typeof item.src === 'string' && item.src.length > 20000)) : msg.strokes;
+        if (keep.length) board.setStrokes([...board.items, ...keep]);
+        if (weak && heavy.length) {
+          let note = document.getElementById('heavySkipNote');
+          if (!note) {
+            note = document.createElement('div');
+            note.id = 'heavySkipNote';
+            note.className = 'notice warn';
+            note.style.margin = '8px';
+            (document.querySelector('main') || document.body).prepend(note);
+          }
+          note.innerHTML = 'الشبكة ضعيفة: ' + heavy.length + ' صورة على السبورة اتخطت عشان ماتبطّأش. ' +
+            '<button class="btn ghost" id="loadHeavyBtn" style="width:auto;margin-inline-start:8px">حمّلها برضه</button>';
+          const btn = document.getElementById('loadHeavyBtn');
+          if (btn) {
+            btn.addEventListener('click', () => {
+              board.setStrokes([...board.items, ...heavy]);
+              note.remove();
+            });
+          }
         }
         break;
+      }
 
       // ---- السبورة ----
       case 'draw-start': board.remoteStart(msg.stroke); break;
       case 'draw-move': board.remoteMove(msg.id, msg.points); break;
       case 'draw-end': board.remoteEnd(msg.id); break;
-      case 'item-add': board.addItem(msg.item); break;
+      case 'item-add': {
+        // شبكة ضعيفة: الصور الكبيرة بتتخطى (والمعلم بيشوف إنها اتخطت عند الطالب)
+        const heavyItem = msg.item && typeof msg.item.src === 'string' && msg.item.src.length > 20000;
+        const weakNow = typeof window.shouldSkipHeavyItems === 'function' && window.shouldSkipHeavyItems();
+        if (heavyItem && weakNow) {
+          let note = document.getElementById('heavySkipNote');
+          if (!note) {
+            note = document.createElement('div');
+            note.id = 'heavySkipNote';
+            note.className = 'notice warn';
+            note.style.margin = '8px';
+            (document.querySelector('main') || document.body).prepend(note);
+          }
+          note.innerHTML = 'الشبكة ضعيفة: صورة كبيرة على السبورة اتخطت عشان ماتبطّأش. ' +
+            '<button class="btn ghost" id="loadHeavyBtn" style="width:auto;margin-inline-start:8px">حمّلها برضه</button>';
+          const btn = document.getElementById('loadHeavyBtn');
+          if (btn) {
+            btn.addEventListener('click', () => {
+              board.addItem(msg.item);
+              note.remove();
+            });
+          }
+          break;
+        }
+        board.addItem(msg.item);
+        break;
+      }
       case 'view':
         board.setView(msg.view);
         break;
@@ -971,7 +1025,12 @@ function connect() {
 
       // ---- الكويز ----
       case 'stroke-replace': board.replaceStroke(msg.id, msg.points); break;
-      case 'pong': showLatency(Date.now() - Number(msg.t || 0)); break;
+      case 'pong': {
+        const ms = Date.now() - Number(msg.t || 0);
+        window.__lastPingMs = ms;
+        showLatency(ms);
+        break;
+      }
       case 'page':
         board.setStrokes(msg.strokes);
         document.getElementById('boardHint').textContent = 'السبورة تظهر لك مباشرة. صفحة ' + (msg.index + 1) + ' من ' + msg.count + '.';
@@ -1451,4 +1510,102 @@ if (!code) {
     log.answers = (log.answers || 0) + 1;
     save();
   });
+})();
+
+// ---------- وضع الشبكة الضعيفة ----------
+// في قاعة المدرسة النت بيقطع. هنا: الإجابة بتتحفظ وتتبعت تاني لوحدها لحد ما السيرفر
+// يأكدها، والطالب بيشوف «بيتبعت…» و«اتبعتت ✓»، والصور الكبيرة بتتخطى في الشبكة الضعيفة.
+(function weakNetworkMode() {
+  const PENDING_KEY = 'pendingAnswers:' + code;
+
+  function readPending() {
+    try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); } catch { return []; }
+  }
+  function writePending(list) {
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(-10))); } catch { /* تجاهل */ }
+  }
+
+  // بنبعت الإجابة بطريقة مضمونة: بنسجلها الأول، وبنشيلها أول ما السيرفر يأكد
+  window.sendAnswerReliable = function (message) {
+    const pending = readPending();
+    pending.push(message);
+    writePending(pending);
+    flushAnswers();
+  };
+
+  function flushAnswers() {
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      showStatus('مفيش اتصال دلوقتي — إجابتك محفوظة وهتتبعت لوحدها أول ما الشبكة ترجع.');
+      setSendBadge('waiting');
+      return;
+    }
+    const pending = readPending();
+    if (!pending.length) return;
+    setSendBadge('sending');
+    pending.forEach((msg) => socket.send(JSON.stringify(msg)));
+  }
+
+  function setSendBadge(state) {
+    let badge = document.getElementById('sendBadge');
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.id = 'sendBadge';
+      badge.className = 'send-badge';
+      badge.setAttribute('role', 'status');
+      (document.querySelector('main') || document.body).prepend(badge);
+    }
+    if (state === 'sending') {
+      badge.hidden = false;
+      badge.className = 'send-badge sending';
+      badge.textContent = 'بنبعت إجابتك…';
+    } else if (state === 'waiting') {
+      badge.hidden = false;
+      badge.className = 'send-badge waiting';
+      badge.textContent = 'إجابتك محفوظة — بانتظار الشبكة';
+    } else if (state === 'done') {
+      badge.hidden = false;
+      badge.className = 'send-badge done';
+      badge.textContent = 'إجابتك وصلت ✓';
+      clearTimeout(setSendBadge.timer);
+      setSendBadge.timer = setTimeout(() => { badge.hidden = true; }, 4000);
+    }
+  }
+
+  // أول ما السيرفر يأكد إن الإجابة وصلت: بنمسح آخر إجابة من القائمة
+  window.addEventListener('saboora-answered', () => {
+    const pending = readPending();
+    pending.shift();
+    writePending(pending);
+    if (!pending.length) setSendBadge('done');
+    else flushAnswers();
+  });
+
+  // لو الاتصال رجع، بنبعت اللي مستني
+  window.addEventListener('saboora-online', () => flushAnswers());
+
+  // إعادة محاولة كل ٥ ثواني لو فيه حاجة مستنية
+  setInterval(() => {
+    if (readPending().length) flushAnswers();
+  }, 5000);
+
+  // نعرف الشبكة ضعيفة امتى: من نوع الاتصال أو من زمن الـping
+  function checkWeak() {
+    const conn = navigator.connection || {};
+    const slowType = /(^|-)2g$/.test(conn.effectiveType || '') || conn.saveData === true;
+    const slowPing = (window.__lastPingMs || 0) > 900;
+    const weak = slowType || slowPing;
+    document.body.classList.toggle('weak-net', weak);
+    return weak;
+  }
+  window.isWeakNetwork = checkWeak;
+  setInterval(checkWeak, 10000);
+  checkWeak();
+
+  // في الشبكة الضعيفة بنستقبل بس أول دفعة من السبورة ونتخطى الصور الكبيرة
+  window.shouldSkipHeavyItems = function () {
+    return checkWeak();
+  };
+
+  // أول ما نفتح الصفحة، لو فيه إجابات مستنية من مرة فاتت، بنحاول نبعت
+  setTimeout(flushAnswers, 3000);
 })();

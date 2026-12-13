@@ -667,3 +667,21 @@ body.menu-open { overflow: hidden; }
   }
   .topbar { flex-wrap: nowrap; }
 }
+
+/* شارة حالة إرسال إجابة الطالب على الشبكة الضعيفة */
+.send-badge {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  margin: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 15px;
+  text-align: center;
+  font-weight: 600;
+}
+.send-badge.sending { background: #dbeafe; color: #1e3a8a; }
+.send-badge.waiting { background: #fef3c7; color: #78350f; }
+.send-badge.done { background: #dcfce7; color: #14532d; }
+body.weak-net .weak-hint { display: block; }
+.weak-hint { display: none; }
