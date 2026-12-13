@@ -163,6 +163,12 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
     return box ? box.textContent.trim().slice(0, 120) : 'مفيش تقرير';
   });
   log('التقرير ظهر بعد الإغلاق', report !== 'مفيش تقرير' && report.length > 10, report);
+  const overShown = await s.waitForFunction(() => {
+    const c = document.getElementById('lessonOverCard');
+    return c && !c.hidden;
+  }, { timeout: 15000 }).then(() => true).catch(() => false);
+  log('الطالب شاف شاشة نهاية الحصة', overShown, overShown ? await s.$eval('#lessonOverStats', (e) => e.textContent) : 'مفيش شاشة');
+  await shot(s, '09b-student-lesson-over');
   await shot(t, '09-report');
 
   // ورقة ملخص الحصة: أرقام + تصدير

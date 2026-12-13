@@ -1571,6 +1571,20 @@ wss.on('connection', (ws) => {
       room.closed = Boolean(msg.closed);
       send(ws, { type: 'room-closed', closed: room.closed });
       broadcast(room, { type: 'room-closed', closed: room.closed });
+      // لما المعلم يقفل الحصة، كل طالب بياخد شاشة نهاية فيها نقطه وواجبه
+      // بدل ما الشاشة تفضل واقفة زي ما هي من غير ما يعرف إن الحصة خلصت.
+      if (room.closed) {
+        for (const student of room.students.values()) {
+          if (!student.socket || student.socket.readyState !== 1) continue;
+          send(student.socket, {
+            type: 'lesson-over',
+            points: student.points || 0,
+            answers: student.answers || 0,
+            homework: room.homework || '',
+            code: room.code
+          });
+        }
+      }
       return;
     }
 

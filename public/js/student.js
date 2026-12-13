@@ -292,6 +292,25 @@ function showHomework(text) {
   };
 }
 
+// شاشة نهاية الحصة للطالب: نقطه وواجبه، ورسالة واضحة إن الحصة خلصت
+function showLessonOver(msg) {
+  const card = document.getElementById('lessonOverCard');
+  if (!card) return;
+  const stats = document.getElementById('lessonOverStats');
+  if (stats) {
+    stats.textContent = 'نقطك في الحصة: ' + (msg.points || 0) +
+      (msg.answers ? ' — جاوبت ' + msg.answers + ' سؤال.' : '');
+  }
+  const hw = document.getElementById('lessonOverHomework');
+  if (hw) {
+    if (msg.homework) { hw.hidden = false; hw.textContent = 'الواجب: ' + msg.homework; }
+    else hw.hidden = true;
+  }
+  card.hidden = false;
+  try { card.scrollIntoView({ block: 'start' }); } catch {}
+}
+
+// شاشة نهاية الحصة
 // مؤقت السؤال على شاشة الطالب
 function startQuizTimer(endsAt) {
   clearInterval(quizTimer);
@@ -1143,6 +1162,10 @@ function connect() {
           currentQuiz.correct = msg.correct;
         }
         renderQuiz();
+        break;
+
+      case 'lesson-over':
+        showLessonOver(msg);
         break;
 
       case 'quiz-end':
