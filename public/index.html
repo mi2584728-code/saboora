@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.14.1">
+  <meta name="app-version" content="1.15.0">
   <meta name="theme-color" content="#0f172a">
   <title>سبورة — سبورة مشتركة وكويز وحضور</title>
   <meta name="description" content="سبورة: غرفة فصل بكود، سبورة مشتركة وكويز لحظي وحضور تلقائي بدون تسجيل.">
   <meta property="og:title" content="سبورة — سبورة مشتركة وكويز وحضور">
   <meta property="og:description" content="افتح غرفة، خد كود، والطلاب يدخلوا باسمهم. سبورة مشتركة وكويز لحظي وحضور.">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="/css/style.css?v=1.14.1">
+  <link rel="stylesheet" href="/css/style.css?v=1.15.0">
 </head>
 <body>
 
@@ -120,6 +120,23 @@
     joinBtn.addEventListener('click', goToStudent);
     nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') goToStudent(); });
     codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.focus(); });
+  </script>
+  <script src="/js/theme.js"></script>
+  <script>
+    // آخر ٥ حصص محفوظة على الجهاز (من الأرشيف اللي بيتحفظ بعد كل حصة)
+    (function () {
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem('sessionArchive') || '[]'); } catch { list = []; }
+      if (!list.length) return;
+      const box = document.getElementById('recentBox');
+      const rows = document.getElementById('recentSessions');
+      if (!box || !rows) return;
+      box.hidden = false;
+      rows.innerHTML = list.slice(-5).reverse().map((entry) => {
+        const date = new Date(entry.at).toLocaleString('ar-EG', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        return '<div>' + date + ' — غرفة ' + entry.code + ' — ' + ((entry.students || []).length) + ' طالب</div>';
+      }).join('');
+    })();
   </script>
   <script src="/js/i18n.js?v=1.9.1"></script>
 </body>

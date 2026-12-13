@@ -1064,6 +1064,32 @@ function sendChat() {
 document.getElementById('chatSend').addEventListener('click', sendChat);
 document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
 
+// اختصارات الكيبورد: P قلم، E ممحاة، L خط، R مستطيل، O دائرة، T نص، G شبكة
+document.addEventListener('keydown', (event) => {
+  const tag = (event.target && event.target.tagName) || '';
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target.isContentEditable;
+  if (typing) return;
+
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+    event.preventDefault();
+    if (event.shiftKey) send({ type: 'redo' }); else send({ type: 'undo' });
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+  const map = { p: 'pen', e: 'eraser', l: 'line', r: 'rect', o: 'ellipse', t: 'text' };
+  const key = event.key.toLowerCase();
+  if (map[key]) {
+    const btn = document.querySelector('.tool-btn[data-tool="' + map[key] + '"]');
+    if (btn) { btn.click(); event.preventDefault(); }
+    return;
+  }
+  if (key === 'g') {
+    const grid = document.getElementById('gridToggle');
+    if (grid) { grid.click(); event.preventDefault(); }
+  }
+});
+
 // ---------- مراجعة سريعة: ٣ أسئلة من البنك في أول الحصة ----------
 document.getElementById('warmupBtn').addEventListener('click', () => {
   const bank = readBank();
@@ -1719,6 +1745,20 @@ document.getElementById('showAttempts').addEventListener('click', () => {
 });
 
 // قفل الدخول بعد بدء الحصة
+// طرد كل الطلاب بضغطة
+document.getElementById('kickAll').addEventListener('click', () => {
+  if (!students.length) return alert('مفيش طلاب في الغرفة دلوقتي.');
+  if (!confirm('تطرد كل الطلاب (' + students.length + ') من الغرفة؟')) return;
+  send({ type: 'kick-all' });
+});
+
+// حصة جديدة بنفس الكود: بنفضّي السبورة والكويز والنقاط
+document.getElementById('newLesson').addEventListener('click', () => {
+  if (!confirm('تبدأ حصة جديدة بنفس الكود؟ السبورة والكويز والنقاط هيتفضّوا والطلاب هيفضلوا موجودين.')) return;
+  send({ type: 'reset-lesson' });
+  showStatus('حصة جديدة بنفس الكود.');
+});
+
 document.getElementById('closeRoom').addEventListener('change', (event) => {
   send({ type: 'close-room', closed: event.target.checked });
   showStatus(event.target.checked ? 'الدخول مقفول: الطلاب الجدد مايقدروش يدخلوا.' : 'الدخول مفتوح من جديد.');

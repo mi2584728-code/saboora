@@ -961,6 +961,55 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- طرد كل الطلاب بضغطة ----
+    if (msg.type === 'kick-all' && ws.role === 'teacher') {
+      let count = 0;
+      for (const student of room.students.values()) {
+        if (student.socket) {
+          send(student.socket, { type: 'kicked' });
+          try { student.socket.close(); } catch { /* تجاهل */ }
+        }
+        count += 1;
+      }
+      room.students.clear();
+      room.scores.clear();
+      logEvent(room, 'طرد كل الطلاب (' + count + ')');
+      broadcastPresence(room);
+      return;
+    }
+
+    // ---- حصة جديدة بنفس الكود: بنفضّي السبورة والكويز والنقاط ونسيب الطلاب ----
+    if (msg.type === 'reset-lesson' && ws.role === 'teacher') {
+      room.strokes = [];
+      room.future = [];
+      room.pages = null;
+      room.pageIndex = 0;
+      room.quiz = null;
+      room.quizHistory = [];
+      room.scores.clear();
+      room.notes = '';
+      room.homework = '';
+      room.summary = [];
+      room.chat = [];
+      room.announcement = '';
+      room.startAt = 0;
+      room.startNotice = '';
+      room.joinToken = null;
+      for (const student of room.students.values()) {
+        student.points = 0;
+        student.answers = 0;
+        student.hands = 0;
+        student.handUp = false;
+        student.behavior = [];
+        student.manual = null;
+      }
+      logEvent(room, 'حصة جديدة بنفس الكود');
+      broadcast(room, { type: 'lesson-reset' });
+      sendState(room.teacher, room);
+      broadcastPresence(room);
+      return;
+    }
+
     if (msg.type === 'set-draw' && ws.role === 'teacher') {
       room.allowStudentDraw = Boolean(msg.allow);
       broadcast(room, { type: 'draw-permission', allow: room.allowStudentDraw });

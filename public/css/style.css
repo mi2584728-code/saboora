@@ -18,6 +18,17 @@
   --radius: 14px;
 }
 
+/* الوضع الليلي: نفس المتغيّرات بس ألوان أهدى للعين في الحصص بالليل */
+body.dark {
+  --bg: #0b1220;
+  --bg-soft: #111a2b;
+  --card: #17213a;
+  --ink: #e5eaf3;
+  --muted: #a9b4c8;
+  --line: #27324a;
+  --brand-soft: #1e3a8a;
+}
+
 * { box-sizing: border-box; }
 
 html, body {
