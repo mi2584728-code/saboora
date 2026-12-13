@@ -1657,6 +1657,9 @@ function connect() {
         if (msg.message === 'room_not_found') {
           showError('هذه الغرفة لم تعد موجودة. أنشئ غرفة جديدة من الصفحة الرئيسية.');
         }
+        if (msg.message === 'teacher_taken') {
+          showError('الغرفة دي مفتوحة عند معلم تاني على جهاز آخر. اقفلها هناك أو افتح غرفة جديدة.');
+        }
         break;
     }
   });

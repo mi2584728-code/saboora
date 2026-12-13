@@ -133,6 +133,11 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
 
   // إنشاء غرفة جديدة
+  // فحص سريع: هل السيرفر شغال؟ (بيستخدمه أي مراقبة خارجية)
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    return sendJson(res, 200, { ok: true, uptimeSeconds: Math.round(process.uptime()) });
+  }
+
   // إحصاءات بسيطة للسيرفر (عدد الغرف والطلاب والذاكرة) — من غير أي بيانات شخصية
   if (req.method === 'GET' && url.pathname === '/api/stats') {
     let students = 0;
@@ -350,6 +355,11 @@ wss.on('connection', (ws) => {
       }
 
       if (msg.role === 'teacher') {
+        // معلم واحد بس: لو فيه معلم متصل، التاني بياخد رسالة واضحة
+        if (room.teacher && room.teacher !== ws && room.teacher.readyState === 1) {
+          send(ws, { type: 'error', message: 'teacher_taken' });
+          return;
+        }
         room.teacher = ws;
         ws.role = 'teacher';
         ws.room = room;
@@ -1051,6 +1061,14 @@ setInterval(() => {
     if (now - room.createdAt > ROOM_LIFETIME_MS) rooms.delete(code);
   }
 }, 60 * 60 * 1000);
+
+// 169: سجل أخطاء — أي انهيار أو خطأ غير متوقع يتسجل بالوقت والسبب
+process.on('uncaughtException', (error) => {
+  console.error('[خطأ غير متوقع] ' + new Date().toISOString() + ' — ' + (error && error.stack ? error.stack : error));
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[وعد مرفوض] ' + new Date().toISOString() + ' — ' + reason);
+});
 
 server.listen(PORT, () => {
   console.log('سبورة تعمل على المنفذ ' + PORT);
