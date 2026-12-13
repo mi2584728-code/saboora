@@ -118,6 +118,11 @@ function withSeq(room, msg) {
 
 // دخول طالب فعلي للغرفة (بيتستخدم في الدخول العادي وبعد موافقة المعلم)
 function handleStudentEntry(room, ws, name, clientId, deviceId, studentRole) {
+  // غرفة الديمو: نفس الاسم بيرجع لنفس السجل، فالأسماء ماتتراكمش (طالب ديمو (2) (3)…)
+  if (room.code === 'DEMO1') {
+    const existing = [...room.students.values()].find((st) => st.name === name);
+    if (existing) clientId = existing.id;
+  }
   let student = room.students.get(clientId);
 
   // نفس الطالب من جهاز/تاب تاني: بنعرفها من بصمة الجهاز + نفس الاسم،
@@ -444,6 +449,10 @@ function ensureDemoRoom() {
         { id: 'task1', text: 'سؤال سريع على الفصل', done: false }
       ];
       room.announcement = 'دي غرفة ديمو: جرّب فيها براحتك.';
+  }
+  // ننضّف الزوار القدام اللي مش متصلين، عشان الأسماء ماتتراكمش (طالب ديمو (2) (3)…)
+  for (const [id, student] of room.students) {
+    if (!student.connected) room.students.delete(id);
   }
   return room;
 }
