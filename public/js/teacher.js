@@ -1448,10 +1448,23 @@ document.getElementById('markAllAbsent').addEventListener('click', () => {
 });
 
 document.getElementById('signalsBar').addEventListener('click', (event) => {
+  const present = event.target.closest('[data-present]');
+  if (present) {
+    send({ type: 'mark-attendance', id: present.dataset.present, status: 'present' });
+    showStatus('اتسجل حاضر.');
+    return;
+  }
+  const mute = event.target.closest('[data-mute]');
+  if (mute) {
+    send({ type: 'mute', id: mute.dataset.mute, muted: true });
+    showStatus('اتكتم صوت الطالب.');
+    return;
+  }
   const chip = event.target.closest('[data-clear]');
   if (!chip) return;
   send({ type: 'clear-signals', id: chip.dataset.clear });
-  chip.remove();
+  const item = chip.closest('.signal-item');
+  if (item) item.remove(); else chip.remove();
 });
 
 document.getElementById('lessonDone').addEventListener('click', () => {
@@ -1477,6 +1490,34 @@ document.getElementById('lessonDone').addEventListener('click', () => {
 // ---------- مؤقت الحصة + تنبيه قبل النهاية بـ٥ دقايق ----------
 let lessonTimerId = null;
 let warnedFive = false;
+
+// خانة مدة الحصة بتتعرض بأرقام عربية زي باقي التطبيق، لكن اللي بيتبعت للسيرفر أرقام عادية.
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+function toLatinDigits(text) {
+  return String(text == null ? '' : text)
+    .replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d)));
+}
+function toArabicDigits(text) {
+  return String(text == null ? '' : text).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]);
+}
+// المدة اللي المعلم كاتبها، بأرقام عادية ومحدودة بين ٥ و٢٤٠
+function getLessonMinutes() {
+  const el = document.getElementById('lessonMinutes');
+  const n = Number(toLatinDigits(el ? el.value : '').replace(/\D/g, '')) || 60;
+  return Math.max(5, Math.min(240, n));
+}
+// أول ما الصفحة تفتح: نعرض القيمة الحالية بأرقام عربية
+(function arabicMinutes() {
+  const el = document.getElementById('lessonMinutes');
+  if (!el) return;
+  el.value = toArabicDigits(toLatinDigits(el.value).replace(/\D/g, '') || '60');
+  el.addEventListener('input', () => {
+    const digits = toLatinDigits(el.value).replace(/\D/g, '').slice(0, 3);
+    el.value = toArabicDigits(digits);
+  });
+})();
 
 let lessonEndServer = 0;    // وقت نهاية الحصة زي ما السيرفر شايفه (بيوصل مع الحالة)
 let lessonStartServer = 0;  // وقت بدايتها — منه بنعرف طول الحصة عشان التحذير يبقى نسبي
@@ -1535,7 +1576,7 @@ function startLessonTimer(minutes) {
 }
 
 document.getElementById('startLessonTimer').addEventListener('click', () => {
-  const minutes = Math.max(5, Math.min(240, Number(document.getElementById('lessonMinutes').value) || 60));
+  const minutes = getLessonMinutes();
   startLessonTimer(minutes);
   showStatus('مؤقت الحصة بدأ: ' + minutes + ' دقيقة.');
 });
@@ -2888,9 +2929,15 @@ function renderSignals() {
   slow.forEach((s) => chips.push({ cls: 'slow', id: s.id, text: 'بطّل الشرح: ' + s.name }));
   if (!chips.length) { bar.hidden = true; bar.innerHTML = ''; return; }
   bar.hidden = false;
+  // كل شريحة فيها الإجراء اللي المعلم محتاجه على طول: تسجيل حاضر أو كتم الصوت،
+  // من غير ما يفتح تبويب الحضور ويدوّر على الاسم وسط الفصل.
   bar.innerHTML = chips.map((c) =>
-    '<button class="signal-chip ' + c.cls + '" data-clear="' + c.id + '" title="اضغط عشان تشيل الإشارة">' +
-    escapeHtml(c.text) + ' ✕</button>').join('');
+    '<span class="signal-item ' + c.cls + '">' +
+      '<button class="signal-chip ' + c.cls + '" data-clear="' + c.id + '" title="اضغط عشان تشيل الإشارة">' +
+        escapeHtml(c.text) + ' ✕</button>' +
+      '<button class="signal-act" data-present="' + c.id + '" title="سجّل حاضر">حاضر</button>' +
+      '<button class="signal-act" data-mute="' + c.id + '" title="اكتم صوت الطالب">كتم</button>' +
+    '</span>').join('');
 }
 
 // مين خلّص الواجب ومين لأ
