@@ -7,6 +7,7 @@ const params = new URLSearchParams(location.search);
 const code = (params.get('code') || '').toUpperCase();
 let name = (params.get('name') || localStorage.getItem('studentName') || '').trim();
 const roomPassword = (params.get('pass') || '').trim();
+let joinPassword = roomPassword;   // بتتغيّر لو الطالب كتبها في شاشة كلمة السر
 // رابط دخول مؤقت: التوكن جاي في الرابط وبينتهي بعد الحصة
 const joinToken = (params.get('t') || '').trim();
 
@@ -293,6 +294,50 @@ function showHomework(text) {
     // بنبلّغ المعلم كمان، مش بنحفظها على الجهاز بس
     send({ type: 'homework-done', done: event.target.checked, text });
   };
+}
+
+// شاشة كلمة سر الغرفة: الطالب يكتبها ويكمّل من غير ما يخرج للصفحة الرئيسية
+function askPassword() {
+  const overlay = document.getElementById('waitingOverlay');
+  if (!overlay) return;
+  const card = overlay.querySelector('.card');
+  if (!card) return;
+  window.__joinBlocked = true;
+  overlay.hidden = false;
+  card.innerHTML = '';
+  const h = document.createElement('h2');
+  h.textContent = 'الغرفة محتاجة كلمة سر';
+  const pEl = document.createElement('p');
+  pEl.className = 'hint';
+  pEl.textContent = 'اكتب كلمة السر اللي المعلم ادّاها لك.';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.id = 'joinPassInput';
+  input.maxLength = 30;
+  input.placeholder = 'كلمة السر';
+  const btn = document.createElement('button');
+  btn.className = 'btn ok';
+  btn.textContent = 'دخول';
+  const err = document.createElement('div');
+  err.className = 'notice error';
+  err.hidden = true;
+  btn.addEventListener('click', () => {
+    const value = input.value.trim();
+    if (!value) { err.hidden = false; err.textContent = 'اكتب كلمة السر الأول.'; return; }
+    joinPassword = value;
+    window.__joinBlocked = false;
+    err.hidden = true;
+    card.innerHTML = '<h2>بندخل الفصل…</h2><p class="hint">لحظة واحدة…</p>';
+    if (socket) { try { socket.close(); } catch { /* تجاهل */ } }
+    setTimeout(() => { if (socket && socket.readyState === 1) location.reload(); }, 3000);
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') btn.click(); });
+  card.appendChild(h);
+  card.appendChild(pEl);
+  card.appendChild(input);
+  card.appendChild(btn);
+  card.appendChild(err);
+  input.focus();
 }
 
 // شاشة مشكلة دخول واضحة بدل شاشة انتظار واقفة للأبد
@@ -955,7 +1000,7 @@ function connect() {
       name: name || 'طالب',
       clientId,
       deviceId,
-      password: roomPassword,
+      password: joinPassword,
       token: joinToken || undefined,
       // زرار «مستمع» في صفحة الدخول بيبعت الدور من الرابط
       studentRole: roleFromLink()
@@ -1371,11 +1416,13 @@ function connect() {
       case 'kicked':
         kicked = true;
         showError('المعلم أخرجك من الغرفة.');
+        showJoinProblem('المعلم أخرجك من الغرفة', 'لو ده حصل بالغلط، كلّم المعلم. لو سمح لك ترجع اضغط «جرّب تاني».', true);
         break;
 
       case 'error':
         if (msg.message === 'room_password') {
-          showError('الغرفة محتاجة كلمة سر. ارجع للصفحة الرئيسية واكتب كلمة السر مع الكود.');
+          showError('الغرفة محتاجة كلمة سر. اكتبها تحت وهتدخل على طول.');
+          askPassword();
         }
         if (msg.message === 'room_closed') {
           showError('الحصة بدأت والدخول مقفول. اطلب من المعلم يفتح الدخول.');
