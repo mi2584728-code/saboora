@@ -23,7 +23,8 @@ async function clickReal(page, sel) {
   fs.mkdirSync(DL, { recursive: true });
   const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
   const t = await b.newPage(); await t.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-  t.on('dialog', async (d) => { await d.accept(); });
+  let pendingText = '';
+  t.on('dialog', async (d) => { const v = pendingText; pendingText = ''; await d.accept(v || undefined); });
   await t.goto(BASE + '/?n=' + Math.random(), { waitUntil: 'networkidle2', timeout: 90000 });
   await clickReal(t, '#createRoom');
   await t.waitForFunction(() => /teacher\.html\?code=/.test(location.href), { timeout: 60000 });
@@ -66,16 +67,24 @@ async function clickReal(page, sel) {
   });
   row('الرسم وصل لسبورة المعلم', teacherInk > 5, 'بكسلات حبر على سبورة المعلم: ' + teacherInk);
 
+  // نكتب نص بأداة النص الحقيقية عشان نقيس وضوح الكتابة في الملف
+  pendingText = 'السبورة: ٢ + ٢ = ٤';
+  await t.evaluate(() => document.querySelector('.tool-btn[data-tool="text"]').click());
+  await sleep(300);
+  await t.mouse.click(boardBox.x + 120, boardBox.y + 200);
+  await sleep(1200);
+
   // اللي على شاشة الطالب: نسبة البكسلات غير البيضاء في الكانفس
   const onScreen = await s.evaluate(() => {
     const c = document.querySelector('#boardShell canvas');
     const ctx = c.getContext('2d');
     const d = ctx.getImageData(0, 0, c.width, c.height).data;
-    let ink = 0;
+    let ink = 0, n = 0;
     for (let i = 0; i < d.length; i += 4 * 37) {
+      n++;
       if (d[i + 3] > 10 && (d[i] < 240 || d[i + 1] < 240 || d[i + 2] < 240)) ink++;
     }
-    return { w: c.width, h: c.height, ink, cssW: c.getBoundingClientRect().width };
+    return { w: c.width, h: c.height, ink, frac: ink / Math.max(1, n), cssW: c.getBoundingClientRect().width };
   });
 
   // الضغطة لازم تعمل لينك تنزيل فعلاً — وبنفتح نفس البايتات اللي هتتنزّل
@@ -108,18 +117,20 @@ async function clickReal(page, sel) {
     const ctx = c.getContext('2d');
     ctx.drawImage(im, 0, 0);
     const d = ctx.getImageData(0, 0, c.width, c.height).data;
-    let ink = 0;
+    let ink = 0, n = 0;
     for (let i = 0; i < d.length; i += 4 * 37) {
+      n++;
       if (d[i + 3] > 10 && (d[i] < 240 || d[i + 1] < 240 || d[i + 2] < 240)) ink++;
     }
-    return { w: im.naturalWidth, h: im.naturalHeight, ink };
+    return { w: im.naturalWidth, h: im.naturalHeight, ink, frac: ink / Math.max(1, n) };
   });
   await check.close();
 
   row('الملف صورة سليمة', Boolean(img) && img.w > 100 && img.h > 100, img ? img.w + '\u00d7' + img.h : 'مش صورة');
   row('فيه رسم فعلاً مش أبيض', Boolean(img) && img.ink > 5, img ? 'بكسلات حبر: ' + img.ink : '-');
-  const ratio = img && onScreen.ink ? (img.ink / onScreen.ink) : 0;
-  row('الملف فيه نفس اللي على الشاشة', ratio > 0.5 && ratio < 2, 'نسبة الحبر في الملف للشاشة: ' + ratio.toFixed(2) + ' (شاشة ' + onScreen.ink + ' / ملف ' + (img ? img.ink : 0) + ')');
+  const ratio = img && onScreen.frac ? (img.frac / onScreen.frac) : 0;
+  row('الملف فيه نفس اللي على الشاشة', ratio > 0.6 && ratio < 1.6, 'نسبة الحبر في الملف للشاشة: ' + ratio.toFixed(2) + ' (شاشة ' + (onScreen.frac * 100).toFixed(1) + '% / ملف ' + (img ? (img.frac * 100).toFixed(1) : 0) + '%)');
+  row('دقة الملف أعلى من الشاشة', Boolean(img) && img.w >= onScreen.w * 2, 'ملف ' + (img ? img.w : 0) + ' مقابل شاشة ' + onScreen.w + ' (×' + (img ? (img.w / onScreen.w).toFixed(1) : 0) + ')');
   const sameShape = img ? Math.abs((img.w / img.h) - (onScreen.w / onScreen.h)) < 0.2 : false;
   row('نفس شكل السبورة', sameShape, img ? 'ملف ' + img.w + '\u00d7' + img.h + ' / شاشة ' + onScreen.w + '\u00d7' + onScreen.h : '-');
 

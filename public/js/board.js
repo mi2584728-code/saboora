@@ -1101,14 +1101,30 @@ class Board {
   }
 
   // صورة PNG من السبورة الحالية
-  toPng() {
-    // الصورة المحفوظة تبقى السبورة بس: من غير مؤشرات الآخرين وأسماءهم ولا نقطة الليزر
+  // تصدير السبورة كصورة بدقة أعلى من الشاشة (على الأقل ٢×، وبحد أقصى ٢٤٠٠ بكسل عرض)
+  // عشان النص والكتابة يبقوا مقروئين لما تتبعت لطلاب أو تتحفظ.
+  toPng(scaleWanted) {
+    const wanted = Number(scaleWanted) || 3;
+    const scale = Math.max(2, Math.min(wanted, Math.floor(2400 / Math.max(1, this.width)) || 2));
+    const savedCtx = this.ctx;
     const savedCursors = new Map(this.remoteCursors);
     const savedLaser = this.laser;
+    const off = document.createElement('canvas');
+    off.width = Math.round(this.width * scale);
+    off.height = Math.round(this.height * scale);
+    const octx = off.getContext('2d');
+    octx.scale(scale, scale);
+    // الصورة تبقى السبورة بس: من غير مؤشرات الآخرين ولا الليزر ولا إطار التحديد
+    this.ctx = octx;
     this.remoteCursors.clear();
     this.laser = null;
+    const savedSelected = this.selectedId;
+    this.selectedId = null;
     this.redraw();
-    const url = this.canvas.toDataURL('image/png');
+    const url = off.toDataURL('image/png');
+    // نرجّع كل حاجة زي ما كانت ونعيد رسم الشاشة
+    this.ctx = savedCtx;
+    this.selectedId = savedSelected;
     this.remoteCursors = savedCursors;
     this.laser = savedLaser;
     this.redraw();
