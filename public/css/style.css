@@ -441,3 +441,23 @@ body.no-fx *, body.no-fx *::before, body.no-fx *::after {
 .chart-row { display: flex; align-items: flex-end; gap: 6px; height: 90px; margin-top: 8px; }
 .chart-bar { flex: 1; background: #2563eb; border-radius: 6px 6px 0 0; min-height: 4px; position: relative; }
 .chart-bar span { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--muted); }
+
+/* ---- معادلات رياضية في نص السؤال (بند ٢٠٦) ---- */
+.frac {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  text-align: center;
+  margin: 0 2px;
+  font-size: 0.95em;
+  line-height: 1.15;
+}
+.frac .num { border-bottom: 1px solid currentColor; padding: 0 4px; }
+.frac .den { padding: 0 4px; }
+.sqrt { display: inline-flex; align-items: flex-start; direction: ltr; unicode-bidi: isolate; }
+.sqrt .rad { border-top: 1px solid currentColor; padding: 0 3px; margin-left: 1px; }
+sup, sub { font-size: 0.72em; line-height: 0; }
+/* كل قطعة رياضية في اتجاه LTR عشان ما تتقلبش جوه نص عربي */
+.math { display: inline-block; direction: ltr; unicode-bidi: isolate; }

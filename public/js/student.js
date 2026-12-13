@@ -412,7 +412,12 @@ function renderQuiz() {
 
   quizEmpty.hidden = true;
   quizCard.hidden = false;
-  quizQuestion.textContent = currentQuiz.text;
+  // نص السؤال: لو فيه معادلة (^ أو _ أو \frac) بنعرضه بالشكل الرياضي
+  if (window.hasMath && window.hasMath(currentQuiz.text)) {
+    quizQuestion.innerHTML = window.renderMath(currentQuiz.text);
+  } else {
+    quizQuestion.textContent = currentQuiz.text;
+  }
   // صورة السؤال (لو المعلم حط واحدة)
   const quizImageEl = document.getElementById('quizImage');
   if (currentQuiz.image) {
@@ -467,7 +472,11 @@ function renderQuiz() {
   currentQuiz.options.forEach((optionText, index) => {
     const btn = document.createElement('button');
     btn.className = 'option';
-    btn.textContent = optionText;
+    if (window.hasMath && window.hasMath(optionText)) {
+      btn.innerHTML = window.renderMath(optionText);
+    } else {
+      btn.textContent = optionText;
+    }
     btn.dataset.index = index;
 
     if (myAnswer === index) btn.classList.add('selected');
