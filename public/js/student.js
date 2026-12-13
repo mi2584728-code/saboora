@@ -857,6 +857,14 @@ function shuffled(list) {
   return copy;
 }
 
+// تأكيد الإرسال: كل أنواع السؤال لازم تقول للطالب إن إجابته وصلت
+function showQuizSent() {
+  const fb = document.getElementById('quizFeedback');
+  if (!fb) return;
+  fb.hidden = false;
+  fb.textContent = 'تم إرسال إجابتك. انتظر بقية الطلاب.';
+}
+
 function renderOrderQuiz() {
   const pool = document.getElementById('orderPool');
   const picked = document.getElementById('orderPicked');
@@ -896,6 +904,7 @@ function renderOrderQuiz() {
   sendBtn.onclick = () => {
     const msg = { type: 'quiz-answer', order: orderPicked.slice() };
     if (window.sendAnswerReliable) window.sendAnswerReliable(msg); else send(msg);
+    showQuizSent();
   };
 
   // زرار ترجيع الاختيار
@@ -964,6 +973,7 @@ function renderMatchQuiz() {
     const order = [...box.querySelectorAll('select')].map((el) => (el.value === '' ? NaN : Number(el.value)));
     if (order.some((n) => Number.isNaN(n))) return alert('وصّل كل العناصر الأول.');
     send({ type: 'quiz-answer', order });
+    showQuizSent();
   };
   box.appendChild(sendBtn);
 }
