@@ -24,7 +24,17 @@ const problems = [];
     for (const view of views) {
       if (view !== 'default') {
         await page.evaluate((v) => { const el = document.querySelector(`.tab[data-panel="${v}"]`); if (el) el.click(); }, view);
-        await sleep(700);
+        // نستنى السكرول يستقر قبل ما نقيس (تبديل التبويب بينزّل لأول التبويب)
+        await sleep(400);
+        await page.evaluate(() => new Promise((resolve) => {
+          let last = -1;
+          let stable = 0;
+          const tick = () => {
+            if (window.scrollY === last) stable += 1; else { stable = 0; last = window.scrollY; }
+            if (stable >= 3) resolve(); else setTimeout(tick, 100);
+          };
+          tick();
+        })).catch(() => {});
       }
       const found = await page.evaluate((viewName) => {
         const out = [];
@@ -35,7 +45,16 @@ const problems = [];
             out.push('hidden-visible: ' + el.tagName + '#' + (el.id || '') + '.' + (el.className || ''));
           }
         });
-        // أزرار متغطية: منتصف الزرار بيرجع عنصر تاني
+        // أزرار متغطية: منتصف الزرار بيرجع عنصر تاني.
+        // الرأس الثابت (الشريط العلوي + رأس الحصة) بيغطي أي حاجة بتعدي تحته وهو ثابت،
+        // وده مش عيب. العيب الحقيقي إن الزرار يفضل متغطي حتى بعد ما ننزله لنص الشاشة.
+        const stickyBottom = (() => {
+          const head = document.querySelector('.lesson-head');
+          const topbar = document.querySelector('.topbar');
+          const hb = head ? head.getBoundingClientRect().bottom : 0;
+          const tb = topbar ? topbar.getBoundingClientRect().bottom : 0;
+          return Math.max(hb, tb);
+        })();
         document.querySelectorAll('button, a[href], select, input').forEach((el) => {
           const r = el.getBoundingClientRect();
           if (r.width < 2 || r.height < 2) return;
@@ -44,6 +63,17 @@ const problems = [];
           const hit = document.elementFromPoint(r.left + r.width / 2, midY);
           if (hit && !el.contains(hit) && hit !== el && !hit.contains(el)) {
             const tag = hit.tagName + '#' + (hit.id || '') + '.' + (hit.className || '');
+            // لو التغطية من الرأس الثابت: نجرب ننزل الزرار لنص الشاشة ونعيد الفحص
+            if (midY <= stickyBottom + 2) {
+              el.scrollIntoView({ block: 'center' });
+              const r2 = el.getBoundingClientRect();
+              const hit2 = document.elementFromPoint(r2.left + r2.width / 2, r2.top + r2.height / 2);
+              const stillCovered = hit2 && !el.contains(hit2) && hit2 !== el && !hit2.contains(el);
+              if (!stillCovered) return;
+              const tag2 = hit2.tagName + '#' + (hit2.id || '') + '.' + (hit2.className || '');
+              if (!/canvas|board/i.test(tag2)) out.push('covered: ' + (el.id || el.textContent.trim().slice(0, 20)) + ' by ' + tag2);
+              return;
+            }
             if (!/canvas|board/i.test(tag)) out.push('covered: ' + (el.id || el.textContent.trim().slice(0, 20)) + ' by ' + tag);
           }
         });

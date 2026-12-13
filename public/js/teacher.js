@@ -29,6 +29,16 @@ document.querySelectorAll('.tab').forEach((tab) => {
     document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
     tab.classList.add('active');
     document.getElementById(tab.dataset.panel).classList.add('active');
+    // ننزل لأول التبويب الجديد تحت الرأس الثابت — قبل كده لو المعلم كان في نص الصفحة
+    // بيفضل في نفس المكان في التبويب الجديد ويلاقي أول صف مقصوص تحت الشريط
+    const panelEl = document.getElementById(tab.dataset.panel);
+    // بنحسب النزول بنفسنا: الرأس الثابت (الشريط العلوي + رأس الحصة) لازم يفضل فوق المحتوى
+    try {
+      const topbarH = (document.querySelector('.topbar') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height;
+      const headH = (document.querySelector('.lesson-head') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height;
+      const y = panelEl.getBoundingClientRect().top + window.scrollY - topbarH - headH - 8;
+      window.scrollTo({ top: Math.max(0, y) });
+    } catch { /* تجاهل */ }
     // إذا رجعنا لتبويب السبورة نعيد ضبط مقاس الكانفس
     if (tab.dataset.panel === 'boardPanel') { board.setupCanvas(); board.redraw(); }
   });
@@ -2911,10 +2921,23 @@ function syncTopbarHeight() {
   const topbar = document.querySelector('.topbar');
   if (!topbar) return;
   document.documentElement.style.setProperty('--topbar-h', Math.round(topbar.getBoundingClientRect().height) + 'px');
+  // ارتفاع رأس الحصة الثابت (تبويبات + إجراءات + مؤقت) عشان السكرول ما يوقفش تحته
+  const head = document.querySelector('.lesson-head');
+  if (head) document.documentElement.style.setProperty('--head-h', Math.round(head.getBoundingClientRect().height) + 'px');
 }
 syncTopbarHeight();
 window.addEventListener('resize', syncTopbarHeight);
 window.addEventListener('load', syncTopbarHeight);
+// رأس الحصة بيتغيّر ارتفاعه (إشارات بتظهر، مؤقت بيشتغل)، فبنقيسه كل ما يتغيّر
+(function watchHeadHeight() {
+  const head = document.querySelector('.lesson-head');
+  if (!head || typeof ResizeObserver !== 'function') return;
+  try {
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--head-h', Math.round(head.getBoundingClientRect().height) + 'px');
+    }).observe(head);
+  } catch { /* تجاهل */ }
+})();
 
 // شريط إشارات الفصل في تبويب السبورة: أيادي مرفوعة + مش فاهم + بطّل الشرح
 function renderSignals() {

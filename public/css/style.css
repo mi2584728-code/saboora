@@ -892,6 +892,7 @@ body.sheet-open { overflow: hidden; }
 
 /* رأس الحصة الثابت: التبويبات + الإجراءات السريعة + إشارات الفصل في مكان واحد */
 .lesson-head {
+  box-shadow: 0 8px 14px -10px rgba(15, 23, 42, .55);
   position: sticky;
   top: var(--topbar-h, 62px);
   z-index: 19;
@@ -901,7 +902,7 @@ body.sheet-open { overflow: hidden; }
 }
 .lesson-head .tabs { margin-bottom: 8px; }
 /* أي سكرول لهدف (scrollIntoView) ما يوقفش تحت الرأس الثابت */
-html { scroll-padding-top: calc(var(--topbar-h, 62px) + 220px); }
+html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px); }
 .lesson-head .signals-bar { position: static; top: auto; margin-bottom: 0; }
 
 /* شريط إجراءات الحصة عند المعلم: جوه الرأس الثابت فبيبان في أي تبويب.
