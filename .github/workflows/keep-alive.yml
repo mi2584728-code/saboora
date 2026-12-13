@@ -1,0 +1,25 @@
+# منبّه مجاني بيخلّي خدمة سبورة المجانية على Render صاحية.
+# جيت هاب بيشغّل الـworkflow ده كل ٥ دقايق ويضرب /api/health، فالسيرفر ما بينامش.
+# ملاحظات مهمة:
+#  • جيت هاب بيأخّر الـscheduled runs أحيانًا دقايق تحت الضغط (مش مضمون بالثانية).
+#  • الـworkflow بيتوقف تلقائيًا لو الريبو قعد ٦٠ يوم من غير أي commit.
+name: keep-alive
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping Saboora health endpoint
+        run: |
+          set -e
+          echo "ping at $(date -u +%FT%TZ)"
+          code=$(curl -s -o /tmp/health.json -w '%{http_code}' --max-time 90 https://saboora.onrender.com/api/health)
+          echo "HTTP $code"
+          cat /tmp/health.json || true
+          test "$code" = "200"
