@@ -703,7 +703,11 @@ document.getElementById('makeGroups').addEventListener('click', () => {
   const count = sizeMatch
     ? Math.max(2, Math.ceil(online.length / Math.max(1, Number(sizeMatch[1]))))
     : Number(answer);
-  if (!count || count < 2) return;
+  if (!count || count < 2) {
+    // قبل كده كان بيرجع بالسكوت: المعلم يكتب «1» ومفيش أي رد
+    showStatus('التوزيع محتاج مجموعتين على الأقل — اكتب ٢ أو أكتر، أو «٣ لكل مجموعة».');
+    return;
+  }
   // ترتيب عشوائي (Fisher–Yates)
   for (let i = online.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
