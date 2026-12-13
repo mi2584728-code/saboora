@@ -184,6 +184,15 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
   log('ورقة ملخص الحصة ظهرت', sheetOpen, sheetText);
   await shot(t, '10-lesson-sheet');
 
+  // إعادة الفتح من تبويب الحضور بعد الإغلاق
+  await clickReal(t, '#sheetClose');
+  await sleep(600);
+  const closed = await t.evaluate(() => document.getElementById('lessonSheet').hidden);
+  await clickReal(t, '#openSheetBtn');
+  await sleep(700);
+  const reopened = await t.evaluate(() => !document.getElementById('lessonSheet').hidden);
+  log('الملخص يتفتح تاني من تبويب الحضور', closed && reopened, 'اتقفل: ' + closed + ' / اتفتح: ' + reopened);
+
   await clickReal(t, '#sheetDownloadHtml');
   await sleep(2000);
   await clickReal(t, '#sheetDownloadCsv');

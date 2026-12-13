@@ -4890,6 +4890,24 @@ document.addEventListener('DOMContentLoaded', () => {
     showStatus('حصة جديدة بنفس الكود. الطلاب لسه معاك.');
   });
   on('sheetClose', close);
+  // إعادة فتح ورقة الملخص في أي وقت من تبويب الحضور
+  const reopen = document.getElementById('openSheetBtn');
+  if (reopen) reopen.addEventListener('click', () => {
+    const btn = document.getElementById('sheetSaveArchive');
+    if (btn) { btn.textContent = 'احفظ الحصة في الأرشيف'; btn.disabled = false; }
+    open();
+  });
+  // نسخ الملخص كنص جاهز للواتساب
+  on('sheetCopyText', async () => {
+    if (!lastData) return;
+    const text = summaryText(lastData);
+    try {
+      await navigator.clipboard.writeText(text);
+      showStatus('الملخص اتنسخ. الصقه في واتساب.');
+    } catch {
+      alert(text);
+    }
+  });
   modal.addEventListener('click', (event) => {
     if (event.target === modal) close();
   });
