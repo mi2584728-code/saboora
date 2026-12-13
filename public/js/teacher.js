@@ -4450,3 +4450,60 @@ document.addEventListener('DOMContentLoaded', () => {
     run();
   });
 })();
+
+// ---------- شريط الأزرار الكبيرة أثناء الشرح ----------
+// المعلم واقف قدام الفصل، فمحتاج أزرار كبيرة تحت إيده بدل ما يدوّر في التابات.
+// كل زرار هنا بينده على نفس الزرار الأصلي، فمفيش سلوك مكرر أو مختلف.
+(function bigActionBar() {
+  const bar = document.createElement('div');
+  bar.id = 'bigActionBar';
+  bar.className = 'big-action-bar';
+  bar.innerHTML = [
+    '<button class="big-action" data-do="poll">كويز سريع</button>',
+    '<button class="big-action" data-do="lock">اقفل السبورة</button>',
+    '<button class="big-action" data-do="announce">إعلان</button>',
+    '<button class="big-action" data-do="check">وصلت الفكرة؟</button>'
+  ].join('');
+  document.body.appendChild(bar);
+
+  const lockBtn = bar.querySelector('[data-do="lock"]');
+
+  function syncLockLabel() {
+    const lock = document.getElementById('lockToggle');
+    lockBtn.textContent = lock && lock.checked ? 'افتح السبورة' : 'اقفل السبورة';
+    lockBtn.classList.toggle('on', Boolean(lock && lock.checked));
+  }
+
+  function showBar() {
+    const panel = document.querySelector('.panel.active');
+    bar.hidden = !(panel && panel.id === 'boardPanel');
+    document.body.classList.toggle('has-big-bar', !bar.hidden);
+    syncLockLabel();
+  }
+
+  bar.addEventListener('click', (event) => {
+    const target = event.target.closest('.big-action');
+    if (!target) return;
+    const action = target.dataset.do;
+    if (action === 'poll') {
+      const poll = document.getElementById('quickPoll');
+      if (poll) poll.click();
+    } else if (action === 'lock') {
+      const lock = document.getElementById('lockToggle');
+      if (lock) lock.click();
+      setTimeout(syncLockLabel, 200);
+    } else if (action === 'announce') {
+      const text = window.prompt('الإعلان اللي هيظهر للطلاب:');
+      if (text && text.trim()) send({ type: 'announce', text: text.trim().slice(0, 200) });
+    } else if (action === 'check') {
+      const check = document.getElementById('checkUnderstanding');
+      if (check) check.click();
+    }
+  });
+
+  // نتابع تغيير التابات عشان الشريط يبان في السبورة بس
+  document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => setTimeout(showBar, 100)));
+  window.addEventListener('load', showBar);
+  setInterval(syncLockLabel, 3000);
+  showBar();
+})();
