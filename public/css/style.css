@@ -603,3 +603,40 @@ sup, sub { font-size: 0.72em; line-height: 0; }
 }
 .menu-scrim[hidden] { display: none; }
 body.menu-open { overflow: hidden; }
+
+/* ===== أهداف لمس كبيرة على الموبايل (٤٤ بكسل على الأقل) ===== */
+@media (max-width: 900px) {
+  .tool-btn, .swatch, .btn.ghost, .btn.secondary, .btn.ok {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .topbar .code-chip,
+  .wrap p.small a,
+  .wrap a.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+  /* اللينكات الصغيرة في آخر الصفحة تبقى أزرار مريحة للإصبع */
+  .wrap p.small a {
+    margin: 2px 0;
+    border-radius: 8px;
+  }
+}
+
+@media (max-width: 900px) {
+  /* مربعات الاختيار نفسها أكبر، واللابل بتاعها بياخد مساحة إصبع */
+  input[type="checkbox"] {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+  }
+  label.check, .check {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
