@@ -421,7 +421,28 @@ function renderQuiz() {
   const shortInput = document.getElementById('shortAnswerInput');
   const shortSend = document.getElementById('sendShortAnswer');
 
-  if (currentQuiz.kind === 'short') {
+  const orderBox = document.getElementById('orderBox');
+  const matchBox = document.getElementById('matchBox');
+  orderBox.hidden = true;
+  matchBox.hidden = true;
+
+  if (currentQuiz.kind === 'order') {
+    // ترتيب خطوات: بنعرض الخطوات مبعترة والطالب يختار ترتيبه
+    shortBox.hidden = true;
+    orderBox.hidden = false;
+    renderOrderQuiz();
+    return;
+  }
+
+  if (currentQuiz.kind === 'match') {
+    // توصيل أزواج: قائمة اختيار لكل عنصر شمال
+    shortBox.hidden = true;
+    matchBox.hidden = false;
+    renderMatchQuiz();
+    return;
+  }
+
+  if (currentQuiz.kind === 'short' || currentQuiz.kind === 'blank') {
     shortBox.hidden = false;
     const answered = myAnswer !== null && myAnswer !== undefined;
     shortInput.disabled = answered || currentQuiz.revealed;
@@ -472,7 +493,14 @@ function renderQuiz() {
     if (myAnswer === null) {
       quizFeedback.className = 'notice info';
       quizFeedback.textContent = 'لم تجب على هذا السؤال. الإجابة الصحيحة مميزة بالأخضر.';
-    } else if (currentQuiz.kind === 'short') {
+    } else if (currentQuiz.kind === 'order' || currentQuiz.kind === 'match') {
+      const right = Array.isArray(myAnswer) && myAnswer.every((value, index) => value === index);
+      quizFeedback.className = right ? 'notice ok' : 'notice error';
+      const correctText = currentQuiz.options
+        .map((pair, i) => (currentQuiz.kind === 'match' ? String(pair).split('|').map((x) => x.trim()).join(' → ') : (i + 1) + '. ' + pair))
+        .join(' · ');
+      quizFeedback.textContent = right ? 'إجابة صحيحة.' : ('الترتيب الصح: ' + correctText);
+    } else if (currentQuiz.kind === 'short' || currentQuiz.kind === 'blank') {
       const right = String(myAnswer).trim() === String(currentQuiz.options[currentQuiz.correct] || '').trim();
       quizFeedback.className = right ? 'notice ok' : 'notice error';
       quizFeedback.textContent = right ? 'إجابة صحيحة.' : ('الإجابة الصحيحة: ' + (currentQuiz.options[currentQuiz.correct] || ''));
@@ -490,6 +518,127 @@ function renderQuiz() {
   } else {
     quizFeedback.hidden = true;
   }
+}
+
+// ---------- ترتيب خطوات ----------
+let orderPicked = [];   // أرقام الخطوات بترتيب الطالب
+let orderPool = [];     // الخطوات اللي لسه مااختارهاش
+
+function shuffled(list) {
+  const copy = list.slice();
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function renderOrderQuiz() {
+  const pool = document.getElementById('orderPool');
+  const picked = document.getElementById('orderPicked');
+  const sendBtn = document.getElementById('orderSend');
+  const answered = myAnswer !== null && myAnswer !== undefined;
+
+  if (!orderPool.length && !orderPicked.length && !answered) {
+    orderPool = shuffled(currentQuiz.options.map((_, i) => i));
+  }
+
+  if (answered && Array.isArray(myAnswer)) {
+    orderPicked = myAnswer.slice();
+    orderPool = [];
+  }
+
+  picked.textContent = orderPicked.length
+    ? orderPicked.map((n, i) => (i + 1) + '. ' + currentQuiz.options[n]).join('  ')
+    : 'لسه ماختارتش حاجة.';
+
+  pool.innerHTML = '';
+  orderPool.forEach((index) => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.textContent = currentQuiz.options[index];
+    btn.disabled = answered || currentQuiz.revealed;
+    btn.addEventListener('click', () => {
+      if (myAnswer !== null || currentQuiz.revealed) return;
+      orderPicked.push(index);
+      orderPool = orderPool.filter((n) => n !== index);
+      renderOrderQuiz();
+    });
+    pool.appendChild(btn);
+  });
+
+  sendBtn.hidden = answered || currentQuiz.revealed;
+  sendBtn.disabled = orderPicked.length !== currentQuiz.options.length;
+  sendBtn.onclick = () => send({ type: 'quiz-answer', order: orderPicked.slice() });
+
+  // زرار ترجيع الاختيار
+  let reset = document.getElementById('orderReset');
+  if (!reset) {
+    reset = document.createElement('button');
+    reset.id = 'orderReset';
+    reset.className = 'btn ghost';
+    reset.textContent = 'ابدأ من جديد';
+    reset.style.marginTop = '8px';
+    document.getElementById('orderBox').appendChild(reset);
+  }
+  reset.hidden = answered || currentQuiz.revealed;
+  reset.onclick = () => {
+    orderPicked = [];
+    orderPool = shuffled(currentQuiz.options.map((_, i) => i));
+    renderOrderQuiz();
+  };
+}
+
+// ---------- توصيل أزواج ----------
+function matchPairs() {
+  return currentQuiz.options.map((pair) => {
+    const parts = String(pair).split('|');
+    return { left: (parts[0] || '').trim(), right: (parts[1] || '').trim() };
+  });
+}
+
+function renderMatchQuiz() {
+  const box = document.getElementById('matchBox');
+  const pairs = matchPairs();
+  const answered = myAnswer !== null && myAnswer !== undefined;
+  const chosen = Array.isArray(myAnswer) ? myAnswer : [];
+
+  box.innerHTML = '';
+  pairs.forEach((pair, i) => {
+    const row = document.createElement('div');
+    row.className = 'attendee';
+    const label = document.createElement('span');
+    label.textContent = pair.left;
+    const select = document.createElement('select');
+    select.dataset.left = String(i);
+    select.disabled = answered || currentQuiz.revealed;
+    const empty = document.createElement('option');
+    empty.value = '';
+    empty.textContent = 'اختار…';
+    select.appendChild(empty);
+    pairs.forEach((option, j) => {
+      const opt = document.createElement('option');
+      opt.value = String(j);
+      opt.textContent = option.right;
+      select.appendChild(opt);
+    });
+    if (chosen[i] !== undefined && chosen[i] !== null) select.value = String(chosen[i]);
+    row.appendChild(label);
+    row.appendChild(select);
+    box.appendChild(row);
+  });
+
+  const sendBtn = document.createElement('button');
+  sendBtn.className = 'btn';
+  sendBtn.textContent = 'أرسل التوصيل';
+  sendBtn.style.marginTop = '8px';
+  sendBtn.hidden = answered || currentQuiz.revealed;
+  sendBtn.onclick = () => {
+    const order = [...box.querySelectorAll('select')].map((el) => (el.value === '' ? NaN : Number(el.value)));
+    if (order.some((n) => Number.isNaN(n))) return alert('وصّل كل العناصر الأول.');
+    send({ type: 'quiz-answer', order });
+  };
+  box.appendChild(sendBtn);
 }
 
 // ---------- الاتصال ----------

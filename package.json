@@ -1,6 +1,6 @@
 {
   "name": "saboora",
-  "version": "1.15.1",
+  "version": "1.16.1",
   "description": "سبورة: سبورة مشتركة + كويز مباشر + حضور",
   "main": "server.js",
   "scripts": {

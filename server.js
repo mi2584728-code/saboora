@@ -322,17 +322,38 @@ function sendState(ws, room) {
 }
 
 // تفاصيل إجابات الطلاب: الاسم والخيار (للمعلم فقط)
+// هل الإجابة صح؟ (نستخدمها في الكشف وإعادة السؤال للغلطانيين)
+function isAnswerRight(quiz, answer) {
+  if (quiz.kind === 'short' || quiz.kind === 'blank') {
+    return String(answer).trim() === String(quiz.options[0] || '').trim();
+  }
+  if (quiz.kind === 'order' || quiz.kind === 'match') {
+    if (!Array.isArray(answer)) return false;
+    return answer.every((value, index) => value === index);
+  }
+  return answer === quiz.correct;
+}
+
 function quizDetail(room, quiz) {
-  return [...quiz.answers.entries()].map(([id, answer]) => ({
-    id,
-    name: (room.students.get(id) || {}).name || 'طالب',
-    choice: typeof answer === 'number' ? answer : null,
-    text: typeof answer === 'string' ? answer : null,
-    // هل الإجابة صح؟ (نستخدمها في إعادة السؤال للغلطانيين)
-    correct: quiz.kind === 'short'
-      ? String(answer).trim() === String(quiz.options[quiz.correct] || '').trim()
-      : answer === quiz.correct
-  }));
+  return [...quiz.answers.entries()].map(([id, answer]) => {
+    // الترتيب والتوصيل: بنحوّل أرقام الإجابة لنصوص الخيارات
+    // في التوصيل بنحوّل الزوج لنص «شمال → يمين»، وفي الترتيب بنعرض الخطوات بالترتيب
+    const orderText = Array.isArray(answer)
+      ? answer.map((n) => {
+        const value = quiz.options[n] || '';
+        return quiz.kind === 'match'
+          ? String(value).split('|').map((part) => part.trim()).join(' → ')
+          : value;
+      }).join(' ← ')
+      : null;
+    return {
+      id,
+      name: (room.students.get(id) || {}).name || 'طالب',
+      choice: typeof answer === 'number' ? answer : null,
+      text: typeof answer === 'string' ? answer : orderText,
+      correct: isAnswerRight(quiz, answer)
+    };
+  });
 }
 
 // لوحة النتائج: الطلاب مرتبين حسب عدد الإجابات الصح
@@ -1018,13 +1039,15 @@ wss.on('connection', (ws) => {
 
     // ---- الكويز ----
     if (msg.type === 'quiz-start' && ws.role === 'teacher') {
-      const kind = ['mcq', 'tf', 'short'].includes(msg.kind) ? msg.kind : 'mcq';
-      let options = Array.isArray(msg.options) ? msg.options.slice(0, 4).map(String) : [];
+      const kind = ['mcq', 'tf', 'short', 'order', 'match', 'blank'].includes(msg.kind) ? msg.kind : 'mcq';
+      let options = Array.isArray(msg.options) ? msg.options.slice(0, 8).map((o) => String(o).slice(0, 120)) : [];
       if (kind === 'tf') options = ['صح', 'غلط'];
-      // الإجابة القصيرة: الخيار الوحيد هو الإجابة الصحيحة نفسها
-      if (kind === 'short') options = [String((msg.options && msg.options[0]) || '').slice(0, 120)];
+      // الإجابة القصيرة وأكمل الفراغ: الخيار الوحيد هو الإجابة الصحيحة نفسها
+      if (kind === 'short' || kind === 'blank') options = [String((msg.options && msg.options[0]) || '').slice(0, 120)];
+      // ترتيب خطوات / توصيل أزواج: الخيارات هي الخطوات أو الأزواج «يمين|يسار»
+      if (kind === 'order' || kind === 'match') options = options.filter((o) => o.trim().length > 0).slice(0, 6);
       if (!msg.text) return;
-      if (kind !== 'short' && options.length < 2) return;
+      if (kind !== 'short' && kind !== 'blank' && options.length < 2) return;
 
       const seconds = Math.max(0, Math.min(600, Number(msg.seconds) || 0));
       // نقاط السؤال: المعلم يقدر يخلي السؤال بصعوبة أعلى (من ١ لـ ١٠ نقاط)
@@ -1038,8 +1061,11 @@ wss.on('connection', (ws) => {
         kind,
         text: String(msg.text).slice(0, 300),
         options,
-        correct: Number.isInteger(msg.correct) ? msg.correct : 0,
-        counts: options.map(() => 0),
+        // الترتيب والتوصيل: الإجابة الصح هي الترتيب الأصلي زي ما المعلم كتبه
+        correct: (kind === 'order' || kind === 'match')
+          ? options.map((_, i) => i)
+          : (Number.isInteger(msg.correct) ? msg.correct : 0),
+        counts: (kind === 'order' || kind === 'match') ? [0] : options.map(() => 0),
         answers: new Map(),
         revealed: false,
         seconds,
@@ -1079,7 +1105,15 @@ wss.on('connection', (ws) => {
       if (answerer && answerer.role === 'listener') return; // المستمع مايجاوبش
 
       let answer;
-      if (quiz.kind === 'short') {
+      if (quiz.kind === 'order' || quiz.kind === 'match') {
+        // الترتيب اللي الطالب اختاره (أرقام الخيارات بترتيبه)
+        if (!Array.isArray(msg.order)) return;
+        const order = msg.order.map((n) => Number(n));
+        if (order.length !== quiz.options.length) return;
+        if (order.some((n) => !Number.isInteger(n) || n < 0 || n >= quiz.options.length)) return;
+        answer = order;
+        quiz.counts[0] = (quiz.counts[0] || 0) + 1;
+      } else if (quiz.kind === 'short' || quiz.kind === 'blank') {
         answer = String(msg.text || '').trim().slice(0, 120);
         if (!answer) return;
       } else {
@@ -1153,9 +1187,7 @@ wss.on('connection', (ws) => {
       // نحسب مين جاوب صح ونحدّث نتيجة كل طالب
       let correctCount = 0;
       for (const [id, answer] of quiz.answers.entries()) {
-        const isCorrect = quiz.kind === 'short'
-          ? String(answer).trim() === String(quiz.options[quiz.correct] || '').trim()
-          : answer === quiz.correct;
+        const isCorrect = isAnswerRight(quiz, answer);
         if (isCorrect) correctCount++;
         const score = room.scores.get(id) || { name: (room.students.get(id) || {}).name || 'طالب', correct: 0, answered: 0 };
         score.answered += 1;

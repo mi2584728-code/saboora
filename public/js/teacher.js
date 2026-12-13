@@ -277,10 +277,29 @@ const shortAnswer = document.getElementById('shortAnswer');
 
 quizKind.addEventListener('change', () => {
   const kind = quizKind.value;
-  optionsWrap.hidden = kind === 'short';
-  shortWrap.hidden = kind !== 'short';
+  const shortLike = kind === 'short' || kind === 'blank';
+  optionsWrap.hidden = shortLike;
+  shortWrap.hidden = !shortLike;
   // صح وغلط: الخيارات ثابتة على السيرفر
   optionsWrap.style.opacity = kind === 'tf' ? '0.5' : '1';
+
+  // شرح مختصر لكل نوع جديد
+  const label = document.getElementById('optionsLabel');
+  const hint = document.getElementById('optionsHint');
+  if (kind === 'order') {
+    label.textContent = 'الخطوات بالترتيب الصح';
+    hint.hidden = false;
+    hint.textContent = 'اكتب الخطوات بالترتيب الصحيح. الطالب هيشوفها مبعترة ويرتّبها.';
+  } else if (kind === 'match') {
+    label.textContent = 'الأزواج (الشمال|اليمين)';
+    hint.hidden = false;
+    hint.textContent = 'اكتب كل زوج في سطر بالشكل: القاهرة|مصر — الطالب هيوصّل كل واحد باللي يقابله.';
+  } else {
+    label.textContent = 'الخيارات';
+    hint.hidden = true;
+    hint.textContent = '';
+  }
+  // في التوصيل بنسمح بـ ٤ أزواج في نفس الأربع خانات
 });
 
 // صورة مع السؤال: بنصغّرها في المتصفح وبنبعت نسخة صغيرة
@@ -348,10 +367,22 @@ function readQuizForm() {
   let options = [];
   let correct = 0;
 
-  if (kind === 'short') {
+  if (kind === 'short' || kind === 'blank') {
     const answer = shortAnswer.value.trim();
     if (!answer) { alert('اكتب الإجابة الصحيحة.'); return null; }
     options = [answer];
+    correct = 0;
+  } else if (kind === 'order' || kind === 'match') {
+    // الخطوات أو الأزواج بالترتيب الصحيح
+    const filled = [...document.querySelectorAll('.opt')]
+      .map((input) => input.value.trim())
+      .filter((value) => value.length > 0);
+    if (filled.length < 2) { alert('اكتب خطوتين على الأقل (أو زوجين).'); return null; }
+    if (kind === 'match' && filled.some((pair) => !pair.includes('|'))) {
+      alert('كل زوج لازم يكون بالشكل: الشمال|اليمين');
+      return null;
+    }
+    options = filled;
     correct = 0;
   } else if (kind === 'tf') {
     options = ['صح', 'غلط'];
@@ -1493,6 +1524,13 @@ document.getElementById('exportQuiz').addEventListener('click', () => {
 // رسم أعمدة النتائج: عمود لكل خيار، وطوله بنسبة عدد الإجابات
 function renderResults(counts, totalAnswered, revealed, correct) {
   const labels = currentQuiz ? currentQuiz.options : [];
+
+  // الترتيب والتوصيل: مفيش أعمدة لكل خيار، بنعرض عدد اللي جاوبوا
+  if (currentQuiz && (currentQuiz.kind === 'order' || currentQuiz.kind === 'match')) {
+    barsEl.innerHTML = '<p class="small">جاوب: ' + (counts[0] || 0) + ' طالب' +
+      (revealed ? ' — الإجابة الصح ظاهرة تحت في تفصيل الإجابات.' : ' — استنى الكشف عشان تشوف الترتيب الصح.') + '</p>';
+    return;
+  }
   const max = Math.max(1, ...counts);
   barsEl.innerHTML = '';
 
@@ -1983,7 +2021,7 @@ function connect() {
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
         if (msg.history) { lastHistory = msg.history; renderHistory(msg.history); }
         if (msg.quiz) {
-          currentQuiz = { text: msg.quiz.text, options: msg.quiz.options };
+          currentQuiz = { text: msg.quiz.text, options: msg.quiz.options, kind: msg.quiz.kind || 'mcq' };
           qText.value = msg.quiz.text;
           [...document.querySelectorAll('.opt')].forEach((input, i) => {
             input.value = msg.quiz.options[i] || '';
@@ -2120,7 +2158,7 @@ function connect() {
 
       // ---- الكويز ----
       case 'quiz-start':
-        currentQuiz = { text: msg.text, options: msg.options };
+        currentQuiz = { text: msg.text, options: msg.options, kind: msg.kind || 'mcq' };
         lastQuiz = currentQuiz;
         startTimer(msg.endsAt);
         qText.value = msg.text;
