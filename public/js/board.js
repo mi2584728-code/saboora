@@ -745,12 +745,13 @@ class Board {
   itemAt(point) {
     for (let i = this.items.length - 1; i >= 0; i -= 1) {
       const item = this.items[i];
-      if (this.hitTest(item, point)) return item;
+      if (this.itemHitTest(item, point)) return item;
     }
     return null;
   }
 
-  hitTest(item, point) {
+  // اختبار إصابة عنصر واحد (غير hitTest القديمة اللي بتدور على أقرب عنصر)
+  itemHitTest(item, point) {
     const [px, py] = point;
     if (item.kind === 'text') {
       const size = Math.max(10, item.size * this.height) / this.height;
