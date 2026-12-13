@@ -628,7 +628,7 @@ document.getElementById('exportReportPdf').addEventListener('click', () => {
 
   const html = '<h1>تقرير حصة — سبورة</h1>'
     + '<p>كود الغرفة: ' + code + ' — التاريخ: ' + new Date().toLocaleString('ar-EG') + '</p>'
-    + '<h2>الحضور (' + rows.length + ')</h2><table><tr><th>#</th><th>الطالب</th></tr>' + (attendRows || '<tr><td colspan="2">لا يوجد طلاب</td></tr>') + '</table>'
+    + '<h2>الحضور (' + toArabicDigits(rows.length) + ')</h2><table><tr><th>#</th><th>الطالب</th></tr>' + (attendRows || '<tr><td colspan="2">لا يوجد طلاب</td></tr>') + '</table>'
     + '<h2>نتائج الكويز</h2><table><tr><th>#</th><th>السؤال</th><th>جاوبوا</th><th>صح</th><th>متوسط الزمن</th></tr>' + (historyRows || '<tr><td colspan="5">مفيش أسئلة</td></tr>') + '</table>'
     + (notes ? '<h2>ملاحظات الحصة</h2><p>' + notes + '</p>' : '')
     + '<h2>لقطة من السبورة</h2><img src="' + snapshot + '" alt="لقطة السبورة">';
@@ -641,7 +641,7 @@ let pageIndex = 0;
 let pageCount = 1;
 
 function renderPageLabel() {
-  document.getElementById('pageLabel').textContent = 'صفحة ' + (pageIndex + 1) + ' من ' + pageCount;
+  document.getElementById('pageLabel').textContent = 'صفحة ' + toArabicDigits(pageIndex + 1) + ' من ' + toArabicDigits(pageCount);
 }
 
 document.getElementById('prevPage').addEventListener('click', () => {
@@ -1493,7 +1493,7 @@ document.getElementById('lessonDone').addEventListener('click', () => {
     // لو مفيش أسئلة في الحصة، بنكتب تقرير مختصر بالحضور
     if (!box.textContent.trim()) {
       box.innerHTML = '<h3 style="margin:0 0 8px;font-size:16px">تقرير الحصة</h3>' +
-        '<p class="small">الطلاب: ' + students.length + ' — ' +
+        '<p class="small">الطلاب: ' + toArabicDigits(students.length) + ' — ' +
         'حاضر: ' + students.filter((s) => s.manual !== 'absent').length + ' — ' +
         'غايب: ' + students.filter((s) => s.manual === 'absent').length + '</p>' +
         '<p class="small">مفيش أسئلة كويز في الحصة دي.</p>';
@@ -1633,7 +1633,7 @@ function buildWeeklySummary() {
     avgStudents,
     totalQuestions,
     accuracy,
-    text: 'ملخص آخر ٧ أيام: ' + list.length + ' حصة، ' + names.size + ' طالب مختلف، ' +
+    text: 'ملخص آخر ٧ أيام: ' + toArabicDigits(list.length) + ' حصة، ' + toArabicDigits(names.size) + ' طالب مختلف، ' +
       'متوسط ' + avgStudents + ' طالب في الحصة، ' + totalQuestions + ' سؤال، ' +
       'ونسبة الإجابات الصح ' + accuracy + '٪.'
   };
@@ -1669,7 +1669,7 @@ document.getElementById('saveRoster').addEventListener('click', () => {
   const old = readRoster();
   const merged = [...new Set([...old, ...names])];
   localStorage.setItem('myStudents', JSON.stringify(merged));
-  showStatus('قائمة طلابك بقت ' + merged.length + ' اسم.');
+  showStatus('قائمة طلابك بقت ' + toArabicDigits(merged.length) + ' اسم.');
 });
 
 document.getElementById('checkRoster').addEventListener('click', () => {
@@ -1681,8 +1681,8 @@ document.getElementById('checkRoster').addEventListener('click', () => {
   box.hidden = false;
   box.innerHTML = '<strong>مين ناقص النهاردة؟</strong><br>' +
     (missing.length
-      ? 'ناقص ' + missing.length + ' من ' + list.length + ': ' + missing.map(escapeHtml).join('، ')
-      : 'كل اللي في قائمتك (' + list.length + ') موجودين.');
+      ? 'ناقص ' + toArabicDigits(missing.length) + ' من ' + toArabicDigits(list.length) + ': ' + missing.map(escapeHtml).join('، ')
+      : 'كل اللي في قائمتك (' + toArabicDigits(list.length) + ') موجودين.');
 });
 
 // ---------- تصدير Excel بكل الأوراق ----------
@@ -1762,7 +1762,7 @@ function renderMonthlySummary() {
   const names = new Set();
   for (const entry of recent) for (const name of entry.students || []) names.add(name);
   box.hidden = false;
-  box.textContent = 'آخر ٣٠ يوم: ' + recent.length + ' حصة، و' + names.size + ' طالب مختلف.';
+  box.textContent = 'آخر ٣٠ يوم: ' + toArabicDigits(recent.length) + ' حصة، و' + toArabicDigits(names.size) + ' طالب مختلف.';
 }
 
 // ---------- رسم بياني للحضور آخر ٨ حصص ----------
@@ -1772,7 +1772,7 @@ function renderAttendanceChart() {
   const list = readArchive().slice(-8);
   if (!list.length) { box.innerHTML = ''; return; }
   const max = Math.max(...list.map((entry) => (entry.students || []).length), 1);
-  box.innerHTML = '<strong>حضور آخر ' + list.length + ' حصة</strong><div class="chart-row">' +
+  box.innerHTML = '<strong>حضور آخر ' + toArabicDigits(list.length) + ' حصة</strong><div class="chart-row">' +
     list.map((entry) => {
       const count = (entry.students || []).length;
       const height = Math.max(6, Math.round((count / max) * 70));
@@ -2737,7 +2737,7 @@ function renderAttendance() {
   attendCount.textContent = String(students.length).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
   const online = students.filter((s) => s.connected).length;
   const onlineLine = document.getElementById('onlineLine');
-  if (onlineLine) onlineLine.textContent = 'المتصلون الآن: ' + online;
+  if (onlineLine) onlineLine.textContent = 'المتصلون الآن: ' + toArabicDigits(online);
   renderOnlineChip();
   renderRaised();
   renderSignals();
@@ -2999,7 +2999,7 @@ function renderOnlineChip() {
   const quiet = online.filter(isQuiet);
   chip.classList.toggle('has-quiet', quiet.length > 0);
   chip.title = quiet.length
-    ? 'فيه ' + String(quiet.length).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]) + ' طالب متصل وساكت — اضغط تشوف الأسماء'
+    ? 'فيه ' + toArabicDigits(quiet.length) + ' طالب متصل وساكت — اضغط تشوف الأسماء'
     : 'اعرض أسماء المتصلين دلوقتي';
   const ar = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
   // الكلمة تتبع العدد: واحد / متصلين (٢-١٠) / متصلاً (١١+)
@@ -3033,7 +3033,7 @@ function renderOnlineChip() {
     if (student.signals && student.signals.slow) marks.push('بطّل الشرح');
     const mins = quietMinutes(student);
     if (isQuiet(student)) {
-      marks.push('ساكت من ' + String(mins).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]) + ' دقايق');
+      marks.push('ساكت من ' + toArabicDigits(mins) + ' دقايق');
       state.classList.add('quiet');
     }
     if (!marks.length) marks.push(student.answers ? 'شارك' : 'متصل');
