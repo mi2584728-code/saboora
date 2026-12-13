@@ -721,3 +721,51 @@ body.has-big-bar { padding-bottom: 8px; }
   .big-action { font-size: 16px; }
   .big-action-bar { padding-inline: 20px; }
 }
+
+/* ورقة ملخص الحصة بعد الإغلاق: أرقام الحصة + تصدير في خطوة واحدة */
+.lesson-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(15, 23, 42, .55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+}
+.lesson-sheet[hidden] { display: none; }
+.lesson-sheet-card {
+  background: #fff;
+  color: #111827;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 720px;
+  padding: 16px;
+  margin: auto;
+  box-shadow: 0 24px 60px rgba(2, 6, 23, .35);
+}
+.lesson-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.lesson-sheet-head h2 { margin: 0 0 4px; font-size: 19px; }
+.lesson-sheet-body h3 { font-size: 15px; margin: 16px 0 6px; }
+.sheet-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
+.sheet-stat { background: #f1f5f9; border-radius: 12px; padding: 10px; text-align: center; }
+.sheet-stat b { display: block; font-size: 18px; color: #0f172a; }
+.sheet-stat span { font-size: 12px; color: #475569; }
+.sheet-table { width: 100%; border-collapse: collapse; }
+.sheet-table td, .sheet-table th { border: 1px solid #e2e8f0; padding: 6px 8px; font-size: 13px; text-align: right; }
+.sheet-table th { background: #f8fafc; }
+.lesson-sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.lesson-sheet-actions .btn { flex: 1 1 160px; }
+body.sheet-open { overflow: hidden; }
+@media (min-width: 700px) {
+  .sheet-stats { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* أي عنصر متعلّم عليه hidden لازم يختفي فعلًا.
+   .projector-box كان بياخد display:flex من الكلاس فبيغطي الصفحة كلها ويبلع الضغطات. */
+.projector-box[hidden] { display: none; }
+
+/* قاعدة عامة: hidden معناه مخفي. قبل كده كلاسات زي .btn و.tools كانت بتتغلّب عليه
+   فكانت أزرار «إيقاف التسجيل» و«إرجاع العرض» وأدوات رسم الطالب ظاهرة وهي المفروض مخفية. */
+[hidden] { display: none !important; }

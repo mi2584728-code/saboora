@@ -3626,6 +3626,36 @@ loadPenSettings();
 
 if (!code) {
   showError('لا يوجد كود في الرابط. أنشئ غرفة جديدة من الصفحة الرئيسية.');
+  // شاشة الانتظار كانت بتفضل واقفة للأبد لو الرابط من غير كود، فبنستبدلها بزرار حقيقي
+  (function noCodeCard() {
+    const overlay = document.getElementById('waitingOverlay');
+    if (!overlay) return;
+    overlay.hidden = false;
+    const card = overlay.querySelector('.card');
+    if (!card) return;
+    card.innerHTML = '<h2>مفيش كود غرفة في الرابط</h2>' +
+      '<p class="hint">لو جيت من رابط قديم، الكود بيكون ناقص. اضغط تحت وهنفتحلك غرفة جديدة على طول.</p>' +
+      '<button class="btn ok" id="makeRoomNow" style="font-size:17px;min-height:52px">افتح غرفة جديدة</button>' +
+      '<div class="notice error" id="makeRoomError" hidden></div>';
+    const btn = card.querySelector('#makeRoomNow');
+    const err = card.querySelector('#makeRoomError');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = 'بنجهّز الغرفة…';
+      err.hidden = true;
+      try {
+        const response = await fetch('/api/rooms', { method: 'POST' });
+        const data = await response.json();
+        if (!data.code) throw new Error('no code');
+        location.href = '/teacher.html?code=' + encodeURIComponent(data.code);
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = 'جرّب تاني';
+        err.hidden = false;
+        err.textContent = 'مقدرناش نفتح غرفة. اتأكد من الاتصال وجرّب تاني.';
+      }
+    });
+  })();
 } else {
   codeChip.textContent = code;
   studentLinkEl.textContent = studentUrl();
@@ -4425,6 +4455,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     started = true;
     lastStartAt = Date.now();
+    window.__lessonStartedAt = lastStartAt;   // بنحسب منه مدة الحصة في ورقة الملخص
     running = false;
     btn.disabled = false;
     btn.textContent = 'الحصة بدأت ✓ (اضغط لبدء حصة جديدة)';
@@ -4512,4 +4543,272 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('load', showBar);
   setInterval(syncLockLabel, 3000);
   showBar();
+})();
+
+// ======================================================================
+// (٥٠٢) إغلاق الحصة وتصدير تقريرها في خطوة واحدة
+// المعلم بيقفل الحصة، فبتطلع ورقة ملخص فيها الحضور والكويز ومدة الحصة،
+// ومنها ينزّل التقرير (ملف يفتح على أي جهاز ويتطبع PDF) أو CSV، أو يحفظها في الأرشيف.
+// ======================================================================
+(function lessonSheet() {
+  const modal = document.getElementById('lessonSheet');
+  if (!modal) return;
+  const body = document.getElementById('lessonSheetBody');
+  const titleEl = document.getElementById('lessonSheetTitle');
+  const subEl = document.getElementById('lessonSheetSub');
+
+  function pct(part, whole) { return whole ? Math.round((part / whole) * 100) : 0; }
+  function two(n) { return String(n).padStart(2, '0'); }
+  function durationText(ms) {
+    if (!ms || ms < 0) return '—';
+    const mins = Math.round(ms / 60000);
+    if (mins < 1) return 'أقل من دقيقة';
+    if (mins < 60) return mins + ' دقيقة';
+    return Math.floor(mins / 60) + ' ساعة و' + (mins % 60) + ' دقيقة';
+  }
+  function stamp(d) {
+    return d.toLocaleDateString('ar-EG', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+      ' — ' + two(d.getHours()) + ':' + two(d.getMinutes());
+  }
+
+  // كل أرقام الحصة في مكان واحد
+  function collect() {
+    const startedAt = Number(window.__lessonStartedAt || 0);
+    const endedAt = Date.now();
+    const rows = students.slice().sort((a, b) => (b.points || 0) - (a.points || 0));
+    const detailByName = new Map();
+    (lastQuizDetail || []).forEach((row) => {
+      if (!row || !row.name) return;
+      const cur = detailByName.get(row.name) || { answered: 0, correct: 0 };
+      cur.answered += 1;
+      if (row.correct) cur.correct += 1;
+      detailByName.set(row.name, cur);
+    });
+    // لو تفصيل الكويز مش واصل، بناخد نتيجة آخر سؤال من تقرير المعلم
+    (Array.isArray(lastBoard) ? lastBoard : []).forEach((row) => {
+      if (!row || !row.name || detailByName.has(row.name)) return;
+      detailByName.set(row.name, { answered: row.answered || 0, correct: row.correct || 0 });
+    });
+    const questions = (lastHistory || []).map((q) => ({
+      text: q.text || '',
+      answered: q.answered || 0,
+      correct: q.correctCount || 0,
+      avg: q.avgSeconds || 0
+    }));
+    const present = rows.filter((s) => s.manual !== 'absent');
+    const absent = rows.filter((s) => s.manual === 'absent');
+    const totalAnswers = questions.reduce((sum, q) => sum + q.answered, 0);
+    const totalCorrect = questions.reduce((sum, q) => sum + q.correct, 0);
+    let hardest = null;
+    questions.forEach((q) => {
+      if (!q.answered) return;
+      const rate = q.correct / q.answered;
+      if (!hardest || rate < hardest.rate) hardest = { ...q, rate };
+    });
+    return {
+      code,
+      startedAt,
+      endedAt,
+      durationMs: startedAt ? endedAt - startedAt : 0,
+      rows,
+      detailByName,
+      present,
+      absent,
+      questions,
+      totalAnswers,
+      totalCorrect,
+      hardest,
+      notes: (document.getElementById('teacherNotes') || {}).value ? document.getElementById('teacherNotes').value.trim() : '',
+      homework: (document.getElementById('homeworkText') || {}).value ? document.getElementById('homeworkText').value.trim() : ''
+    };
+  }
+
+  function summaryText(data) {
+    const lines = [];
+    lines.push('تقرير حصة — سبورة');
+    lines.push('كود الغرفة: ' + data.code);
+    lines.push('التاريخ: ' + stamp(new Date(data.endedAt)));
+    lines.push('مدة الحصة: ' + durationText(data.durationMs));
+    lines.push('الحضور: ' + data.present.length + ' حاضر من ' + data.rows.length + ' طالب');
+    if (data.absent.length) lines.push('غايب: ' + data.absent.map((s) => s.name).join('، '));
+    if (data.questions.length) {
+      lines.push('الأسئلة: ' + data.questions.length + ' — إجابات: ' + data.totalAnswers +
+        ' — صح: ' + data.totalCorrect + ' (' + pct(data.totalCorrect, data.totalAnswers) + '٪)');
+    } else {
+      lines.push('مفيش أسئلة كويز في الحصة دي.');
+    }
+    return lines.join('\n');
+  }
+
+  function render(data) {
+    const names = data.rows.map((s) => s.name);
+    const studentRows = data.rows.map((s, i) => {
+      const d = data.detailByName.get(s.name) || { answered: 0, correct: 0 };
+      const state = s.manual === 'absent' ? 'غايب' : 'حاضر';
+      return '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(s.name) + '</td><td>' + state + '</td>' +
+        '<td>' + (s.points || 0) + '</td><td>' + d.correct + ' / ' + d.answered + '</td></tr>';
+    }).join('');
+    const questionRows = data.questions.map((q, i) =>
+      '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(q.text) + '</td><td>' + q.answered + '</td>' +
+      '<td>' + q.correct + ' (' + pct(q.correct, q.answered) + '٪)</td><td>' + q.avg + ' ث</td></tr>'
+    ).join('');
+
+    body.innerHTML =
+      '<div class="sheet-stats">' +
+        '<div class="sheet-stat"><b>' + data.present.length + '/' + data.rows.length + '</b><span>حاضر</span></div>' +
+        '<div class="sheet-stat"><b>' + data.questions.length + '</b><span>سؤال</span></div>' +
+        '<div class="sheet-stat"><b>' + pct(data.totalCorrect, data.totalAnswers) + '٪</b><span>إجابات صح</span></div>' +
+        '<div class="sheet-stat"><b>' + durationText(data.durationMs) + '</b><span>مدة الحصة</span></div>' +
+      '</div>' +
+      (data.absent.length ? '<p class="small">غايب: ' + escapeHtml(data.absent.map((s) => s.name).join('، ')) + '</p>' : '') +
+      (data.hardest ? '<p class="small">أصعب سؤال: ' + escapeHtml(data.hardest.text) +
+        ' — ' + pct(data.hardest.correct, data.hardest.answered) + '٪ صح. راجعه في أول الحصة الجاية.</p>' : '') +
+      (names.length
+        ? '<h3>الطلاب</h3><table class="sheet-table"><tr><th>#</th><th>الطالب</th><th>الحضور</th><th>نقط</th><th>صح/جاوب</th></tr>' + studentRows + '</table>'
+        : '<p class="small">مفيش طلاب دخلوا الغرفة.</p>') +
+      (data.questions.length
+        ? '<h3>الأسئلة</h3><table class="sheet-table"><tr><th>#</th><th>السؤال</th><th>جاوبوا</th><th>صح</th><th>متوسط</th></tr>' + questionRows + '</table>'
+        : '');
+    titleEl.textContent = 'الحصة خلصت — غرفة ' + data.code;
+    subEl.textContent = stamp(new Date(data.endedAt)) + ' · ' + durationText(data.durationMs);
+  }
+
+  function download(name, text, mime) {
+    const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 4000);
+  }
+
+  function reportHtml(data) {
+    const snapshot = (() => { try { return board.toPng(); } catch { return ''; } })();
+    const studentRows = data.rows.map((s, i) => {
+      const d = data.detailByName.get(s.name) || { answered: 0, correct: 0 };
+      return '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(s.name) + '</td>' +
+        '<td>' + (s.manual === 'absent' ? 'غايب' : 'حاضر') + '</td><td>' + (s.points || 0) + '</td>' +
+        '<td>' + d.correct + ' / ' + d.answered + '</td></tr>';
+    }).join('');
+    const questionRows = data.questions.map((q, i) =>
+      '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(q.text) + '</td><td>' + q.answered + '</td>' +
+      '<td>' + q.correct + ' (' + pct(q.correct, q.answered) + '٪)</td><td>' + q.avg + ' ث</td></tr>').join('');
+    return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+      '<title>تقرير حصة ' + data.code + '</title><style>' +
+      'body{font-family:"Segoe UI",Tahoma,sans-serif;padding:26px;color:#111827;max-width:820px;margin:auto}' +
+      'h1{font-size:23px;margin:0 0 6px}h2{font-size:17px;margin:22px 0 8px}' +
+      '.meta{color:#475569;font-size:14px;line-height:1.9}' +
+      'table{width:100%;border-collapse:collapse;margin-top:8px}' +
+      'td,th{border:1px solid #d1d5db;padding:7px 9px;font-size:13px;text-align:right}' +
+      'th{background:#f1f5f9}img{width:100%;border:1px solid #d1d5db;margin-top:12px;page-break-before:always}' +
+      '@media print{body{padding:0}}' +
+      '</style></head><body>' +
+      '<h1>تقرير حصة — سبورة</h1>' +
+      '<p class="meta">كود الغرفة: <b>' + data.code + '</b><br>' +
+      'التاريخ: ' + stamp(new Date(data.endedAt)) + '<br>' +
+      'مدة الحصة: ' + durationText(data.durationMs) + '<br>' +
+      'الحضور: ' + data.present.length + ' من ' + data.rows.length + ' طالب<br>' +
+      'الأسئلة: ' + data.questions.length + ' — إجابات صح: ' + data.totalCorrect + ' من ' + data.totalAnswers +
+      ' (' + pct(data.totalCorrect, data.totalAnswers) + '٪)</p>' +
+      (data.absent.length ? '<p class="meta">غايب: ' + escapeHtml(data.absent.map((s) => s.name).join('، ')) + '</p>' : '') +
+      '<h2>الطلاب</h2><table><tr><th>#</th><th>الطالب</th><th>الحضور</th><th>نقط</th><th>صح/جاوب</th></tr>' +
+      (studentRows || '<tr><td colspan="5">مفيش طلاب</td></tr>') + '</table>' +
+      '<h2>الأسئلة</h2><table><tr><th>#</th><th>السؤال</th><th>جاوبوا</th><th>صح</th><th>متوسط</th></tr>' +
+      (questionRows || '<tr><td colspan="5">مفيش أسئلة</td></tr>') + '</table>' +
+      (data.hardest ? '<p class="meta">أصعب سؤال: ' + escapeHtml(data.hardest.text) + ' — راجعه في أول الحصة الجاية.</p>' : '') +
+      (data.notes ? '<h2>ملاحظات الحصة</h2><p>' + escapeHtml(data.notes) + '</p>' : '') +
+      (data.homework ? '<h2>الواجب</h2><p>' + escapeHtml(data.homework) + '</p>' : '') +
+      (snapshot ? '<h2>لقطة من السبورة</h2><img src="' + snapshot + '" alt="لقطة السبورة">' : '') +
+      '</body></html>';
+  }
+
+  function csv(data) {
+    const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const lines = [['الكود', 'التاريخ', 'الطالب', 'الحضور', 'النقط', 'صح', 'جاوب'].map(esc).join(',')];
+    data.rows.forEach((s) => {
+      const d = data.detailByName.get(s.name) || { answered: 0, correct: 0 };
+      lines.push([data.code, stamp(new Date(data.endedAt)), s.name, s.manual === 'absent' ? 'غايب' : 'حاضر',
+        s.points || 0, d.correct, d.answered].map(esc).join(','));
+    });
+    data.questions.forEach((q, i) => {
+      lines.push([data.code, 'سؤال ' + (i + 1), q.text, 'جاوبوا ' + q.answered, 'صح ' + q.correct,
+        'متوسط ' + q.avg + ' ث', ''].map(esc).join(','));
+    });
+    return '\uFEFF' + lines.join('\r\n');
+  }
+
+  let lastData = null;
+
+  function open() {
+    lastData = collect();
+    render(lastData);
+    modal.hidden = false;
+    document.body.classList.add('sheet-open');
+    const first = modal.querySelector('button');
+    if (first) first.focus();
+  }
+  function close() {
+    modal.hidden = true;
+    document.body.classList.remove('sheet-open');
+  }
+
+  window.openLessonSheet = open;
+
+  const on = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', fn);
+  };
+
+  on('sheetDownloadHtml', () => {
+    if (!lastData) return;
+    download('saboora-report-' + lastData.code + '.html', reportHtml(lastData), 'text/html;charset=utf-8');
+    showStatus('التقرير نزل كملف. افتحه واطبعه PDF من المتصفح.');
+  });
+  on('sheetDownloadCsv', () => {
+    if (!lastData) return;
+    download('saboora-attendance-' + lastData.code + '.csv', csv(lastData), 'text/csv;charset=utf-8');
+    showStatus('ملف الحضور نزل، ويفتح في إكسل بالعربي.');
+  });
+  on('sheetSaveArchive', () => {
+    if (!lastData) return;
+    const entry = {
+      code,
+      at: new Date(lastData.endedAt).toISOString(),
+      students: lastData.rows.map((s) => s.name),
+      questions: lastData.questions.map((q) => ({ text: q.text, answered: q.answered, correctCount: q.correct })),
+      notes: lastData.notes,
+      homework: lastData.homework
+    };
+    const list = readArchive();
+    list.push(entry);
+    writeArchive(list);
+    showStatus('الحصة اتحفظت في الأرشيف.');
+    const btn = document.getElementById('sheetSaveArchive');
+    if (btn) { btn.textContent = 'اتحفظت ✓'; btn.disabled = true; }
+  });
+  on('sheetNewLesson', () => {
+    const next = '/teacher.html?code=' + encodeURIComponent(code);
+    localStorage.removeItem('boardCache:' + code + ':teacher');
+    window.open(next, '_blank');
+  });
+  on('sheetClose', close);
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !modal.hidden) close();
+  });
+
+  // زر «الحصة خلصت» بيفتح الورقة بعد ما يقفل الغرفة
+  const doneBtn = document.getElementById('lessonDone');
+  if (doneBtn) {
+    doneBtn.addEventListener('click', () => {
+      setTimeout(() => {
+        const btn = document.getElementById('sheetSaveArchive');
+        if (btn) { btn.textContent = 'احفظ الحصة في الأرشيف'; btn.disabled = false; }
+        open();
+      }, 250);
+    });
+  }
 })();
