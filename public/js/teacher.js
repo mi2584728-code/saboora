@@ -2791,6 +2791,14 @@ function scheduleAttendanceRender() {
   }, 120);
 }
 
+// عنوان التاب: «(٣) سبورة — الحصة جارية» عشان المعلم يلاقي التاب بين تابات كتير
+let tabTitleBase = null;
+function updateTabTitle(connectedCount, live) {
+  if (tabTitleBase === null) tabTitleBase = document.title;
+  if (!live) { document.title = tabTitleBase; return; }
+  document.title = '(' + arDigits(connectedCount || 0) + ') سبورة — الحصة جارية';
+}
+
 function renderAttendance() {
   // عدد الطلاب على التبويب بأرقام عربية زي باقي الشاشة
   attendCount.textContent = String(students.length).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
@@ -2798,6 +2806,7 @@ function renderAttendance() {
   const onlineLine = document.getElementById('onlineLine');
   if (onlineLine) onlineLine.textContent = 'المتصلون الآن: ' + toArabicDigits(online);
   renderOnlineChip();
+  updateTabTitle(online, true);
   renderRaised();
   renderSignals();
   renderHomeworkWho();
@@ -3255,6 +3264,8 @@ document.getElementById('newLesson').addEventListener('click', () => {
 
 document.getElementById('closeRoom').addEventListener('change', (event) => {
   send({ type: 'close-room', closed: event.target.checked });
+  // الحصة خلصت: عنوان التاب يرجع عادي
+  updateTabTitle(0, !event.target.checked);
   showStatus(event.target.checked ? 'الدخول مقفول: الطلاب الجدد مايقدروش يدخلوا.' : 'الدخول مفتوح من جديد.');
 });
 
