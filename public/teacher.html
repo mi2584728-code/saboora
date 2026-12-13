@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.43.0">
+  <meta name="app-version" content="1.44.0">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.43.0">
+  <link rel="stylesheet" href="/css/style.css?v=1.44.0">
 </head>
 <body>
 
@@ -300,6 +300,10 @@
           <button class="btn ghost" id="startTask">مهمة مؤقتة</button>
           <input type="number" id="taskMinutes" min="1" max="60" value="5" style="width:90px" aria-label="مدة المهمة بالدقايق">
           <button class="btn ghost" id="endTask" hidden>إنهاء المهمة</button>
+          <button class="btn ghost" id="lockQuiz">قفل السؤال</button>
+          <button class="btn ghost" id="pickFromBank">سؤال من البنك</button>
+          <button class="btn ghost" id="saveQuizTemplate">حفظ إعدادات الكويز كقالب</button>
+          <button class="btn ghost" id="loadQuizTemplate">تحميل قالب الكويز</button>
           <button class="btn ghost" id="homeworkFromQuiz" hidden>واجب من السؤال ده</button>
           <button class="btn ghost" id="saveToBank">حفظ السؤال في البنك</button>
           <button class="btn ghost" id="hideNames">إخفاء الأسماء</button>
@@ -367,12 +371,14 @@
         <button class="btn ghost" id="backToExplain" hidden>روح لصفحة الشرح</button>
         <div id="compareBox" class="small" style="margin-top:10px"></div>
         <div id="voiceNotesBox" class="small" style="margin-top:10px" hidden></div>
+        <div id="anonBox" class="notice info" style="margin-top:10px" hidden></div>
         <p class="notice info" id="lastThreeBox" hidden></p>
         <p class="notice info" id="lessonClock" hidden></p>
         <p class="notice info" id="lessonReminderBox" hidden></p>
         <div id="timerLine" class="notice info" hidden></div>
         <div id="bars"></div>
         <div id="detailBox" style="margin-top:14px"></div>
+        <div id="fastestBox" class="small" style="margin-top:10px"></div>
         <div id="leaderBox" style="margin-top:14px"></div>
         <div id="teamBox" style="margin-top:14px" hidden></div>
         <div id="wordCloud" style="margin-top:14px"></div>
@@ -479,6 +485,8 @@
           <button class="btn ghost" id="exportReportPdf">تقرير الحصة PDF</button>
           <button class="btn ghost" id="exportRoom">تصدير بيانات الغرفة JSON</button>
           <button class="btn ghost" id="showEvents">سجل أحداث الغرفة</button>
+          <input type="text" id="eventsSearch" placeholder="ابحث في السجل…" style="max-width:180px">
+          <button class="btn ghost" id="whatsNew">ما الجديد</button>
           <button class="btn ghost" id="showSummary">اعرض ملخص الحصة على الطلبة</button>
           <button class="btn ghost" id="shareScreen" aria-pressed="false">مشاركة شاشتي</button>
           <button class="btn ghost" id="kickAll">طرد كل الطلاب</button>
@@ -502,10 +510,10 @@
   <script src="/js/theme.js"></script>
   <script src="/js/en-dict.js?v=1.42.0"></script>
   <script src="/js/i18n.js?v=1.10.0"></script>
-  <script src="/js/board.js?v=1.43.0"></script>
+  <script src="/js/board.js?v=1.44.0"></script>
   <script src="/js/qr.js"></script>
   <script src="/js/error-report.js?v=1.34.0"></script>
-  <script src="/js/teacher.js?v=1.43.0"></script>
+  <script src="/js/teacher.js?v=1.44.0"></script>
   <div id="sharePreviewBox" hidden>
     <video id="sharePreview" muted playsinline></video>
     <div class="small" id="sharePreviewText">شاشتك بتظهر للطلاب</div>

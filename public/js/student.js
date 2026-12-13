@@ -418,6 +418,9 @@ function renderQuiz() {
   } else {
     quizQuestion.textContent = currentQuiz.text;
   }
+  // حجم الخط يتظبط حسب طول السؤال (بند ٤٧٨): الطويل أصغر شوية
+  const length = String(currentQuiz.text || '').length;
+  quizQuestion.style.fontSize = length > 120 ? '1rem' : length > 70 ? '1.15rem' : '';
   // صورة السؤال (لو المعلم حط واحدة)
   const quizImageEl = document.getElementById('quizImage');
   if (currentQuiz.image) {
@@ -715,6 +718,47 @@ function showError(text) {
   errorBox.hidden = false;
 }
 
+// بيب قصير عند وصول سؤال جديد (بند ٤٧٠) — من غير أي ملف صوتي
+function beep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!window.__beepCtx) window.__beepCtx = new Ctx();
+    const ctx = window.__beepCtx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 880;
+    gain.gain.value = 0.06;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.18);
+  } catch (err) { /* لو المتصفح مانع الصوت، مش مشكلة */ }
+}
+
+// شريط نقطي (بند ٤٩٥)
+function updatePointsBar(points) {
+  const bar = document.getElementById('studentPointsBar');
+  const value = document.getElementById('studentPointsValue');
+  if (!bar || !value) return;
+  value.textContent = String(points || 0);
+  bar.hidden = false;
+}
+
+// سؤال مجهول (بند ٤٦٥)
+const anonBox = document.getElementById('anonQuestionBox');
+const anonInput = document.getElementById('anonQuestionInput');
+const anonSend = document.getElementById('anonQuestionSend');
+if (anonSend) {
+  anonSend.addEventListener('click', () => {
+    const text = (anonInput.value || '').trim();
+    if (!text) return showStatus('اكتب سؤالك الأول.');
+    send({ type: 'anon-question', text });
+    anonInput.value = '';
+  });
+}
+
 // أزرار «هل وصلت الفكرة؟» (بند ٤٣٢)
 const understoodYes = document.getElementById('understoodYes');
 const understoodNo = document.getElementById('understoodNo');
@@ -781,6 +825,7 @@ function connect() {
 
       case 'state':
         hideWaiting();
+        if (typeof msg.myPoints === 'number') updatePointsBar(msg.myPoints);
         applyBrand(msg.title, msg.accent);
         setAnnouncement(msg.announcement);
         setLessonNotice(msg.startAt || 0, msg.startNotice || '');
@@ -870,6 +915,7 @@ function connect() {
         break;
       case 'quiz-start':
         announce('سؤال جديد: ' + msg.text);
+        beep();
         // سؤال موجّه لطلاب معيّنين بس (إعادة السؤال للغلطانيين)
         if (msg.only && Array.isArray(msg.only) && !msg.only.includes(clientId)) {
           currentQuiz = null;
@@ -941,7 +987,9 @@ function connect() {
         if (studentTaskTimer) { clearInterval(studentTaskTimer); studentTaskTimer = null; }
         const tick = () => {
           const left = Math.max(0, Math.round((msg.endsAt - Date.now()) / 1000));
-          box.textContent = 'مهمة: ' + msg.text + ' — باقي ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+          // بند ٤٦٤: العدّاد كبير وواضح
+          box.innerHTML = '<div class="small">مهمة: ' + (msg.text || '') + '</div>' +
+            '<div class="big-countdown">' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + '</div>';
           if (left <= 0) {
             clearInterval(studentTaskTimer);
             studentTaskTimer = null;
@@ -960,6 +1008,19 @@ function connect() {
         if (box) { box.hidden = true; box.textContent = ''; }
         break;
       }
+
+      case 'my-points':
+        updatePointsBar(msg.points);
+        break;
+
+      case 'quiz-lock':
+        if (currentQuiz) currentQuiz.locked = Boolean(msg.locked);
+        renderQuiz();
+        break;
+
+      case 'anon-sent':
+        showStatus('سؤالك المجهول وصل للمعلم.');
+        break;
 
       case 'understanding-check': {
         const box = document.getElementById('understandingBox');

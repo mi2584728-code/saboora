@@ -137,7 +137,9 @@ function handleStudentEntry(room, ws, name, clientId, deviceId) {
   }
 
   if (!student) {
-    const palette = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2'];
+    // بالِتة أوسع (بند ٤٨٧): ١٢ لون عشان الألوان ما تتكررش بسرعة في الفصل الكبير
+    const palette = ['#2563eb', '#16a34a', '#f59e0b', '#dc2626', '#7c3aed', '#0891b2',
+      '#db2777', '#65a30d', '#ea580c', '#0d9488', '#4f46e5', '#b45309'];
     let uniqueName = name;
     let counter = 2;
     const taken = () => [...room.students.values()].some((st) => st.name === uniqueName);
@@ -275,7 +277,9 @@ const KNOWN_TYPES = new Set([
   'understanding-check',
   'undo',
   'view',
-  'waiting-mode'
+  'waiting-mode',
+  'quiz-lock',
+  'anon-question'
 ]);
 
 // أقصى طول مسموح لأي نص جوه رسالة
@@ -508,6 +512,12 @@ function sendState(ws, room) {
     send(ws, {
       ...base,
       students: studentList(room),
+      participation: [...room.students.values()].map((st) => ({
+        name: st.name,
+        points: st.points || 0,
+        answers: st.answers || 0,
+        participated: (st.points || 0) > 0 || (st.answers || 0) > 0
+      })),
       quiz: room.quiz ? {
         kind: room.quiz.kind,
         text: room.quiz.text,
@@ -523,8 +533,11 @@ function sendState(ws, room) {
       history: room.quizHistory
     });
   } else {
+    const me = room.students.get(ws.clientId);
     send(ws, {
       ...base,
+      // نقط الطالب نفسه (بند ٤٩٥)
+      myPoints: me ? (me.points || 0) : 0,
       quiz: room.quiz ? {
         kind: room.quiz.kind,
         text: room.quiz.text,
@@ -1303,6 +1316,20 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- سؤال مجهول من طالب (بند ٤٦٥) ----
+    if (msg.type === 'anon-question' && ws.role === 'student') {
+      const text = String(msg.text || '').trim().slice(0, 200);
+      if (!text) return;
+      room.anonCount = (room.anonCount || 0) + 1;
+      if (room.teacher && room.teacher.readyState === 1) {
+        send(room.teacher, { type: 'anon-question', text, at: Date.now() });
+      }
+      room.events.push({ at: Date.now(), text: 'سؤال مجهول من طالب' });
+      if (room.events.length > 50) room.events.shift();
+      send(ws, { type: 'anon-sent' });
+      return;
+    }
+
     // ---- رسالة خاصة لطالب ----
     if (msg.type === 'dm' && ws.role === 'teacher') {
       const student = room.students.get(String(msg.id));
@@ -1406,7 +1433,7 @@ wss.on('connection', (ws) => {
 
     // ---- فرق الفصل (كويز بين الفرق) ----
     if (msg.type === 'set-teams' && ws.role === 'teacher') {
-      const raw = Array.isArray(msg.teams) ? msg.teams.slice(0, 8) : [];
+      const raw = Array.isArray(msg.teams) ? msg.teams.slice(0, 20) : [];
       room.teams = raw
         .map((members, index) => ({
           name: 'فريق ' + (index + 1),
@@ -1635,9 +1662,18 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // قفل السؤال (بند ٤٨١): بعد ما المعلم يقفله مفيش إجابات جديدة
+    if (msg.type === 'quiz-lock' && ws.role === 'teacher' && room.quiz) {
+      room.quiz.locked = Boolean(msg.locked);
+      broadcast(room, { type: 'quiz-lock', locked: room.quiz.locked });
+      send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: room.quiz.answers.size, classSize: room.students.size });
+      return;
+    }
+
     if (msg.type === 'quiz-answer' && ws.role === 'student') {
       const quiz = room.quiz;
       if (!quiz || quiz.revealed) return;
+      if (quiz.locked) return;   // السؤال مقفول (بند ٤٨١)
       if (quiz.answers.has(ws.clientId)) return; // إجابة واحدة فقط لكل طالب
       if (quiz.only && !quiz.only.includes(ws.clientId)) return; // السؤال مش موجّه له
 
@@ -1800,6 +1836,12 @@ wss.on('connection', (ws) => {
         history: room.quizHistory,
         teamRound
       });
+      // كل طالب يشوف نقطه الجديدة (بند ٤٩٥)
+      for (const student of room.students.values()) {
+        if (student.socket && student.socket.readyState === 1) {
+          send(student.socket, { type: 'my-points', points: student.points || 0 });
+        }
+      }
       // نحدّث قائمة الطلاب عند المعلم عشان النقاط الجديدة تبان فورًا
       send(ws, { type: 'presence', students: studentList(room) });
       return;

@@ -663,10 +663,16 @@ function renderPending(list) {
 
 // ---------- مجموعات الفصل ----------
 document.getElementById('makeGroups').addEventListener('click', () => {
-  const count = Number(prompt('عدد المجموعات؟', '2'));
-  if (!count || count < 2) return;
+  // بند ٤٦٦: تقدر تكتب عدد المجموعات، أو حجم كل مجموعة بالشكل «3 لكل مجموعة»
+  const answer = prompt('عدد المجموعات؟ (أو اكتب حجم المجموعة: 3 لكل مجموعة)', '2');
+  if (!answer) return;
+  const sizeMatch = String(answer).match(/(\d+)\s*لكل/);
   const online = students.filter((s) => s.connected);
   if (online.length < 2) return alert('محتاج طالبين على الأقل.');
+  const count = sizeMatch
+    ? Math.max(2, Math.ceil(online.length / Math.max(1, Number(sizeMatch[1]))))
+    : Number(answer);
+  if (!count || count < 2) return;
   // ترتيب عشوائي (Fisher–Yates)
   for (let i = online.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -982,6 +988,69 @@ document.getElementById('restoreBoardCopy').addEventListener('click', () => {
 
 // أول ما الصفحة تفتح: نعرض الملاحظات الصوتية المحفوظة
 document.addEventListener('DOMContentLoaded', () => renderVoiceNotes());
+
+// ---------- قفل السؤال (بند ٤٨١) ----------
+let quizLocked = false;
+document.getElementById('lockQuiz').addEventListener('click', (event) => {
+  quizLocked = !quizLocked;
+  send({ type: 'quiz-lock', locked: quizLocked });
+  event.currentTarget.textContent = quizLocked ? 'فتح السؤال' : 'قفل السؤال';
+  showStatus(quizLocked ? 'السؤال اتقفل: مفيش إجابات جديدة.' : 'السؤال اتفتح تاني.');
+});
+
+// ---------- سؤال من البنك بضغطة (بند ٤٩١) ----------
+document.getElementById('pickFromBank').addEventListener('click', () => {
+  let bank = [];
+  try { bank = JSON.parse(localStorage.getItem('quizBank') || '[]'); } catch { bank = []; }
+  if (!bank.length) return alert('البنك فاضي. احفظ سؤال الأول.');
+  const list = bank.slice(-10).map((q, i) => (i + 1) + ') ' + String(q.text || '').slice(0, 40)).join('\n');
+  const answer = prompt('اختار سؤال من البنك:\n' + list, '1');
+  const chosen = bank.slice(-10)[Number(answer) - 1];
+  if (!chosen) return;
+  document.querySelector('.tab[data-panel="quizPanel"]').click();
+  document.getElementById('qText').value = chosen.text || '';
+  const opts = document.querySelectorAll('.opt');
+  (chosen.options || []).forEach((opt, i) => { if (opts[i]) opts[i].value = opt; });
+  if (Number.isInteger(chosen.correct)) document.getElementById('correctIndex').value = String(chosen.correct);
+  if (chosen.kind) quizKind.value = chosen.kind;
+  showStatus('السؤال اتحمّل من البنك — راجعه وبعدين ابعته.');
+});
+
+// ---------- قالب إعدادات الكويز (بند ٤٩٩) ----------
+document.getElementById('saveQuizTemplate').addEventListener('click', () => {
+  const template = {
+    kind: quizKind.value,
+    seconds: document.getElementById('quizSeconds').value,
+    points: document.getElementById('quizPoints') ? document.getElementById('quizPoints').value : '2',
+    shuffle: document.getElementById('shuffleOptions').checked
+  };
+  localStorage.setItem('quizTemplate', JSON.stringify(template));
+  showStatus('إعدادات الكويز اتحفظت كقالب.');
+});
+
+document.getElementById('loadQuizTemplate').addEventListener('click', () => {
+  let template = null;
+  try { template = JSON.parse(localStorage.getItem('quizTemplate') || 'null'); } catch { template = null; }
+  if (!template) return alert('مفيش قالب محفوظ.');
+  quizKind.value = template.kind || 'mcq';
+  document.getElementById('quizSeconds').value = template.seconds || '0';
+  if (document.getElementById('quizPoints')) document.getElementById('quizPoints').value = template.points || '2';
+  document.getElementById('shuffleOptions').checked = Boolean(template.shuffle);
+  showStatus('قالب الكويز اتحمّل.');
+});
+
+// ---------- ما الجديد (بند ٥٠٠) ----------
+document.getElementById('whatsNew').addEventListener('click', () => {
+  const version = document.querySelector('script[src*="teacher.js"]')?.getAttribute('src')?.match(/v=([0-9.]+)/)?.[1] || '';
+  alert('سبورة — الإصدار ' + version + '\n\n' +
+    '• النسخة الإنجليزية الكاملة\n' +
+    '• مشاركة الشاشة جوه الغرفة\n' +
+    '• كويز بين الفرق وتحليلات الفهم\n' +
+    '• مهام الحصة وخطة محفوظة\n' +
+    '• تعليق صوتي على السبورة\n' +
+    '• تحميل السبورة على دفعات\n' +
+    '• مقارنة نسخ وإعادة تشغيل الرسم');
+});
 
 // ---------- الرجوع لصفحة الشرح (بند ٤٣٥) ----------
 document.getElementById('backToExplain').addEventListener('click', (event) => {
@@ -1806,6 +1875,19 @@ document.addEventListener('keydown', (event) => {
     if (btn) { btn.click(); event.preventDefault(); }
     return;
   }
+  // اختصارات الأدوات (بند ٤٧١): P قلم، E ممحاة، T نص، Z تراجع، X مسح
+  const toolByKey = { p: 'pen', e: 'eraser', t: 'text', h: 'highlighter', l: 'line', r: 'rect' };
+  if (toolByKey[key]) {
+    const btn = document.querySelector('.tool-btn[data-tool="' + toolByKey[key] + '"]');
+    if (btn) { btn.click(); event.preventDefault(); }
+    return;
+  }
+  if (key === 'z') {
+    document.getElementById('undo').click();
+    event.preventDefault();
+    return;
+  }
+
   if (key === 'g') {
     const grid = document.getElementById('gridToggle');
     if (grid) { grid.click(); event.preventDefault(); }
@@ -2352,6 +2434,7 @@ function renderDetail(detail) {
     const time = typeof d.seconds === 'number' ? ' <span class="small">(' + d.seconds + 'ث)</span>' : '';
     return '<div class="attendee"><span>' + aliasName(d.name) + time + '</span><span class="small">' + escapeHtml(label) + '</span></div>';
   });
+  renderFastest();
   box.innerHTML = (lastQuizDetail.length
     ? '<div class="btn-row" style="margin-bottom:6px"><button class="btn ghost small-btn" id="sortBySpeed">' +
       (detailSortSpeed ? 'ترتيب: الأسرع أولًا ✓' : 'ترتيب حسب سرعة الإجابة') + '</button></div>'
@@ -2364,6 +2447,18 @@ function renderDetail(detail) {
     });
   }
   exportBtn.hidden = false;
+}
+
+// أسرع ٣ وأدق ٣ (بند ٤٧٥)
+function renderFastest() {
+  const box = document.getElementById('fastestBox');
+  if (!box) return;
+  const withTime = lastQuizDetail.filter((d) => typeof d.seconds === 'number');
+  if (!withTime.length) { box.textContent = ''; return; }
+  const fastest = [...withTime].sort((a, b) => a.seconds - b.seconds).slice(0, 3);
+  const accurate = [...withTime].filter((d) => d.correct).sort((a, b) => a.seconds - b.seconds).slice(0, 3);
+  box.innerHTML = '<strong>أسرع ٣:</strong> ' + fastest.map((d) => aliasName(d.name) + ' (' + d.seconds + 'ث)').join(' · ') +
+    (accurate.length ? '<br><strong>أدق ٣:</strong> ' + accurate.map((d) => aliasName(d.name)).join(' · ') : '');
 }
 
 // سحابة كلمات: بنعدّ تكرار الكلمات في إجابات السؤال المفتوح
@@ -2412,7 +2507,12 @@ function renderReport(scores, history) {
   const rows = (scores || []);
   if (!rows.length && !(history || []).length) { box.innerHTML = ''; return; }
 
-  let html = '<h3 style="margin:0 0 8px;font-size:16px">تقرير الحصة</h3>';
+  // بند ٤٨٩: مين شارك النهاردة
+  const participated = (lastParticipation || []).filter((p) => p.participated).length;
+  const participationLine = lastParticipation.length
+    ? '<p class="small">شارك النهاردة: ' + participated + ' من ' + lastParticipation.length + ' طالب.</p>'
+    : '';
+  let html = '<h3 style="margin:0 0 8px;font-size:16px">تقرير الحصة</h3>' + participationLine;
   if (rows.length) {
     html += '<div class="attendee"><strong>الطالب</strong><strong>صح / جاوب</strong></div>' +
       rows.map((r) => '<div class="attendee"><span>' + aliasName(r.name) + '</span><span class="small">' +
@@ -2726,6 +2826,24 @@ document.getElementById('savePassword').addEventListener('click', () => {
 document.getElementById('showEvents').addEventListener('click', () => {
   send({ type: 'get-events' });
 });
+
+// سجل أحداث الغرفة + بحث جوه السجل (بند ٤٦٩)
+let lastEvents = [];
+let lastParticipation = [];
+
+function renderEvents() {
+  const box = document.getElementById('eventsBox');
+  if (!box) return;
+  const query = (document.getElementById('eventsSearch')?.value || '').trim();
+  const list = query ? lastEvents.filter((e) => String(e.text || '').includes(query)) : lastEvents;
+  box.hidden = false;
+  box.innerHTML = '<strong>آخر الأحداث:</strong>' + (query ? ' (بحث: ' + escapeHtml(query) + ')' : '') + '<br>' +
+    (list.length
+      ? list.map((e) => new Date(e.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' — ' + escapeHtml(e.text)).join('<br>')
+      : 'مفيش نتايج للبحث ده.');
+}
+
+document.getElementById('eventsSearch').addEventListener('input', renderEvents);
 
 // سجل محاولات الدخول
 document.getElementById('showAttempts').addEventListener('click', () => {
@@ -3047,6 +3165,7 @@ function connect() {
 
       case 'state':
         hideWaiting();
+        if (msg.participation) lastParticipation = msg.participation;
         if (msg.title) document.getElementById('roomTitle').value = msg.title;
         if (msg.accent) document.getElementById('roomAccent').value = msg.accent;
         codeChip.textContent = msg.code;
@@ -3131,6 +3250,7 @@ function connect() {
 
       case 'presence':
         students = msg.students || [];
+        if (msg.participation) lastParticipation = msg.participation;
         // لو طالب دخل والشرح شغال، بنبعتله الشاشة على طول
         if (shareStream) students.filter((st) => st.connected).forEach((st) => offerTo(st.id));
         renderAttendance();
@@ -3157,12 +3277,24 @@ function connect() {
         break;
       }
 
+      case 'anon-question': {
+        // سؤال مجهول من طالب (بند ٤٦٥): بيظهر كإشعار للمعلم من غير اسم
+        const box = document.getElementById('anonBox');
+        if (box) {
+          box.hidden = false;
+          const line = document.createElement('div');
+          line.className = 'small';
+          line.textContent = new Date(msg.at || Date.now()).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) +
+            ' — سؤال مجهول: ' + (msg.text || '');
+          box.appendChild(line);
+        }
+        showStatus('سؤال مجهول من طالب: ' + (msg.text || ''));
+        break;
+      }
+
       case 'events': {
-        const box = document.getElementById('eventsBox');
-        box.hidden = false;
-        box.innerHTML = '<strong>آخر الأحداث:</strong><br>' + (msg.list || []).map((e) =>
-          new Date(e.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' — ' + escapeHtml(e.text)
-        ).join('<br>');
+        lastEvents = msg.list || [];
+        renderEvents();
         break;
       }
 
