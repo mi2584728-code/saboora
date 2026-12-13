@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.53.0">
+  <meta name="app-version" content="1.54.0">
   <meta name="theme-color" content="#0f172a">
   <title>سبورة — سبورة مشتركة وكويز وحضور</title>
   <meta name="description" content="سبورة: غرفة فصل بكود، سبورة مشتركة وكويز لحظي وحضور تلقائي بدون تسجيل.">
   <meta property="og:title" content="سبورة — سبورة مشتركة وكويز وحضور">
   <meta property="og:description" content="افتح غرفة، خد كود، والطلاب يدخلوا باسمهم. سبورة مشتركة وكويز لحظي وحضور.">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="/css/style.css?v=1.53.0">
+  <link rel="stylesheet" href="/css/style.css?v=1.54.0">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/favicon.svg">
 </head>
@@ -23,6 +23,8 @@
   </header>
 
   <main class="wrap">
+
+    <div id="warmNote" class="notice info" hidden style="margin-bottom:12px"></div>
 
     <!-- دخول سريع بالدور (ديمو): الضغطة بتفتح الغرفة على شاشة الدور الصح -->
     <section class="card" id="rolesCard">
@@ -92,6 +94,24 @@
   </main>
 
   <script>
+    // تسخين السيرفر: أول ما الصفحة تفتح بنسأل /api/health عشان الخدمة المجانية
+    // تصحى من النوم في الوقت اللي المستخدم بيقرأ فيه، مش لما يدوس زرار.
+    (function warmUp() {
+      const t0 = Date.now();
+      fetch('/api/health', { cache: 'no-store' })
+        .then((res) => res.json())
+        .then((data) => {
+          const seconds = Math.round((Date.now() - t0) / 1000);
+          const box = document.getElementById('warmNote');
+          if (!box) return;
+          box.hidden = false;
+          box.textContent = seconds >= 8
+            ? 'السيرفر كان نايم وصحي دلوقتي (خد ' + seconds + ' ثانية). كل حاجة جاهزة.'
+            : 'السيرفر جاهز (رد في ' + seconds + ' ثانية).';
+        })
+        .catch(() => { /* لو فشل مش مشكلة، الزراير بتحاول لوحدها */ });
+    })();
+
     // ---------- دخول سريع بالدور (ديمو) ----------
     const roleError = document.getElementById('roleError');
     const roleButtons = {

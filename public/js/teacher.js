@@ -4286,3 +4286,42 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   };
 })();
+
+// ---------- قائمة «قبل الحصة»: ٥ خطوات بتتحفظ على جهاز المعلم ----------
+(function prepChecklist() {
+  const box = document.getElementById('prepList');
+  if (!box) return;
+  const items = [
+    { id: 'open-early', text: 'فتحت اللينك قبل الحصة بدقيقة (عشان السيرفر المجاني يصحى)' },
+    { id: 'sound', text: 'جرّبت الصوت والميكروفون' },
+    { id: 'code', text: 'الكود مكتوب على السبورة أو متبعت للطلاب' },
+    { id: 'draw', text: 'السبورة بتستقبل الرسم من جهازي' },
+    { id: 'quiz', text: 'جهّزت سؤال واحد على الأقل للكويز' }
+  ];
+  const key = 'prepChecklist';
+  let state = {};
+  try { state = JSON.parse(localStorage.getItem(key) || '{}'); } catch { state = {}; }
+
+  function render() {
+    box.innerHTML = items.map((item) =>
+      '<label class="check" style="display:flex;gap:8px;align-items:center">' +
+      '<input type="checkbox" data-prep="' + item.id + '"' + (state[item.id] ? ' checked' : '') + '>' +
+      '<span>' + item.text + '</span></label>'
+    ).join('');
+    const done = items.filter((item) => state[item.id]).length;
+    const line = document.getElementById('prepLine');
+    if (line) {
+      line.textContent = done === items.length
+        ? 'كل حاجة جاهزة ✓ — الحصة تبدأ.'
+        : 'خلصت ' + done + ' من ' + items.length + '.';
+    }
+    box.querySelectorAll('input[data-prep]').forEach((input) => {
+      input.addEventListener('change', () => {
+        state[input.dataset.prep] = input.checked;
+        try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* تجاهل */ }
+        render();
+      });
+    });
+  }
+  render();
+})();
