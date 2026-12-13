@@ -1058,8 +1058,15 @@ document.getElementById('lockQuiz').addEventListener('click', (event) => {
 
 // ---------- سؤال من البنك بضغطة (بند ٤٩١) ----------
 document.getElementById('pickFromBank').addEventListener('click', () => {
-  let bank = [];
-  try { bank = JSON.parse(localStorage.getItem('quizBank') || '[]'); } catch { bank = []; }
+  // بنك واحد بس: نفس اللي «حفظ السؤال في البنك» بيكتب فيه (readBank)
+  // قبل كده كان بيتقرا من مفتاح تاني (quizBank) فالحفظ كان بيقول تم والبنك يفضل فاضي.
+  let bank = readBank();
+  if (!bank.length) {
+    try {
+      const legacy = JSON.parse(localStorage.getItem('quizBank') || '[]');
+      if (Array.isArray(legacy) && legacy.length) { bank = legacy; writeBank(legacy); }
+    } catch { /* تجاهل */ }
+  }
   if (!bank.length) return alert('البنك فاضي. احفظ سؤال الأول.');
   const list = bank.slice(-10).map((q, i) => (i + 1) + ') ' + String(q.text || '').slice(0, 40)).join('\n');
   const answer = prompt('اختار سؤال من البنك:\n' + list, '1');
