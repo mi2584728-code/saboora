@@ -903,6 +903,20 @@ document.getElementById('restoreBoardCopy').addEventListener('click', () => {
   showStatus('اترجعت النسخة: ' + saves[index].name);
 });
 
+// ---------- تكبير جزء من السبورة (بيوصل للطلبة كمان) ----------
+board.onZoom = (view) => {
+  send({ type: 'view', view });
+  const reset = document.getElementById('zoomReset');
+  if (reset) reset.hidden = !view;
+};
+
+document.getElementById('zoomReset').addEventListener('click', () => {
+  board.setView(null);
+  send({ type: 'view', view: null });
+  document.getElementById('zoomReset').hidden = true;
+  showStatus('العرض رجع طبيعي.');
+});
+
 // ---------- المسطرة: دليل أفقي بيتحرك مع المؤشر ----------
 document.getElementById('rulerBtn').addEventListener('click', (event) => {
   const on = !board.ruler;
@@ -2636,6 +2650,10 @@ function connect() {
       case 'spotlight':
         board.setSpotlight({ on: msg.on, x: msg.x, y: msg.y, radius: msg.radius });
         break;
+      case 'view':
+        board.setView(msg.view);
+        break;
+
       case 'board-replace':
         if (Array.isArray(msg.items)) {
           board.items = msg.items;

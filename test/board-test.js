@@ -8,7 +8,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function launch(vp) {
   return puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'], defaultViewport: vp });
 }
-const canvasBox = (page) => page.$eval('#board', (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+// بننزّل السبورة لنص الشاشة الأول: الصفحة بقت طويلة والقماش ممكن يبقى تحت الشاشة
+const canvasBox = async (page) => {
+  await page.$eval('#board', (el) => el.scrollIntoView({ block: 'center' }));
+  await new Promise((r) => setTimeout(r, 250));
+  return page.$eval('#board', (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
+};
 
 async function drag(page, box, x1, y1, x2, y2) {
   await page.mouse.move(box.x + box.width * x1, box.y + box.height * y1);

@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.26.1">
+  <meta name="app-version" content="1.27.0">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.26.1">
+  <link rel="stylesheet" href="/css/style.css?v=1.27.0">
 </head>
 <body>
 
@@ -97,6 +97,7 @@
           <button class="tool-btn" data-tool="item">تحديد عنصر</button>
           <button class="tool-btn" data-tool="laser">مؤشر ليزر</button>
           <button class="tool-btn" data-tool="compass">فرجار (دايرة)</button>
+          <button class="tool-btn" data-tool="zoom">تكبير جزء</button>
         </div>
 
         <!-- رموز جاهزة للإدراج: رياضيات وكيمياء -->
@@ -155,6 +156,7 @@
           <button class="btn secondary" id="redoBtn" data-en="Redo">إعادة</button>
           <button class="btn ghost" id="savePngBtn" data-en="Save image">حفظ صورة</button>
           <button class="btn ghost" id="rulerBtn">مسطرة</button>
+          <button class="btn ghost" id="zoomReset" hidden>إرجاع العرض</button>
           <button class="btn ghost" id="hideStudentInk">إخفاء رسم الطلاب</button>
           <button class="btn ghost" id="dupItem">نسخ العنصر</button>
           <button class="btn ghost" id="rotateItem">لف ٩٠°</button>
@@ -451,8 +453,8 @@
 
   <script src="/js/theme.js"></script>
   <script src="/js/i18n.js?v=1.9.2"></script>
-  <script src="/js/board.js?v=1.26.1"></script>
+  <script src="/js/board.js?v=1.27.0"></script>
   <script src="/js/qr.js"></script>
-  <script src="/js/teacher.js?v=1.26.1"></script>
+  <script src="/js/teacher.js?v=1.27.0"></script>
 </body>
 </html>

@@ -309,6 +309,7 @@ function sendState(ws, room) {
     startAt: room.startAt || 0,
     startNotice: room.startNotice || '',
     closed: room.closed,
+    view: room.view || null,
     notes: room.notes || '',
     homework: room.homework || '',
     summary: room.summary || [],
@@ -730,6 +731,24 @@ wss.on('connection', (ws) => {
       if (ws.role === 'teacher' && room.locked) return;
       room.strokes.splice(index, 1);
       broadcast(room, withSeq(room, { type: 'item-delete', id: item.id }));
+      return;
+    }
+
+    // ---- تكبير جزء من السبورة (المعلم) ----
+    if (msg.type === 'view' && ws.role === 'teacher') {
+      const view = msg.view;
+      if (view && typeof view === 'object') {
+        const clean = {
+          x: Math.min(1, Math.max(0, Number(view.x) || 0)),
+          y: Math.min(1, Math.max(0, Number(view.y) || 0)),
+          w: Math.min(1, Math.max(0.05, Number(view.w) || 1)),
+          h: Math.min(1, Math.max(0.05, Number(view.h) || 1))
+        };
+        room.view = clean;
+      } else {
+        room.view = null;
+      }
+      broadcast(room, { type: 'view', view: room.view });
       return;
     }
 

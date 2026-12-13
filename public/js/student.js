@@ -765,6 +765,10 @@ function connect() {
       case 'draw-move': board.remoteMove(msg.id, msg.points); break;
       case 'draw-end': board.remoteEnd(msg.id); break;
       case 'item-add': board.addItem(msg.item); break;
+      case 'view':
+        board.setView(msg.view);
+        break;
+
       case 'board-replace':
         if (Array.isArray(msg.items)) {
           board.items = msg.items;

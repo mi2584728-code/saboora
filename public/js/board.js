@@ -79,10 +79,38 @@ class Board {
 
   toPoint(event) {
     const rect = this.canvas.getBoundingClientRect();
+    const sx = (event.clientX - rect.left) / rect.width;    // نسبة من عرض الشاشة
+    const sy = (event.clientY - rect.top) / rect.height;
+    const view = this.view;
+    if (!view) return [Math.min(1, Math.max(0, sx)), Math.min(1, Math.max(0, sy))];
+    // بنعكس تحويل التكبير عشان الرسم يتحط في مكانه الصح
+    const scale = this.viewScale();
+    // الشاشة = (الإحداثي - بداية الجزء) × معامل التكبير، فبنعكسها
     return [
-      Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
-      Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height))
+      Math.min(1, Math.max(0, sx / scale + view.x)),
+      Math.min(1, Math.max(0, sy / scale + view.y))
     ];
+  }
+
+  // معامل التكبير لاختيار جزء من السبورة
+  viewScale() {
+    if (!this.view) return 1;
+    return Math.min(1 / this.view.w, 1 / this.view.h);
+  }
+
+  // تكبير جزء من السبورة (أو إرجاع العرض الطبيعي بـ null)
+  setView(rect) {
+    if (!rect || rect.w < 0.05 || rect.h < 0.05) {
+      this.view = null;
+    } else {
+      this.view = {
+        x: Math.min(1 - rect.w, Math.max(0, rect.x)),
+        y: Math.min(1 - rect.h, Math.max(0, rect.y)),
+        w: Math.min(1, rect.w),
+        h: Math.min(1, rect.h)
+      };
+    }
+    this.redraw();
   }
 
   // البحث عن العنصر الأقرب لنقطة الضغط (للممحاة الجزئية)
@@ -138,6 +166,12 @@ class Board {
       if (!this.canDraw() || this.locked) return;
       canvas.setPointerCapture(event.pointerId);
       const point = this.toPoint(event);
+
+      // أداة التكبير: بنختار جزء من السبورة وبنكبّره
+      if (this.tool === 'zoom') {
+        this.zoomStart = point;
+        return;
+      }
 
       // أداة تحديد عنصر: بنختار العنصر اللي تحت الإصبع
       if (this.tool === 'item') {
@@ -238,6 +272,7 @@ class Board {
     });
 
     const finish = (event) => {
+      if (this.tool === 'zoom') return;   // أداة التكبير ليها معالجها لوحده
       if (!this.drawing) return;
       const shape = this.drawing;
       this.drawing = null;
@@ -281,6 +316,25 @@ class Board {
       this.onStrokeStart(shape);   // نستخدم نفس مسار الإرسال
       this.onStrokeEnd(shape.id);
     };
+
+    canvas.addEventListener('pointerup', (event) => {
+      if (this.tool === 'zoom' && this.zoomStart) {
+        const end = this.toPoint(event);
+        const start = this.zoomStart;
+        this.zoomStart = null;
+        const rect = {
+          x: Math.min(start[0], end[0]),
+          y: Math.min(start[1], end[1]),
+          w: Math.abs(end[0] - start[0]),
+          h: Math.abs(end[1] - start[1])
+        };
+        if (rect.w > 0.08 && rect.h > 0.08) {
+          this.setView(rect);
+          if (this.onZoom) this.onZoom(this.view);
+        }
+        return;
+      }
+    });
 
     canvas.addEventListener('pointerup', finish);
     canvas.addEventListener('pointercancel', finish);
@@ -790,6 +844,13 @@ class Board {
     this.ctx.clearRect(0, 0, this.width, this.height);
     this.ctx.fillStyle = '#ffffff';
     this.ctx.fillRect(0, 0, this.width, this.height);
+    // تكبير جزء: بنكبّر الرسم نفسه (الخلفية بتفضل بيضاء)
+    const scale = this.viewScale();
+    this.ctx.save();
+    if (this.view) {
+      this.ctx.translate(-this.view.x * this.width * scale, -this.view.y * this.height * scale);
+      this.ctx.scale(scale, scale);
+    }
     this.drawGrid();
     for (const item of this.items) {
       // فلتر اختياري: المعلم يقدر يخفي رسم الطلاب مؤقتًا
@@ -815,6 +876,7 @@ class Board {
     this.drawLaser();
     this.drawSelectionPreview();
     this.drawSpotlight();
+    this.ctx.restore();
   }
 
   // قص جزء من السبورة كصورة PNG (بنفس دقة الشاشة)
