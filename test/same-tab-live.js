@@ -60,7 +60,8 @@ const screenState = (page) => page.evaluate(() => {
     const back = await a.waitForFunction(() => { const o = document.getElementById('waitingOverlay'); return !o || o.hidden; }, { timeout: 45000 }).then(() => true).catch(() => false);
     await sleep(1500);
     const stB = await screenState(bTab);
-    log('رجّع الفصل للتاب ده', back && stB.overlay, 'التاب التاني: ' + (stB.overlay ? 'وقف برضه' : 'لسه شغال'));
+    const stA2 = await screenState(a);
+    log('رجّع الفصل للتاب ده', back && stB.overlay, 'التاب ده رجع: ' + (back ? 'شغال' : 'لسه واقف (' + (stA2.title || 'بدون عنوان') + ')') + ' / التاب التاني: ' + (stB.overlay ? 'وقف برضه' : 'لسه شغال'));
     // مفيش تبادل مستمر: التاب ده يفضل شغال
     await sleep(4000);
     const still = await screenState(a);
