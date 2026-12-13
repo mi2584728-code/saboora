@@ -16,6 +16,21 @@ async function clickReal(page, sel) {
   await page.mouse.click(box.x, box.y);
   return true;
 }
+// هل العنصر ظاهر فعلاً على الشاشة؟ (مش بس hidden=false — ممكن يكون جوه تبويب مقفول)
+const onScreen = (page, sel) => page.evaluate((q) => {
+  const el = document.querySelector(q);
+  if (!el) return { ok: false, why: 'مفيش عنصر', text: '' };
+  if (el.hidden) return { ok: false, why: 'مخفي', text: '' };
+  const r = el.getBoundingClientRect();
+  const text = el.textContent.replace(/\s+/g, ' ').trim().slice(0, 70);
+  if (!r.width || !r.height) return { ok: false, why: 'مقاسه صفر', text };
+  const vw = innerWidth, vh = innerHeight;
+  const inView = r.top < vh && r.bottom > 0 && r.left < vw && r.right > 0;
+  const hit = document.elementFromPoint(Math.min(vw - 2, r.left + r.width / 2), Math.min(vh - 2, Math.max(1, r.top + r.height / 2)));
+  const hitOk = hit ? (el === hit || el.contains(hit)) : false;
+  return { ok: inView && hitOk, why: (inView ? '' : 'برّه الشاشة ') + (hitOk ? '' : 'مغطّى بـ ' + (hit ? hit.tagName + '#' + (hit.id || hit.className) : 'فراغ')), text };
+}, sel);
+
 const TASK_TEXT = 'حل التمرين اللي على السبورة';
 (async () => {
   const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
@@ -48,17 +63,24 @@ const TASK_TEXT = 'حل التمرين اللي على السبورة';
   await sleep(1500);
   log('المعلم بدأ المهمة', started, await t.evaluate(() => { const b = document.getElementById('taskBox'); return b ? (b.hidden ? 'مخفي' : b.textContent.trim().slice(0, 50)) : 'مفيش صندوق'; }));
 
-  const s1Box = await s1.p.evaluate(() => { const b = document.getElementById('studentTaskBox'); return b ? { hidden: b.hidden, text: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 70) } : null; });
-  log('الطالب شاف المهمة والعدّاد', Boolean(s1Box) && !s1Box.hidden && /\d+:\d\d/.test(s1Box.text), s1Box ? (s1Box.hidden ? 'مخفي' : s1Box.text) : 'مفيش عنصر');
+  const s1Box = await onScreen(s1.p, '#studentTaskBox');
+  log('الطالب شاف المهمة والعدّاد', s1Box.ok && /\d+:\d\d/.test(s1Box.text), (s1Box.ok ? '' : s1Box.why + ' — ') + s1Box.text);
 
   await shot(s1.p, '44-temp-task-student');
   await shot(t, '45-temp-task-teacher');
 
   // طالب يدخل وسط المهمة
   const s2 = await join('محمد');
-  const s2Box = await s2.p.evaluate(() => { const b = document.getElementById('studentTaskBox'); return b ? { hidden: b.hidden, text: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 70) } : null; });
+  const s2Box = await onScreen(s2.p, '#studentTaskBox');
   await shot(s2.p, '46-temp-task-late-join');
-  log('اللي دخل وسط المهمة لاقاها', Boolean(s2Box) && !s2Box.hidden && /\d+:\d\d/.test(s2Box.text), s2Box ? (s2Box.hidden ? 'مخفي' : s2Box.text) : 'مفيش عنصر');
+  log('اللي دخل وسط المهمة لاقاها', s2Box.ok && /\d+:\d\d/.test(s2Box.text), (s2Box.ok ? '' : s2Box.why + ' — ') + s2Box.text);
+
+  // ولو الطالب فتح تبويب الكويز برضه لازم تفضل ظاهرة
+  await s1.p.evaluate(() => document.querySelector('.tab[data-panel="quizPanel"]').click());
+  await sleep(700);
+  const s1QuizTab = await onScreen(s1.p, '#studentTaskBox');
+  log('المهمة ظاهرة والطالب في تبويب الكويز', s1QuizTab.ok, s1QuizTab.ok ? 'ظاهرة' : s1QuizTab.why);
+  await shot(s1.p, '47-temp-task-quiz-tab');
 
   // إنهاء المهمة
   await clickReal(t, '#endTask');

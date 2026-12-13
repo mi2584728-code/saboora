@@ -1325,11 +1325,10 @@ function connect() {
         break;
       }
 
-      case 'task-start': {
+      case 'task-start':
+        // شريط المهمة نفسه بيبان على الشاشة، فمش محتاجين تنبيه تاني فوق فوق
         renderStudentTask(msg);
-        showStatus('عندك مهمة من المعلم: ' + msg.text);
         break;
-      }
 
       case 'task-end': {
         const box = document.getElementById('studentTaskBox');

@@ -805,6 +805,17 @@ body.sheet-open { overflow: hidden; }
 .signals-bar .signal-chip.slow { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
 .signals-bar .signal-chip:active { transform: scale(.97); }
 
+/* شريط مهمة المعلم: ثابت تحت الشريط العلوي وبيبان في كل التبويبات */
+.task-bar {
+  position: sticky;
+  top: calc(var(--topbar-h, 62px) + 4px);
+  z-index: 18;
+  margin: 0 0 10px;
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+}
+.task-bar .big-countdown { font-size: 1.9rem; }
+
 /* شاشة نهاية الحصة للطالب: ما تتخبّاش تحت الشريط العلوي وقت ما بنسكرول عليها */
 #lessonOverCard { scroll-margin-top: calc(var(--topbar-h, 64px) + 14px); }
 
