@@ -844,6 +844,29 @@ document.getElementById('archiveList').addEventListener('click', async (event) =
 
 document.getElementById('archiveSearch').addEventListener('input', renderArchive);
 
+// ---------- تذكير قبل الحصة بـ١٥ دقيقة (بند ٤٣٨) ----------
+// بيشتغل طول ما صفحة المعلم مفتوحة، وبيظهر مرة واحدة لكل حصة.
+let lessonStartAt = 0;
+let lessonRemindedFor = 0;
+
+function checkLessonReminder() {
+  if (!lessonStartAt) return;
+  const left = lessonStartAt - Date.now();
+  if (left <= 0) return;
+  if (left > 15 * 60 * 1000) return;
+  if (lessonRemindedFor === lessonStartAt) return;
+  lessonRemindedFor = lessonStartAt;
+  const minutes = Math.max(1, Math.round(left / 60000));
+  showStatus('تذكير: باقي ' + minutes + ' دقيقة على الحصة.');
+  const box = document.getElementById('lessonReminderBox');
+  if (box) {
+    box.hidden = false;
+    box.textContent = 'تذكير: حصتك هتبدأ بعد ' + minutes + ' دقيقة. اتأكد إن الكود وصل للطلاب.';
+  }
+}
+
+setInterval(checkLessonReminder, 30000);
+
 // ---------- موعد الحصة + إشعار قبلها ----------
 document.getElementById('saveLessonTime').addEventListener('click', () => {
   const value = document.getElementById('lessonStart').value;
@@ -955,6 +978,100 @@ document.getElementById('restoreBoardCopy').addEventListener('click', () => {
   board.items = JSON.parse(JSON.stringify(items));
   board.redraw();
   showStatus('اترجعت النسخة: ' + saves[index].name);
+});
+
+// أول ما الصفحة تفتح: نعرض الملاحظات الصوتية المحفوظة
+document.addEventListener('DOMContentLoaded', () => renderVoiceNotes());
+
+// ---------- الرجوع لصفحة الشرح (بند ٤٣٥) ----------
+document.getElementById('backToExplain').addEventListener('click', (event) => {
+  const page = Number(event.currentTarget.dataset.page);
+  if (!Number.isInteger(page)) return;
+  send({ type: 'page-select', index: page });
+  showStatus('رجعنا لصفحة الشرح.');
+});
+
+// ---------- مقارنة نسختين من السبورة (بند ٤١٦) ----------
+document.getElementById('compareBoardCopy').addEventListener('click', () => {
+  let saves = [];
+  try { saves = JSON.parse(localStorage.getItem('boardSaves') || '[]'); } catch { saves = []; }
+  const box = document.getElementById('compareBox');
+  if (!saves.length) {
+    if (box) box.textContent = 'مفيش نسخة محفوظة نقارن بيها. اضغط «حفظ نسخة» الأول.';
+    return;
+  }
+  const last = saves[saves.length - 1];
+  const key = (item) => item.id || (item.kind + ':' + Math.round((item.x || 0) * 100) + ':' + Math.round((item.y || 0) * 100));
+  const oldKeys = new Set((last.items || []).map(key));
+  const newKeys = new Set((board.items || []).map(key));
+  const added = [...newKeys].filter((k) => !oldKeys.has(k)).length;
+  const removed = [...oldKeys].filter((k) => !newKeys.has(k)).length;
+  const same = [...newKeys].filter((k) => oldKeys.has(k)).length;
+  if (box) {
+    box.innerHTML = '<strong>مقارنة بـ«' + escapeHtml(last.name) + '»:</strong><br>' +
+      'عناصر جديدة: ' + added + ' · اتشالت: ' + removed + ' · زي ما هي: ' + same +
+      '<br><span class="small">الإجمالي دلوقتي: ' + (board.items || []).length + ' — في النسخة: ' + (last.items || []).length + '</span>';
+  }
+  showStatus('قارنّا السبورة الحالية بنسخة «' + last.name + '».');
+});
+
+// ---------- ملاحظة صوتية بعد الحصة (بند ٤٣١) ----------
+// بتتحفظ على جهاز المعلم مع وقتها، وتظهر في تقرير الحصة وتقدر تسمعها
+function savedVoiceNotes() {
+  try { return JSON.parse(localStorage.getItem('postLessonVoice') || '[]'); } catch { return []; }
+}
+
+function renderVoiceNotes() {
+  const box = document.getElementById('voiceNotesBox');
+  if (!box) return;
+  const notes = savedVoiceNotes();
+  if (!notes.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = '<strong>ملاحظات صوتية بعد الحصة:</strong>' + notes.map((note, index) =>
+    '<div style="margin:4px 0"><button class="btn ghost small-btn" data-voice="' + index + '">🔊 ' +
+    escapeHtml(new Date(note.at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })) +
+    ' (' + note.seconds + 'ث)</button></div>'
+  ).join('');
+  box.querySelectorAll('[data-voice]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const note = notes[Number(btn.dataset.voice)];
+      if (note) new Audio(note.src).play().catch(() => showStatus('المتصفح منع التشغيل.'));
+    });
+  });
+}
+
+document.getElementById('postLessonVoice').addEventListener('click', async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    return showStatus('المتصفح ده مش بيدعم تسجيل الصوت.');
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    return showStatus('مفيش إذن ميكروفون.');
+  }
+  const chunks = [];
+  const recorder = new MediaRecorder(stream);
+  const startedAt = Date.now();
+  recorder.addEventListener('dataavailable', (event) => { if (event.data.size) chunks.push(event.data); });
+  recorder.addEventListener('stop', async () => {
+    stream.getTracks().forEach((track) => track.stop());
+    const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+    if (blob.size > 180000) return showStatus('الملاحظة طويلة أوي — خليها أقصر من دقيقة.');
+    const dataUrl = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.readAsDataURL(blob);
+    });
+    const notes = savedVoiceNotes();
+    notes.push({ at: Date.now(), seconds: Math.round((Date.now() - startedAt) / 1000), src: dataUrl });
+    localStorage.setItem('postLessonVoice', JSON.stringify(notes.slice(-10)));
+    renderVoiceNotes();
+    showStatus('الملاحظة الصوتية اتحفظت على جهازك.');
+  });
+  recorder.start();
+  showStatus('بنسجل ملاحظة… هتقف لوحدها بعد ٣٠ ثانية.');
+  setTimeout(() => { if (recorder.state === 'recording') recorder.stop(); }, 30000);
 });
 
 // ---------- تكبير جزء من السبورة (بيوصل للطلبة كمان) ----------
@@ -2916,6 +3033,18 @@ function connect() {
         studentLinkEl.textContent = studentUrl();
         break;
 
+      case 'lesson-schedule':
+        lessonStartAt = Number(msg.at) || 0;
+        if (lessonStartAt) checkLessonReminder();
+        break;
+
+      // باقي عناصر السبورة بتوصل على دفعات (بند ٢٩٩)
+      case 'strokes-chunk':
+        if (Array.isArray(msg.strokes) && msg.strokes.length) {
+          board.setStrokes([...board.items, ...msg.strokes]);
+        }
+        break;
+
       case 'state':
         hideWaiting();
         if (msg.title) document.getElementById('roomTitle').value = msg.title;
@@ -3215,6 +3344,15 @@ function connect() {
         // بند ٤٣٦: زرار الواجب من السؤال ده
         const hwBtn = document.getElementById('homeworkFromQuiz');
         if (hwBtn) hwBtn.hidden = false;
+        // بند ٤٣٥: لو الصفحة اللي فيها السؤال مش ظاهرة، نقترح الرجوع لها
+        const backBtn = document.getElementById('backToExplain');
+        if (backBtn) {
+          const page = typeof msg.pageIndex === 'number' ? msg.pageIndex : null;
+          const current = typeof pageIndex === 'number' ? pageIndex : 0;
+          backBtn.hidden = !(page !== null && page !== current);
+          backBtn.dataset.page = String(page);
+          backBtn.textContent = 'روح لصفحة الشرح (صفحة ' + ((page || 0) + 1) + ')';
+        }
         break;
 
       case 'quiz-end':

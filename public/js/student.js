@@ -796,6 +796,13 @@ function connect() {
         renderQuiz();
         break;
 
+      // باقي عناصر السبورة بتوصل على دفعات (بند ٢٩٩)
+      case 'strokes-chunk':
+        if (Array.isArray(msg.strokes) && msg.strokes.length) {
+          board.setStrokes([...board.items, ...msg.strokes]);
+        }
+        break;
+
       // ---- السبورة ----
       case 'draw-start': board.remoteStart(msg.stroke); break;
       case 'draw-move': board.remoteMove(msg.id, msg.points); break;

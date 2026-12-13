@@ -175,6 +175,50 @@ function handleStudentEntry(room, ws, name, clientId, deviceId) {
   }
 }
 
+// باقي عناصر السبورة بعد أول دفعة (بند ٢٩٩): كل رسالة ١٥٠ عنصر،
+// وكل واحدة معاها رقمها عشان العميل يعرف لو وصلت متأخرة.
+function sendStrokeChunks(ws, room, from) {
+  const CHUNK = 150;
+  const isHeavy = (item) => typeof item.src === 'string' && item.src.length > 20000;
+  const all = [...room.strokes.filter((item) => !isHeavy(item)), ...room.strokes.filter((item) => isHeavy(item))];
+  for (let i = from, part = 0; i < all.length; i += CHUNK, part += 1) {
+    const slice = all.slice(i, i + CHUNK);
+    const last = i + CHUNK >= all.length;
+    send(ws, { type: 'strokes-chunk', strokes: slice, part, last });
+  }
+}
+
+// ---------- تحقق مركزي من كل رسالة (بند ٣١٥) ----------
+// قبل أي تنفيذ، بنتأكد إن الرسالة بشكل صحيح: نوع معروف، وطول النصوص معقول،
+// والأرقام أرقام فعلية. أي رسالة مش مطابقة بتترمي وبتتسجل، والسيرفر بيكمل.
+const KNOWN_TYPES = new Set([
+  'join', 'ping', 'pong', 'draw-start', 'draw-move', 'draw-end', 'stroke-replace',
+  'item-add', 'item-delete', 'item-update', 'item-order', 'clear', 'redraw', 'board-flag',
+  'cursor', 'cursor-off', 'set-draw', 'quiz-start', 'quiz-answer', 'quiz-reveal', 'quiz-end',
+  'announce', 'kick', 'kick-all', 'mute', 'dm', 'signal', 'set-role', 'join-token',
+  'lesson-schedule', 'reset-lesson', 'homework', 'summary', 'page-add', 'page-select',
+  'page-delete', 'save-board', 'restore-board', 'notes', 'room-brand', 'room-password',
+  'close-room', 'waiting-mode', 'pending-approve', 'pending-reject', 'behavior-note',
+  'points', 'groups', 'attendance-mark', 'quiz-bank', 'chat', 'spotlight', 'view',
+  'set-teams', 'understanding-check', 'understanding-answer', 'task-start', 'task-end',
+  'tasks-set', 'coverage', 'homework-from-quiz', 'rtc-offer', 'rtc-answer', 'rtc-ice', 'rtc-stop'
+]);
+
+// أقصى طول مسموح لأي نص جوه رسالة
+const MAX_STRING = 400000;
+
+function validateMessage(msg) {
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return 'not_object';
+  if (typeof msg.type !== 'string') return 'no_type';
+  if (msg.type.length > 40) return 'type_too_long';
+  if (!KNOWN_TYPES.has(msg.type)) return 'unknown_type';
+  for (const [key, value] of Object.entries(msg)) {
+    if (typeof value === 'string' && value.length > MAX_STRING) return 'string_too_long:' + key;
+    if (typeof value === 'number' && !Number.isFinite(value)) return 'bad_number:' + key;
+  }
+  return null;
+}
+
 // ---------- HTTP: الملفات الثابتة + إنشاء غرفة ----------
 
 function sendJson(res, status, body) {
@@ -347,10 +391,24 @@ function broadcastPresence(room) {
 
 // الحالة الكاملة عند الدخول: سبورة + كويز + حضور
 function sendState(ws, room) {
+  // السبورة الكبيرة بتتبعت على دفعات (بند ٢٩٩): أول رسالة فيها أول ١٥٠ عنصر
+  // والباقي بييجي في رسائل صغيرة، فالطالب بيشوف السبورة بسرعة بدل ما يستنى كل حاجة.
+  // بند ٣٠٨: العناصر الخفيفة (خطوط ونصوص) بتيجي الأول، والملفات التقيلة
+  // (صور وتعليقات صوتية) بتتبعت في الدفعات اللي بعدها، فالسبورة تبان بسرعة.
+  const CHUNK = 150;
+  const isHeavy = (item) => typeof item.src === 'string' && item.src.length > 20000;
+  const light = room.strokes.filter((item) => !isHeavy(item));
+  const heavy = room.strokes.filter((item) => isHeavy(item));
+  const all = [...light, ...heavy];
+  const firstChunk = all.slice(0, CHUNK);
+  const restCount = Math.max(0, all.length - firstChunk.length);
+
   const base = {
     type: 'state',
     code: room.code,
-    strokes: room.strokes,
+    strokes: firstChunk,
+    strokesTotal: all.length,
+    strokesMore: restCount,
     pageIndex: room.pageIndex,
     pageCount: room.pages.length,
     grid: room.grid,
@@ -402,6 +460,11 @@ function sendState(ws, room) {
         correct: room.quiz.revealed ? room.quiz.correct : null
       } : null
     });
+  }
+
+  // لو فيه عناصر أكتر من أول دفعة، نبعتها ورا الحالة على طول
+  if (room.strokes.length > 150) {
+    sendStrokeChunks(ws, room, 150);
   }
 }
 
@@ -479,8 +542,20 @@ wss.on('connection', (ws) => {
     if (++ws.messageCount > 120) return;
 
     let msg;
-    try { msg = JSON.parse(raw.toString()); } catch { return; }
-    if (!msg || typeof msg.type !== 'string') return;
+    try { msg = JSON.parse(raw.toString()); } catch {
+      ws.badMessages = (ws.badMessages || 0) + 1;
+      return;
+    }
+
+    // تحقق مركزي قبل أي تنفيذ (بند ٣١٥)
+    const invalid = validateMessage(msg);
+    if (invalid) {
+      ws.badMessages = (ws.badMessages || 0) + 1;
+      if (ws.badMessages <= 5) {
+        logError('رسالة مرفوضة: ' + invalid, 'نوع: ' + String(msg && msg.type).slice(0, 30));
+      }
+      return;
+    }
 
     // ---- الدخول إلى غرفة ----
     if (msg.type === 'join') {
@@ -953,7 +1028,7 @@ wss.on('connection', (ws) => {
     }
 
     // ---- صفحات السبورة: المعلم يقلب بينها ----
-    if (msg.type === 'page-switch' && ws.role === 'teacher') {
+    if ((msg.type === 'page-switch' || msg.type === 'page-select') && ws.role === 'teacher') {
       const index = Number(msg.index);
       if (!Number.isInteger(index) || index < 0 || index >= room.pages.length) return;
       room.pageIndex = index;
@@ -1443,6 +1518,8 @@ wss.on('connection', (ws) => {
         points,
         endsAt: seconds ? Date.now() + seconds * 1000 : 0,
         startedAt: Date.now(),
+        // صفحة السبورة اللي كان عليها السؤال (بند ٤٣٥: نرجع لها وقت إعادة الشرح)
+        pageIndex: room.pageIndex,
         answerTimes: new Map(),
         // صورة مع السؤال (اختيارية) — بنتحقق إنها صورة وحجمها معقول
         image: typeof msg.image === 'string' && msg.image.startsWith('data:image/') && msg.image.length < 250000
@@ -1635,7 +1712,8 @@ wss.on('connection', (ws) => {
         correct: quiz.correct,
         counts: quiz.counts,
         classSize: room.students.size,
-        points: quiz.points || 2
+        points: quiz.points || 2,
+        pageIndex: quiz.pageIndex
       });
       send(ws, {
         type: 'quiz-counts',
