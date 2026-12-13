@@ -1102,7 +1102,17 @@ class Board {
 
   // صورة PNG من السبورة الحالية
   toPng() {
-    return this.canvas.toDataURL('image/png');
+    // الصورة المحفوظة تبقى السبورة بس: من غير مؤشرات الآخرين وأسماءهم ولا نقطة الليزر
+    const savedCursors = new Map(this.remoteCursors);
+    const savedLaser = this.laser;
+    this.remoteCursors.clear();
+    this.laser = null;
+    this.redraw();
+    const url = this.canvas.toDataURL('image/png');
+    this.remoteCursors = savedCursors;
+    this.laser = savedLaser;
+    this.redraw();
+    return url;
   }
 
   setColor(color) { this.color = color; if (this.tool === 'eraser') this.tool = 'pen'; }
