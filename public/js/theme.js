@@ -8,7 +8,8 @@
     document.body.classList.toggle('dark', isDark());
     const btn = document.getElementById('themeToggle');
     if (btn) {
-      btn.textContent = isDark() ? 'نهاري ☀️' : 'ليلي 🌙';
+      // من غير إيموجي: الرمز كان بيطلع مربع فاضي في بعض الخطوط
+      btn.textContent = isDark() ? 'نهاري' : 'ليلي';
       btn.setAttribute('aria-pressed', isDark() ? 'true' : 'false');
     }
   }

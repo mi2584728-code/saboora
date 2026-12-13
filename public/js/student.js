@@ -388,6 +388,8 @@ function showJoinProblem(title, text, canRetry) {
 
 // شاشة نهاية الحصة للطالب: نقطه وواجبه، ورسالة واضحة إن الحصة خلصت
 function showLessonOver(msg) {
+  // شاشة النهاية هي اللي بتاخد الشاشة، فبنشيل كارت الملخص لو كان ظاهر
+  showSummary([]);
   // بنسجّل ارتفاع الشريط العلوي عشان السكرول ما يخبّيش عنوان البطاقة تحته
   const topbar = document.querySelector('.topbar');
   if (topbar) document.documentElement.style.setProperty('--topbar-h', Math.round(topbar.getBoundingClientRect().height) + 'px');
@@ -395,8 +397,8 @@ function showLessonOver(msg) {
   if (!card) return;
   const stats = document.getElementById('lessonOverStats');
   if (stats) {
-    stats.textContent = 'نقطك في الحصة: ' + (msg.points || 0) +
-      (msg.answers ? ' — جاوبت ' + msg.answers + ' سؤال.' : '');
+    stats.textContent = 'نقطك في الحصة: ' + arNum(msg.points || 0) +
+      (msg.answers ? ' — جاوبت ' + arNum(msg.answers) + ' سؤال.' : '');
   }
   const hw = document.getElementById('lessonOverHomework');
   if (hw) {

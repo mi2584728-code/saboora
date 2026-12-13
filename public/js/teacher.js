@@ -446,7 +446,7 @@ function readQuizForm() {
     shuffle: Boolean(shuffleBox && shuffleBox.checked),
     // (463) وضع امتحان + (494) حد أقصى للإجابات
     exam: Boolean(document.getElementById('examToggle') && document.getElementById('examToggle').checked),
-    maxAnswers: Math.max(0, Number((document.getElementById('maxAnswers') || {}).value) || 0)
+    maxAnswers: Math.max(0, Number(toLatinDigits((document.getElementById('maxAnswers') || {}).value || '0').replace(/\D/g, '')) || 0)
   };
 }
 
@@ -1046,7 +1046,7 @@ document.getElementById('saveQuizTemplate').addEventListener('click', () => {
   const template = {
     kind: quizKind.value,
     seconds: document.getElementById('quizSeconds').value,
-    points: document.getElementById('quizPoints') ? document.getElementById('quizPoints').value : '2',
+    points: String(numberFieldValue('quizPoints', 2)),
     shuffle: document.getElementById('shuffleOptions').checked
   };
   localStorage.setItem('quizTemplate', JSON.stringify(template));
@@ -1059,7 +1059,7 @@ document.getElementById('loadQuizTemplate').addEventListener('click', () => {
   if (!template) return alert('مفيش قالب محفوظ.');
   quizKind.value = template.kind || 'mcq';
   document.getElementById('quizSeconds').value = template.seconds || '0';
-  if (document.getElementById('quizPoints')) document.getElementById('quizPoints').value = template.points || '2';
+  if (document.getElementById('quizPoints')) document.getElementById('quizPoints').value = toArabicDigits(String(template.points || '2'));
   document.getElementById('shuffleOptions').checked = Boolean(template.shuffle);
   showStatus('قالب الكويز اتحمّل.');
 });
@@ -1518,16 +1518,24 @@ function getLessonMinutes() {
   const n = Number(toLatinDigits(el ? el.value : '').replace(/\D/g, '')) || 60;
   return Math.max(5, Math.min(240, n));
 }
-// أول ما الصفحة تفتح: نعرض القيمة الحالية بأرقام عربية
-(function arabicMinutes() {
-  const el = document.getElementById('lessonMinutes');
+// أي خانة أرقام في الواجهة: بتتعرض عربي، وبتتقري لاتيني
+function arabicNumberField(id, fallback, maxLen) {
+  const el = document.getElementById(id);
   if (!el) return;
-  el.value = toArabicDigits(toLatinDigits(el.value).replace(/\D/g, '') || '60');
-  el.addEventListener('input', () => {
-    const digits = toLatinDigits(el.value).replace(/\D/g, '').slice(0, 3);
-    el.value = toArabicDigits(digits);
-  });
-})();
+  const clean = () => toLatinDigits(el.value).replace(/\D/g, '').slice(0, maxLen || 3);
+  el.value = toArabicDigits(clean() || fallback);
+  el.addEventListener('input', () => { el.value = toArabicDigits(clean()); });
+}
+function numberFieldValue(id, fallback) {
+  const el = document.getElementById(id);
+  const n = Number(toLatinDigits(el ? el.value : '').replace(/\D/g, ''));
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+arabicNumberField('lessonMinutes', '60', 3);
+arabicNumberField('taskMinutes', '5', 2);
+arabicNumberField('quizPoints', '2', 2);
+// حد الإجابات: صفر مسموح (معناه بدون حد) فبنقراه لوحده
+arabicNumberField('maxAnswers', '0', 3);
 
 let lessonEndServer = 0;    // وقت نهاية الحصة زي ما السيرفر شايفه (بيوصل مع الحالة)
 let lessonStartServer = 0;  // وقت بدايتها — منه بنعرف طول الحصة عشان التحذير يبقى نسبي
@@ -2032,7 +2040,7 @@ document.getElementById('retryWrong').addEventListener('click', () => {
 let taskTimerHandle = null;
 
 document.getElementById('startTask').addEventListener('click', () => {
-  const minutes = Number(document.getElementById('taskMinutes').value) || 5;
+  const minutes = numberFieldValue('taskMinutes', 5);
   const text = prompt('نص المهمة للطلاب؟', 'حل التمرين اللي على السبورة') || 'مهمة سريعة';
   send({ type: 'task-start', text, minutes });
 });

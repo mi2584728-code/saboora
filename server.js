@@ -1416,7 +1416,8 @@ wss.on('connection', (ws) => {
         const answered = history.reduce((sum, q) => sum + q.answered, 0);
         const correct = history.reduce((sum, q) => sum + q.correctCount, 0);
         const percent = answered ? Math.round((correct / answered) * 100) : 0;
-        points.push('اتسأل ' + history.length + ' سؤال، ونسبة الإجابات الصح ' + percent + '٪.');
+        const ar = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+        points.push('اتسأل ' + ar(history.length) + ' سؤال، ونسبة الإجابات الصح ' + ar(percent) + '٪.');
         // أصعب سؤال: أقل نسبة إجابات صح
         let hardest = null;
         for (const q of history) {

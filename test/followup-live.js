@@ -40,7 +40,7 @@ const cardText = (p) => p.evaluate(() => { const c = document.getElementById('qu
 
   // بنك فيه سؤال متابعة
   await t.evaluate(() => localStorage.setItem('quizBank', JSON.stringify([
-    { kind: 'mcq', text: 'سؤال البنك للمتابعة', options: ['١', '٢', '٣', '٤'], correct: 0 }
+    { kind: 'mcq', text: 'ما ناتج ٩ × ٦؟', options: ['٤٥', '٥٤', '٦٣', '٧٢'], correct: 1 }
   ])));
 
   // سؤال أول
@@ -80,8 +80,8 @@ const cardText = (p) => p.evaluate(() => { const c = document.getElementById('qu
   await sleep(2200);
   const badCard = await cardText(bad);
   const goodCard = await cardText(good);
-  log('الغلطان أخد سؤال المتابعة', clicked && /سؤال البنك للمتابعة/.test(badCard), badCard || 'مفيش سؤال');
-  log('اللي جاوب صح ماخدش سؤال', !/سؤال البنك للمتابعة/.test(goodCard), goodCard || 'مفيش سؤال عنده');
+  log('الغلطان أخد سؤال المتابعة', clicked && /٩ × ٦/.test(badCard) && /٥٤/.test(badCard), badCard || 'مفيش سؤال');
+  log('اللي جاوب صح ماخدش سؤال', !/٩ × ٦/.test(goodCard), goodCard || 'مفيش سؤال عنده');
   await bad.screenshot({ path: OUT + '/69-followup-student.png' }).catch(() => {});
 
   const fails = results.filter((r) => !r.ok).length;
