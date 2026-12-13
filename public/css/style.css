@@ -741,6 +741,12 @@ body.weak-net .weak-hint { display: block; }
   border-top: 1px solid rgba(148, 163, 184, 0.3);
 }
 .big-action-bar[hidden] { display: none; }
+
+/* شريط الإجراءات السفلي ثابت في آخر الشاشة، فلازم مساحة تحته عشان آخر صف
+   في السبورة (رموز الرياضة مثلًا) يقدر يتنزّل فوقه ويتشاف */
+@media (max-width: 430px) {
+  #boardPanel { padding-bottom: 92px; }
+}
 .big-action {
   flex: 1 1 0;
   min-height: 52px;
@@ -911,6 +917,57 @@ body.sheet-open { overflow: hidden; }
 html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px); }
 .lesson-head .signals-bar { position: static; top: auto; margin-bottom: 0; }
 
+/* صف التبويبات + مؤشر المتصلين: الصف كله ثابت فوق */
+.tabs-row {
+  position: sticky;
+  top: var(--topbar-h, 62px);
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg);
+  box-shadow: 0 8px 14px -10px rgba(15, 23, 42, .55);
+}
+.tabs-row .tabs { flex: 1; margin-bottom: 0; }
+
+/* مؤشر المتصلين: عدد + قائمة أسماء تنزل تحته */
+.online-row { margin: 0 0 8px; }
+.online-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.online-chip strong { font-size: 15px; }
+.online-chip[aria-expanded="true"] { border-color: var(--brand); color: var(--brand); }
+.online-list {
+  margin-top: 6px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 8px 10px;
+  max-height: 190px;
+  overflow: auto;
+  font-size: 13px;
+}
+.online-list .who {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed #e2e8f0;
+}
+.online-list .who:last-child { border-bottom: none; }
+.online-list .who .state { color: #64748b; font-size: 12px; }
+
 /* شريط إجراءات الحصة عند المعلم: جوه الرأس الثابت فبيبان في أي تبويب.
    شبكة ٤ في سطر على الشاشة الكبيرة و٢×٢ على الموبايل، عشان مايفضلش زرار لوحده. */
 .quick-bar {
@@ -950,13 +1007,7 @@ html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px
 /* الرأس الثابت بقى التبويبات بس، وشريط الإجراءات والمؤقت في مسار الصفحة
    عشان مايغطوش الكروت اللي تحتهم */
 .lesson-head { position: static; box-shadow: none; }
-.lesson-head .tabs {
-  position: sticky;
-  top: var(--topbar-h, 62px);
-  z-index: 19;
-  background: var(--bg);
-  box-shadow: 0 8px 14px -10px rgba(15, 23, 42, .55);
-}
+.lesson-head .tabs { margin-bottom: 8px; }
 
 /* مؤقت الحصة عند المعلم: ثابت تحت الشريط العلوي وبيبان في كل التبويبات */
 .teacher-clock {

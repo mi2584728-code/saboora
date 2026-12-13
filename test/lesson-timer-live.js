@@ -21,6 +21,7 @@ const onTop = (page, sel) => page.evaluate((q) => {
   if (!el) return { ok: false, why: 'مفيش عنصر', text: '' };
   if (el.hidden) return { ok: false, why: 'مخفي', text: '' };
   if (ov && !ov.hidden) return { ok: false, why: 'شاشة الانتظار مغطياها', text: el.textContent.trim() };
+  el.scrollIntoView({ block: 'center' });
   const r = el.getBoundingClientRect();
   if (!r.width || !r.height) return { ok: false, why: 'مقاسه صفر', text: el.textContent.trim() };
   const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);

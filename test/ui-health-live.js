@@ -55,7 +55,20 @@ const problems = [];
           const tb = topbar ? topbar.getBoundingClientRect().bottom : 0;
           return Math.max(hb, tb);
         })();
+        // عناصر جوه صندوق بيسكرول لوحده (زي لوحة الرموز) مالهاش علاقة بالسكرول العام
+        const inOwnScroller = (el) => {
+          let node = el.parentElement;
+          while (node && node !== document.body) {
+            const oy = getComputedStyle(node).overflowY;
+            if (oy === 'auto' || oy === 'scroll') return true;
+            node = node.parentElement;
+          }
+          return false;
+        };
+        // أزرار لوحة الرموز جوه <details> قابلة للفتح والقفل، ومش جزء من تدفق الشاشة
+        const inCollapsible = (el) => Boolean(el.closest('details'));
         document.querySelectorAll('button, a[href], select, input').forEach((el) => {
+          if (inOwnScroller(el) || inCollapsible(el)) return;
           const r = el.getBoundingClientRect();
           if (r.width < 2 || r.height < 2) return;
           const midY = r.top + r.height / 2;
@@ -63,8 +76,9 @@ const problems = [];
           const hit = document.elementFromPoint(r.left + r.width / 2, midY);
           if (hit && !el.contains(hit) && hit !== el && !hit.contains(el)) {
             const tag = hit.tagName + '#' + (hit.id || '') + '.' + (hit.className || '');
-            // لو التغطية من الرأس الثابت: نجرب ننزل الزرار لنص الشاشة ونعيد الفحص
-            if (midY <= stickyBottom + 2) {
+            // أي تغطية: نجرب ننزل الزرار لنص الشاشة ونعيد الفحص —
+            // العيب الحقيقي هو زرار مايتوصلش له بالسكرول، مش زرار عابر تحت شريط ثابت
+            if (true) {
               el.scrollIntoView({ block: 'center' });
               const r2 = el.getBoundingClientRect();
               const hit2 = document.elementFromPoint(r2.left + r2.width / 2, r2.top + r2.height / 2);

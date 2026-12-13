@@ -2738,6 +2738,7 @@ function renderAttendance() {
   const online = students.filter((s) => s.connected).length;
   const onlineLine = document.getElementById('onlineLine');
   if (onlineLine) onlineLine.textContent = 'المتصلون الآن: ' + online;
+  renderOnlineChip();
   renderRaised();
   renderSignals();
   renderHomeworkWho();
@@ -2977,6 +2978,49 @@ function renderSignals() {
       '<button class="signal-act" data-mute="' + c.id + '" title="اكتم صوت الطالب">كتم</button>' +
     '</span>').join('');
 }
+
+// ---------- مين متصل دلوقتي (بيبان في أي تبويب) ----------
+function renderOnlineChip() {
+  const chip = document.getElementById('onlineChip');
+  const count = document.getElementById('onlineCount');
+  const list = document.getElementById('onlineList');
+  if (!chip || !count || !list) return;
+  const online = students.filter((s) => s.connected);
+  count.textContent = String(online.length).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  if (list.hidden) return;
+  if (!online.length) {
+    list.innerHTML = '<p class="small" style="margin:0">مفيش حد متصل دلوقتي.</p>';
+    return;
+  }
+  // بنبني بـ textContent عشان أسماء الطلاب ما تتنفذش كـ HTML
+  list.innerHTML = '';
+  online.forEach((student) => {
+    const row = document.createElement('div');
+    row.className = 'who';
+    const name = document.createElement('span');
+    name.textContent = student.name + (student.muted ? ' (مكتوم)' : '');
+    const state = document.createElement('span');
+    state.className = 'state';
+    const marks = [];
+    if (student.handUp) marks.push('✋ رافع إيده');
+    if (student.signals && student.signals.confused) marks.push('مش فاهم');
+    if (student.signals && student.signals.slow) marks.push('بطّل الشرح');
+    if (!marks.length) marks.push(student.answers ? 'شارك' : 'متصل');
+    state.textContent = marks.join(' · ');
+    row.appendChild(name);
+    row.appendChild(state);
+    list.appendChild(row);
+  });
+}
+
+document.getElementById('onlineChip').addEventListener('click', () => {
+  const chip = document.getElementById('onlineChip');
+  const list = document.getElementById('onlineList');
+  const open = list.hidden;
+  list.hidden = !open;
+  chip.setAttribute('aria-expanded', String(open));
+  if (open) renderOnlineChip();
+});
 
 // مين خلّص الواجب ومين لأ
 function renderHomeworkWho() {
