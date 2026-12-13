@@ -15,6 +15,19 @@ async function clickReal(page, sel) {
   await page.mouse.click(box.x, box.y);
   return true;
 }
+const onTop = (page, sel) => page.evaluate((q) => {
+  const el = document.querySelector(q);
+  const ov = document.getElementById('waitingOverlay');
+  if (!el) return { ok: false, why: 'مفيش عنصر', text: '' };
+  if (el.hidden) return { ok: false, why: 'مخفي', text: '' };
+  if (ov && !ov.hidden) return { ok: false, why: 'شاشة الانتظار مغطياها', text: el.textContent.trim() };
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return { ok: false, why: 'مقاسه صفر', text: el.textContent.trim() };
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  const hitOk = hit ? (el === hit || el.contains(hit)) : false;
+  return { ok: hitOk && r.top >= 0 && r.top < innerHeight, why: hitOk ? '' : 'مغطّى بـ ' + (hit ? hit.tagName + '#' + (hit.id || hit.className) : 'فراغ'), text: el.textContent.trim() };
+}, sel);
+
 const chipState = (page) => page.evaluate(() => {
   const c = document.getElementById('lessonLeftChip');
   if (!c) return { ok: false, text: '', why: 'مفيش شريط' };
@@ -55,6 +68,9 @@ const toSeconds = (text) => { const m = text.match(/(\d+):(\d\d)/); return m ? N
   await sleep(2500);
   const tClock = await t.evaluate(() => { const c = document.getElementById('lessonClock'); return c ? { hidden: c.hidden, text: c.textContent.trim() } : null; });
   log('المعلم شغّل المؤقت', started && Boolean(tClock) && !tClock.hidden, tClock ? tClock.text : 'مفيش عنصر');
+  const tSeen = await onTop(t, '#lessonClock');
+  log('ساعة المعلم ظاهرة على الشاشة', tSeen.ok, (tSeen.ok ? '' : tSeen.why + ' — ') + tSeen.text);
+  await t.screenshot({ path: OUT + '/50-lesson-timer-teacher.png' }).catch(() => {});
 
   const c1 = await chipState(s1);
   const sec1 = toSeconds(c1.text);
@@ -75,14 +91,13 @@ const toSeconds = (text) => { const m = text.match(/(\d+):(\d\d)/); return m ? N
   await t.reload({ waitUntil: 'networkidle2', timeout: 90000 });
   await t.waitForFunction(() => { const o = document.getElementById('waitingOverlay'); return !o || o.hidden; }, { timeout: 45000 }).catch(() => {});
   // نستنى المؤقت يظهر على الشاشة فعلاً قبل ما نصوّر (الصورة لازم توري اللي بنقوله)
-  let tClock2 = null;
+  let tSeen2 = { ok: false, why: 'لسه', text: '' };
   for (let i = 0; i < 30; i += 1) {
     await sleep(1000);
-    tClock2 = await t.evaluate(() => { const c = document.getElementById('lessonClock'); if (!c || c.hidden) return { hidden: true, text: '' }; const r = c.getBoundingClientRect(); return { hidden: false, text: c.textContent.trim(), onScreen: r.top >= 0 && r.top < innerHeight && r.width > 0 }; }).catch(() => null);
-    if (tClock2 && !tClock2.hidden && tClock2.onScreen) break;
+    tSeen2 = await onTop(t, '#lessonClock').catch(() => ({ ok: false, why: 'خطأ قراءة', text: '' }));
+    if (tSeen2.ok) break;
   }
-  log('المؤقت فضل بعد ريفريش المعلم', Boolean(tClock2) && !tClock2.hidden && toSeconds(tClock2.text) > 0, tClock2 ? (tClock2.hidden ? 'مخفي' : tClock2.text) : 'مفيش عنصر');
-  await t.screenshot({ path: OUT + '/50-lesson-timer-teacher.png' }).catch(() => {});
+  log('المؤقت فضل بعد ريفريش المعلم', tSeen2.ok && toSeconds(tSeen2.text) > 0, (tSeen2.ok ? '' : tSeen2.why + ' — ') + tSeen2.text);
 
   // الشريط العلوي للطالب: مفيش زحمة ولا خروج عن الشاشة، والوقت هو الأوضح
   const layout = await s1.evaluate(() => {

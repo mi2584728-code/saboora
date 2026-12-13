@@ -839,6 +839,21 @@ body.sheet-open { overflow: hidden; }
 .signals-bar .signal-chip.slow { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
 .signals-bar .signal-chip:active { transform: scale(.97); }
 
+/* مؤقت الحصة عند المعلم: ثابت تحت الشريط العلوي وبيبان في كل التبويبات */
+.teacher-clock {
+  position: sticky;
+  top: calc(var(--topbar-h, 62px) + 4px);
+  z-index: 18;
+  margin: 0 0 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.teacher-clock.urgent {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #7f1d1d;
+}
+
 /* شريط مهمة المعلم: ثابت تحت الشريط العلوي وبيبان في كل التبويبات */
 .task-bar {
   position: sticky;

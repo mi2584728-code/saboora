@@ -1484,14 +1484,14 @@ function renderLessonClock() {
   const left = end - Date.now();
   box.hidden = false;
   if (left <= 0) {
-    box.className = 'notice error';
+    box.classList.add('urgent');
     box.textContent = 'خلصت الحصة. اقفل الغرفة أو ابدأ حصة جديدة.';
     if (lessonTimerId) { clearInterval(lessonTimerId); lessonTimerId = null; }
     return;
   }
   const mins = Math.floor(left / 60000);
   const secs = Math.floor((left % 60000) / 1000);
-  box.className = left <= 5 * 60000 ? 'notice error' : 'notice info';
+  box.classList.toggle('urgent', left <= 5 * 60000);
   box.textContent = 'باقي في الحصة ' + mins + ':' + String(secs).padStart(2, '0');
 
   // تنبيه قبل النهاية بـ٥ دقايق (مرة واحدة)
