@@ -130,3 +130,18 @@ npm start
 - `docs/security.md` — المكتبات المستخدمة ومراجعة الأمان.
 - `docs/render-free.md` — إيه اللي بيحصل على الخطة المجانية وإزاي تتعامل مع نوم السيرفر.
 - `CHANGELOG.md` — كل إصدار وإيه اللي اتغير فيه.
+
+
+## التوثيق
+- `docs/pitch-3min.md` — سكربت عرض ٣ دقايق.
+- `docs/demo-steps.md` — خطوات العرض اللي تتطبع.
+- `docs/websocket-one-pager.md` — كل رسائل WebSocket على ورقة.
+- `docs/requirements-map.md` — كل متطلب وفين اتنفذ وإزاي اتأكد.
+- `docs/why-in-memory.md` — ليه الغرف في الذاكرة وإمتى نضيف قاعدة بيانات.
+- `docs/faq.md` — أسئلة متوقعة وإجاباتها.
+- `docs/bugs-and-fixes.md` — أخطاء حقيقية وحلولها.
+- `docs/compare-kahoot-jamboard.md` — مقارنة في صفحة.
+- `docs/offline-mode.md` — التشغيل المحلي بدون نت.
+- `docs/handover-guide.md` — دليل التسليم.
+- `docs/project-report.html` — تقرير المشروع (٦ صفحات، جاهز للطباعة/PDF).
+- `docs/security.md` و`docs/render-free.md` — الأمان والنشر.
