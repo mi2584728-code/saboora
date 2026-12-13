@@ -1248,31 +1248,54 @@ document.getElementById('bankFile').addEventListener('change', async (event) => 
 });
 }
 
+// بنك الأسئلة: كل سؤال ممكن يكون ليه مادة ودرس، ونقدر نسحب منه عشوائي
+function bankFiltered() {
+  const term = (document.getElementById('bankSearch').value || '').trim();
+  const subject = document.getElementById('bankSubjectFilter').value || '';
+  return readBank()
+    .map((q, index) => ({ q, index }))
+    .filter(({ q }) => !subject || (q.subject || '') === subject)
+    .filter(({ q }) => !term || String(q.text).includes(term) || String(q.lesson || '').includes(term));
+}
+
 function renderBank() {
   const list = readBank();
   const box = document.getElementById('bankBox');
   const holder = document.getElementById('bankList');
+  const filter = document.getElementById('bankSubjectFilter');
   if (!holder) return;
+
+  // قائمة المواد في الفلتر
+  if (filter) {
+    const current = filter.value;
+    const subjects = [...new Set(list.map((q) => q.subject).filter(Boolean))];
+    filter.innerHTML = '<option value="">كل المواد</option>' +
+      subjects.map((name) => '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + '</option>').join('');
+    filter.value = subjects.includes(current) ? current : '';
+  }
+
   if (list.length === 0) { box.hidden = true; return; }
   box.hidden = false;
   holder.innerHTML = '';
-  const term = (document.getElementById('bankSearch')?.value || '').trim();
-  list.forEach((q, index) => {
-    if (term && !q.text.includes(term)) return;
+
+  const rows = bankFiltered();
+  if (!rows.length) {
+    holder.innerHTML = '<p class="small">مفيش سؤال في التصنيف ده.</p>';
+    return;
+  }
+
+  rows.forEach(({ q, index }) => {
     const row = document.createElement('div');
     row.className = 'attendee';
     const label = document.createElement('span');
-    label.textContent = (index + 1) + '. ' + q.text;
+    const tag = [q.subject, q.lesson].filter(Boolean).join(' · ');
+    label.innerHTML = (index + 1) + '. ' + escapeHtml(q.text) +
+      (tag ? '<br><span class="small">' + escapeHtml(tag) + '</span>' : '');
     const actions = document.createElement('span');
     const load = document.createElement('button');
     load.className = 'tool-btn';
     load.textContent = 'تحميل';
-    load.addEventListener('click', () => {
-      qText.value = q.text;
-      [...document.querySelectorAll('.opt')].forEach((input, i) => { input.value = q.options[i] || ''; });
-      correctIndex.value = String(q.correct || 0);
-      showStatus('تم تحميل السؤال من البنك.');
-    });
+    load.addEventListener('click', () => loadBankQuestion(q));
     const del = document.createElement('button');
     del.className = 'tool-btn';
     del.textContent = 'حذف';
@@ -1290,12 +1313,53 @@ function renderBank() {
   });
 }
 
+// بنحمّل سؤال من البنك في الفورم (بنوعه لو محفوظ)
+function loadBankQuestion(q) {
+  const kind = q.kind || 'mcq';
+  quizKind.value = kind;
+  quizKind.dispatchEvent(new Event('change'));
+  qText.value = q.text || '';
+  const opts = [...document.querySelectorAll('.opt')];
+  opts.forEach((input, i) => { input.value = (q.options || [])[i] || ''; });
+  if (kind === 'short' || kind === 'blank') {
+    document.getElementById('shortAnswer').value = (q.options || [])[0] || '';
+  } else {
+    correctIndex.value = String(q.correct || 0);
+  }
+  if (q.subject) document.getElementById('bankSubject').value = q.subject;
+  if (q.lesson) document.getElementById('bankLesson').value = q.lesson;
+  showStatus('تم تحميل السؤال من البنك.');
+}
+
+// سؤال عشوائي من التصنيف اللي مختاره
+document.getElementById('randomBank').addEventListener('click', () => {
+  const rows = bankFiltered();
+  if (!rows.length) return alert('مفيش أسئلة في التصنيف ده.');
+  const pick = rows[Math.floor(Math.random() * rows.length)];
+  loadBankQuestion(pick.q);
+  showStatus('سؤال عشوائي من التصنيف.');
+});
+
+document.getElementById('bankSubjectFilter').addEventListener('change', renderBank);
+
 document.getElementById('saveToBank').addEventListener('click', () => {
   const text = qText.value.trim();
+  const kind = quizKind.value;
   const options = [...document.querySelectorAll('.opt')].map((i) => i.value.trim()).filter(Boolean);
-  if (!text || options.length < 2) return alert('اكتب السؤال وخيارين على الأقل قبل الحفظ.');
+  const shortValue = document.getElementById('shortAnswer').value.trim();
+  const isShort = kind === 'short' || kind === 'blank';
+  if (!text || (!isShort && options.length < 2) || (isShort && !shortValue)) {
+    return alert('كمّل السؤال الأول (نص + خيارات أو إجابة).');
+  }
   const list = readBank();
-  list.push({ text, options, correct: Number(correctIndex.value) });
+  list.push({
+    text,
+    kind,
+    options: isShort ? [shortValue] : options,
+    correct: isShort ? 0 : Number(correctIndex.value),
+    subject: document.getElementById('bankSubject').value.trim().slice(0, 30),
+    lesson: document.getElementById('bankLesson').value.trim().slice(0, 40)
+  });
   writeBank(list);
   showStatus('تم حفظ السؤال في البنك.');
 });

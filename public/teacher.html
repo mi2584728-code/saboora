@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.16.1">
+  <meta name="app-version" content="1.17.0">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.16.1">
+  <link rel="stylesheet" href="/css/style.css?v=1.17.0">
 </head>
 <body>
 
@@ -262,9 +262,20 @@
 
         <div id="tempLinkBox" class="notice info" style="margin-top:10px" hidden></div>
 
+        <div class="btn-row" style="margin-top:10px">
+          <input type="text" id="bankSubject" placeholder="المادة (مثال: نحو)" style="flex:1;min-width:120px">
+          <input type="text" id="bankLesson" placeholder="الدرس (مثال: المبتدأ والخبر)" style="flex:1;min-width:140px">
+        </div>
+
         <div id="bankBox" style="margin-top:14px" hidden>
           <label>بنك الأسئلة</label>
           <input type="text" id="bankSearch" placeholder="ابحث في البنك…" style="margin-bottom:8px">
+          <div class="btn-row" style="margin-bottom:8px">
+            <select id="bankSubjectFilter" style="flex:1;min-width:140px">
+              <option value="">كل المواد</option>
+            </select>
+            <button class="btn ghost" id="randomBank" style="width:auto">سؤال عشوائي من التصنيف</button>
+          </div>
           <div id="bankList"></div>
         </div>
       </div>
@@ -392,7 +403,7 @@
 
   <script src="/js/theme.js"></script>
   <script src="/js/i18n.js?v=1.9.2"></script>
-  <script src="/js/board.js?v=1.16.1"></script>
-  <script src="/js/teacher.js?v=1.16.1"></script>
+  <script src="/js/board.js?v=1.17.0"></script>
+  <script src="/js/teacher.js?v=1.17.0"></script>
 </body>
 </html>
