@@ -29,7 +29,12 @@ const check = (l, ok, extra) => console.log((ok ? 'PASS ' : 'FAIL ') + l + (extr
     teacherPage.waitForNavigation({ waitUntil: 'networkidle2' }),
     teacherPage.evaluate(() => document.getElementById('roleTeacher').click())
   ]);
-  await sleep(1800);
+  // نستنى لحد ما السبورة توصل (السيرفر المجاني بيعمل إقلاع بارد أحيانًا)
+  for (let i = 0; i < 12; i++) {
+    const items = await teacherPage.evaluate(() => (window.board ? board.items.length : 0));
+    if (items >= 2) break;
+    await sleep(700);
+  }
   const teacherView = await teacherPage.evaluate(() => ({
     url: location.pathname + location.search,
     hasBoard: Boolean(document.getElementById('board')),

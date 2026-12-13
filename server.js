@@ -412,6 +412,52 @@ const APP_VERSION = (() => {
 })();
 const STARTED_AT = new Date().toISOString();
 
+// غرفة الديمو: بتتعمل مرة واحدة وبتبقى جاهزة على طول (أزرار الأدوار في الصفحة الرئيسية)
+function ensureDemoRoom() {
+  let room = rooms.get('DEMO1');
+  if (!room) {
+      room = createRoom('DEMO1');
+      room.title = 'غرفة ديمو — سبورة';
+      room.notes = 'غرفة تجريبية: بياناتها وهمية ومش بتوصل لأي بيانات حقيقية.';
+      room.homework = 'جرّب: ارسم حاجة على السبورة، وبعدها ابعت سؤال للطالب الديمو.';
+      room.strokes.push({
+        id: 'demo-text',
+        kind: 'text',
+        x: 0.08,
+        y: 0.12,
+        text: 'أهلًا في غرفة الديمو 👋',
+        color: '#1d4ed8',
+        size: 0.06,
+        author: 'teacher'
+      });
+      room.strokes.push({
+        id: 'demo-stroke',
+        kind: 'stroke',
+        tool: 'pen',
+        color: '#16a34a',
+        width: 0.004,
+        points: [[0.1, 0.3], [0.25, 0.35], [0.4, 0.3], [0.55, 0.36]],
+        author: 'teacher'
+      });
+      room.tasks = [
+        { id: 'task0', text: 'شرح الفكرة الأولى', done: true },
+        { id: 'task1', text: 'سؤال سريع على الفصل', done: false }
+      ];
+      room.announcement = 'دي غرفة ديمو: جرّب فيها براحتك.';
+  }
+  return room;
+}
+
+// مسار غرفة الديمو: بيرجّع روابط الأدوار التلاتة
+function demoRoomResponse(room) {
+  return {
+    code: room.code,
+    teacherUrl: '/teacher.html?code=' + room.code,
+    studentUrl: '/student.html?code=' + room.code + '&name=' + encodeURIComponent('طالب ديمو'),
+    listenerUrl: '/student.html?code=' + room.code + '&name=' + encodeURIComponent('مستمع ديمو') + '&role=listener'
+  };
+}
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
 
@@ -597,6 +643,11 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  // غرفة الديمو (أزرار الأدوار في الصفحة الرئيسية)
+  if (req.method === 'POST' && url.pathname === '/api/demo-room') {
+    return sendJson(res, 200, demoRoomResponse(ensureDemoRoom()));
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/rooms') {
     // حد أقصى لعدد الغرف المتزامنة (حماية الذاكرة على الخطة المجانية)
     if (rooms.size >= 200) return sendJson(res, 503, { error: 'too_many_rooms' });
@@ -623,49 +674,6 @@ const server = http.createServer((req, res) => {
         saveCentres();
       }
       return sendJson(res, 200, { code: room.code });
-    });
-  }
-
-  // غرفة ديمو جاهزة (أزرار الأدوار في الصفحة الرئيسية):
-  // غرفة واحدة ثابتة في الذاكرة، فيها سبورة وواجب ومهام، عشان اللي يدوس «معلم» أو «طالب»
-  // يلاقي شاشة فيها حياة على طول. بياناتها وهمية ومابتلمسش أي غرفة حقيقية.
-  if (req.method === 'POST' && url.pathname === '/api/demo-room') {
-    let room = rooms.get('DEMO1');
-    if (!room) {
-      room = createRoom('DEMO1');
-      room.title = 'غرفة ديمو — سبورة';
-      room.notes = 'غرفة تجريبية: بياناتها وهمية ومش بتوصل لأي بيانات حقيقية.';
-      room.homework = 'جرّب: ارسم حاجة على السبورة، وبعدها ابعت سؤال للطالب الديمو.';
-      room.strokes.push({
-        id: 'demo-text',
-        kind: 'text',
-        x: 0.08,
-        y: 0.12,
-        text: 'أهلًا في غرفة الديمو 👋',
-        color: '#1d4ed8',
-        size: 0.06,
-        author: 'teacher'
-      });
-      room.strokes.push({
-        id: 'demo-stroke',
-        kind: 'stroke',
-        tool: 'pen',
-        color: '#16a34a',
-        width: 0.004,
-        points: [[0.1, 0.3], [0.25, 0.35], [0.4, 0.3], [0.55, 0.36]],
-        author: 'teacher'
-      });
-      room.tasks = [
-        { id: 'task0', text: 'شرح الفكرة الأولى', done: true },
-        { id: 'task1', text: 'سؤال سريع على الفصل', done: false }
-      ];
-      room.announcement = 'دي غرفة ديمو: جرّب فيها براحتك.';
-    }
-    return sendJson(res, 200, {
-      code: room.code,
-      teacherUrl: '/teacher.html?code=' + room.code,
-      studentUrl: '/student.html?code=' + room.code + '&name=' + encodeURIComponent('طالب ديمو'),
-      listenerUrl: '/student.html?code=' + room.code + '&name=' + encodeURIComponent('مستمع ديمو') + '&role=listener'
     });
   }
 
@@ -2288,6 +2296,8 @@ process.on('unhandledRejection', (reason) => {
 
 // نرجّع المراكز المحفوظة (لو فيه ملف) قبل ما نبدأ نستقبل طلبات
 loadCentres();
+// غرفة الديمو جاهزة من أول ما الخدمة تقوم، فزرار «معلم/طالب/مستمع» بيدخل على طول
+ensureDemoRoom();
 
 server.listen(PORT, () => {
   console.log('سبورة تعمل على المنفذ ' + PORT);
