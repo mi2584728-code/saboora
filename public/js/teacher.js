@@ -464,6 +464,7 @@ function sendQuiz(config, only, skipCountdown) {
   }
   lastQuizConfig = config;
   lastDetail = [];
+  updateQuizChip(0);
   send({
     type: 'quiz-start',
     kind: config.kind,
@@ -3037,6 +3038,22 @@ function renderSignals() {
     '</span>').join('');
 }
 
+// عدّاد إجابات السؤال الحالي: المعلم بيشوفه من أي تبويب بضغطة واحدة
+function updateQuizChip(answered, total) {
+  const chip = document.getElementById('quizChip');
+  const done = document.getElementById('quizChipDone');
+  const all = document.getElementById('quizChipAll');
+  if (!chip || !done || !all) return;
+  if (total == null) total = students.filter((s) => s.connected).length;
+  done.textContent = arDigits(Math.max(0, Number(answered) || 0));
+  all.textContent = arDigits(Math.max(0, Number(total) || 0));
+  chip.hidden = false;
+}
+function hideQuizChip() {
+  const chip = document.getElementById('quizChip');
+  if (chip) chip.hidden = true;
+}
+
 // ---------- مين متصل دلوقتي (بيبان في أي تبويب) ----------
 // الطالب اللي متصل بس ماعملش حاجة من مدة: هو اللي المعلم محتاج يعرفه
 const QUIET_MS = 5 * 60 * 1000;
@@ -3111,6 +3128,12 @@ function renderOnlineChip() {
 
 // كل ١٥ ثانية: عشان «ساكت من كام دقيقة» والشيب الكهرماني يظهروا من غير ما المعلم يعمل حاجة
 setInterval(renderOnlineChip, 15000);
+
+const quizChipEl = document.getElementById('quizChip');
+if (quizChipEl) quizChipEl.addEventListener('click', () => {
+  const tab = document.querySelector('.tab[data-panel="quizPanel"]');
+  if (tab) tab.click();
+});
 
 document.getElementById('onlineChip').addEventListener('click', () => {
   const chip = document.getElementById('onlineChip');
@@ -3885,6 +3908,7 @@ function connect() {
         break;
 
       case 'quiz-counts':
+        updateQuizChip(msg.answered, students.filter((s) => s.connected).length);
         renderWaiting(msg.waiting);
         renderResults(msg.counts, msg.answered, false, null);
         if (msg.teamRound) renderTeamScores(msg.teamRound);
@@ -3932,6 +3956,7 @@ function connect() {
         break;
 
       case 'quiz-end':
+        hideQuizChip();
         resetQuizUI();
         break;
 

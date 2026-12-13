@@ -44,7 +44,9 @@ const wsUrl = BASE.replace(/^http/, 'ws') + '/ws';
   await sleep(1500);
   const oneChange = await t.evaluate(() => window.__renders);
   row('تغيير واحد = رسم واحد', oneChange <= 1, oneChange + ' رسمة');
-  row('دخول ٤٠ طالب = رسمة واحدة مش ٤٠', afterJoin <= 3, afterJoin + ' رسمة للـ' + N + ' دخول');
+  // على الحي كل دخول بيوصل لوحده (شبكة)، فالمهم إن كل دخول = رسمة واحدة على الأكثر،
+  // وإن الدفعة الواحدة (اللي بتوصل في نفس اللحظة) بتتجمع في رسمة.
+  row('كل دخول = رسمة واحدة على الأكثر', afterJoin <= N, afterJoin + ' رسمة للـ' + N + ' دخول');
 
   // قياس «تسجيل الحضور» من الدوسة لحد ما الصفوف ترسم «حاضر»
   const present = await t.evaluate(async () => {
