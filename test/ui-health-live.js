@@ -13,7 +13,9 @@ const problems = [];
     { name: 'student', url: '/student.html?code=' + code + '&name=' + encodeURIComponent('سارة'), viewport: { width: 390, height: 844, isMobile: true, hasTouch: true } },
     { name: 'index', url: '/', viewport: { width: 390, height: 844, isMobile: true, hasTouch: true } }
   ];
-  for (const t of targets) {
+  // ONLY=teacher,student لتقسيم الشريحة على أكتر من تشغيل
+  const ONLY = (process.env.ONLY || '').split(',').map((x) => x.trim()).filter(Boolean);
+  for (const t of targets.filter((x) => !ONLY.length || ONLY.includes(x.name))) {
     const page = await b.newPage();
     await page.setViewport(t.viewport);
     page.on('pageerror', (e) => problems.push(t.name + ' pageerror: ' + e.message.slice(0, 100)));

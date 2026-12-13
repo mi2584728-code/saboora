@@ -2980,12 +2980,27 @@ function renderSignals() {
 }
 
 // ---------- مين متصل دلوقتي (بيبان في أي تبويب) ----------
+// الطالب اللي متصل بس ماعملش حاجة من مدة: هو اللي المعلم محتاج يعرفه
+const QUIET_MS = 5 * 60 * 1000;
+const quietLimit = () => Number(window.QUIET_MS_OVERRIDE) || QUIET_MS;
+const quietMinutes = (student) => {
+  const last = Number(student.lastActive || student.joinedAt || 0);
+  if (!last) return 0;
+  return Math.max(1, Math.floor((Date.now() - last) / 60000));
+};
+const isQuiet = (student) => student.connected && !student.handUp && (Date.now() - Number(student.lastActive || student.joinedAt || 0)) > quietLimit();
+
 function renderOnlineChip() {
   const chip = document.getElementById('onlineChip');
   const count = document.getElementById('onlineCount');
   const list = document.getElementById('onlineList');
   if (!chip || !count || !list) return;
   const online = students.filter((s) => s.connected);
+  const quiet = online.filter(isQuiet);
+  chip.classList.toggle('has-quiet', quiet.length > 0);
+  chip.title = quiet.length
+    ? 'فيه ' + String(quiet.length).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]) + ' طالب متصل وساكت — اضغط تشوف الأسماء'
+    : 'اعرض أسماء المتصلين دلوقتي';
   const ar = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
   // الكلمة تتبع العدد: واحد / متصلين (٢-١٠) / متصلاً (١١+)
   const word = document.getElementById('onlineWord');
@@ -3003,7 +3018,9 @@ function renderOnlineChip() {
   }
   // بنبني بـ textContent عشان أسماء الطلاب ما تتنفذش كـ HTML
   list.innerHTML = '';
-  online.forEach((student) => {
+  // الساكتين الأول: دول اللي محتاجين نظرة
+  const ordered = [...online].sort((a, b) => Number(isQuiet(b)) - Number(isQuiet(a)));
+  ordered.forEach((student) => {
     const row = document.createElement('div');
     row.className = 'who';
     const name = document.createElement('span');
@@ -3014,13 +3031,34 @@ function renderOnlineChip() {
     if (student.handUp) marks.push('✋ رافع إيده');
     if (student.signals && student.signals.confused) marks.push('مش فاهم');
     if (student.signals && student.signals.slow) marks.push('بطّل الشرح');
+    const mins = quietMinutes(student);
+    if (isQuiet(student)) {
+      marks.push('ساكت من ' + String(mins).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]) + ' دقايق');
+      state.classList.add('quiet');
+    }
     if (!marks.length) marks.push(student.answers ? 'شارك' : 'متصل');
     state.textContent = marks.join(' · ');
     row.appendChild(name);
     row.appendChild(state);
+    if (isQuiet(student)) {
+      const nudge = document.createElement('button');
+      nudge.className = 'nudge';
+      nudge.type = 'button';
+      nudge.textContent = 'نبّه';
+      nudge.title = 'ابعت له رسالة خاصة: متابع معانا؟';
+      nudge.addEventListener('click', () => {
+        send({ type: 'dm', id: student.id, text: 'متابع معانا؟ ابعت إشارة لو محتاج حاجة.' });
+        nudge.textContent = 'اتبعت ✓';
+        nudge.disabled = true;
+      });
+      row.appendChild(nudge);
+    }
     list.appendChild(row);
   });
 }
+
+// كل ١٥ ثانية: عشان «ساكت من كام دقيقة» والشيب الكهرماني يظهروا من غير ما المعلم يعمل حاجة
+setInterval(renderOnlineChip, 15000);
 
 document.getElementById('onlineChip').addEventListener('click', () => {
   const chip = document.getElementById('onlineChip');
@@ -3253,6 +3291,19 @@ function studentUrl() {
   return location.origin + '/student.html?code=' + encodeURIComponent(code);
 }
 
+// الرابط بيتقسم عند الشرطة بس، عشان اسم الملف والكود مايتقطعوش في النص
+function renderStudentLink() {
+  studentLinkEl.textContent = '';
+  const head = document.createElement('span');
+  head.textContent = location.origin + '/';
+  const tail = document.createElement('span');
+  tail.className = 'file-part';
+  tail.textContent = 'student.html?code=' + encodeURIComponent(code);
+  studentLinkEl.appendChild(head);
+  studentLinkEl.appendChild(document.createElement('wbr'));
+  studentLinkEl.appendChild(tail);
+}
+
 // الرابط نفسه: ضغطة واحدة تنسخه (المعلم بيقراه أو يبعته على طول)
 async function copyStudentLink() {
   try {
@@ -3441,7 +3492,7 @@ function connect() {
     switch (msg.type) {
       case 'joined':
         codeChip.textContent = msg.code;
-        studentLinkEl.textContent = studentUrl();
+        renderStudentLink();
         break;
 
       case 'lesson-schedule':
@@ -3954,7 +4005,7 @@ if (!code) {
   })();
 } else {
   codeChip.textContent = code;
-  studentLinkEl.textContent = studentUrl();
+  renderStudentLink();
   connect();
 }
 

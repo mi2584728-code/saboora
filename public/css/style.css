@@ -955,7 +955,15 @@ html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px
 }
 .online-chip strong { font-size: 15px; }
 .online-chip[aria-expanded="true"] { border-color: var(--brand); color: var(--brand); }
-.link-copy { cursor: pointer; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 8px 10px; }
+.link-copy { cursor: pointer; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 8px 10px;
+  word-break: normal; overflow-wrap: break-word; }
+/* اسم الملف + الكود مايتقسموش في النص: القطع عند الشرطة بس */
+.link-copy .file-part { white-space: nowrap; }
+.online-chip.has-quiet { border-color: #d97706; background: #fffbeb; color: #92400e; }
+.online-chip.has-quiet strong { color: #b45309; }
+.who .nudge { margin-inline-start: 8px; border: 1px solid #d97706; background: #fff; color: #92400e;
+  border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.who .state.quiet { color: #b45309; font-weight: 700; }
 .link-copy:active { background: #f1f5f9; }
 .link-copy .hint { display: block; margin-top: 4px; color: #64748b; font-size: 12px; }
 
