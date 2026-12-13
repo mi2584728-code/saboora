@@ -164,7 +164,11 @@ class Board {
 
     canvas.addEventListener('pointerdown', (event) => {
       if (!this.canDraw() || this.locked) return;
-      canvas.setPointerCapture(event.pointerId);
+      // قفل المؤشر على السبورة: لو المتصفح رفضه (مؤشر مش حقيقي أو لمسة اتلغت)
+      // بنكمّل عادي بدل ما الرسمة كلها تفشل
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch (err) { /* تجاهل */ }
       const point = this.toPoint(event);
 
       // أداة التكبير: بنختار جزء من السبورة وبنكبّره

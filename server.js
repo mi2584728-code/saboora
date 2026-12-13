@@ -231,6 +231,35 @@ const server = http.createServer((req, res) => {
     return sendJson(res, 200, { count: errorLog.length, errors: errorLog.slice().reverse() });
   }
 
+  // أخطاء المتصفح عند الطالب أو المعلم: بتتجمع في نفس سجل الأخطاء المركزي
+  if (req.method === 'POST' && url.pathname === '/api/client-error') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 4000) req.destroy();
+    });
+    req.on('end', () => {
+      try {
+        const data = JSON.parse(body || '{}');
+        const page = String(data.page || '').slice(0, 40);
+        const message = String(data.message || '').slice(0, 300);
+        if (message) {
+          errorLog.push({
+            at: new Date().toISOString(),
+            where: 'متصفح: ' + page,
+            message
+          });
+          if (errorLog.length > 50) errorLog.shift();
+          console.error('[خطأ متصفح] ' + page + ' — ' + message);
+        }
+        sendJson(res, 200, { ok: true });
+      } catch (err) {
+        sendJson(res, 400, { ok: false });
+      }
+    });
+    return;
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/stats') {
     let students = 0;
     for (const room of rooms.values()) students += room.students.size;
