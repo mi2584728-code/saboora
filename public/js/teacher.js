@@ -2379,6 +2379,10 @@ function connect() {
       case 'room-brand-saved':
         document.getElementById('brandSaved').hidden = false;
         break;
+      case 'tamper-alert':
+        showStatus('تنبيه: ' + msg.name + ' بيحاول يبعت أوامر معلم (' + msg.count + ' مرة).');
+        break;
+
       case 'join-failures':
         // طالب فشل يدخل ٣ مرات: ننبّه المعلم باسمه
         showStatus('طالب اسمه «' + msg.name + '» فشل يدخل ' + msg.count + ' مرات (' + msg.reason + ').');

@@ -503,6 +503,29 @@ wss.on('connection', (ws) => {
 
     const room = ws.room;
 
+    // تنبيه عند محاولة تلاعب متكررة: طالب بيبعت أوامر من حق المعلم بس
+    const TEACHER_ONLY = [
+      'quiz-start', 'quiz-reveal', 'quiz-end', 'announce', 'kick', 'kick-all', 'mute',
+      'set-draw', 'board-flag', 'set-role', 'join-token', 'lesson-schedule', 'reset-lesson',
+      'close-room', 'clear-board', 'undo-all', 'set-password', 'waiting-mode', 'approve', 'reject'
+    ];
+    if (room && ws.role === 'student' && TEACHER_ONLY.includes(msg.type)) {
+      const student = room.students.get(ws.clientId);
+      if (student) {
+        student.badAttempts = (student.badAttempts || 0) + 1;
+        if (student.badAttempts % 5 === 0 && room.teacher && room.teacher.readyState === 1) {
+          send(room.teacher, {
+            type: 'tamper-alert',
+            name: student.name,
+            count: student.badAttempts,
+            command: msg.type
+          });
+          logEvent(room, 'محاولات تلاعب من ' + student.name + ': ' + student.badAttempts);
+        }
+      }
+      return;   // الأمر بيترفض أصلًا
+    }
+
     // قياس جودة الاتصال: المتصفح بيبعت ping والسيرفر بيرد pong فورًا
     if (msg.type === 'ping') {
       send(ws, { type: 'pong', t: msg.t });
