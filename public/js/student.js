@@ -69,6 +69,32 @@ function showLatency(ms) {
   else { badge.textContent = '● اتصال ضعيف'; badge.style.color = '#fca5a5'; }
 }
 
+// مؤشر الاتصال لازم يقول الحقيقة: أوفلاين، أو الشبكة واقفة، مش «ممتاز» وهو مقطوع
+function setConnBadge(state) {
+  const badge = document.getElementById('connBadge');
+  if (!badge) return;
+  if (state === 'offline') {
+    badge.textContent = '● مفيش اتصال';
+    badge.style.color = '#fca5a5';
+  } else if (state === 'slow') {
+    badge.textContent = '● الشبكة بطيئة';
+    badge.style.color = '#fcd34d';
+  }
+}
+
+window.addEventListener('offline', () => setConnBadge('offline'));
+window.addEventListener('online', () => setConnBadge('slow'));
+
+// لو مفيش رد على الـping في ١٠ ثواني، يبقى الاتصال مش سليم
+setInterval(() => {
+  if (!socket || socket.readyState !== 1 || navigator.onLine === false) {
+    setConnBadge('offline');
+    return;
+  }
+  const last = window.__lastPongAt || 0;
+  if (last && Date.now() - last > 10000) setConnBadge('slow');
+}, 5000);
+
 // لما الطالب يرجع للتاب بنطلب الحالة كلها تاني
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && socket && socket.readyState === 1) {
@@ -1028,6 +1054,7 @@ function connect() {
       case 'pong': {
         const ms = Date.now() - Number(msg.t || 0);
         window.__lastPingMs = ms;
+        window.__lastPongAt = Date.now();
         showLatency(ms);
         break;
       }
@@ -1278,6 +1305,7 @@ function connect() {
 
   socket.addEventListener('close', () => {
     if (kicked) return; // لو المعلم طرده مش بنحاول ندخله تاني
+    setConnBadge('offline');
     showStatus('انقطع الاتصال… نحاول إعادة الاتصال.');
     setReadOnly(true);
     setTimeout(connect, 2000);

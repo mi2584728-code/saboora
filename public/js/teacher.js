@@ -4312,13 +4312,16 @@ document.addEventListener('DOMContentLoaded', () => {
       '<input type="checkbox" data-prep="' + item.id + '"' + (state[item.id] ? ' checked' : '') + '>' +
       '<span>' + item.text + '</span></label>'
     ).join('');
-    const done = items.filter((item) => state[item.id]).length;
+    // الإجمالي بنقراه من الصفحة نفسها عشان ما يطلعش صفر أبدًا حتى لو حصل إعادة رسم
+    const boxCount = box.querySelectorAll('input[data-prep]').length || items.length;
+    const total = Math.max(items.length, boxCount);
+    const done = [...box.querySelectorAll('input[data-prep]')].filter((input) => input.checked).length;
     const line = document.getElementById('prepLine');
     if (line) {
       const ar = (n) => Number(n).toLocaleString('ar-EG');
-      line.textContent = done === items.length
+      line.textContent = done >= total
         ? 'كل حاجة جاهزة ✓ — الحصة تبدأ.'
-        : 'خلصت ' + ar(done) + ' من ' + ar(items.length) + '.';
+        : 'خلصت ' + ar(done) + ' من ' + ar(total) + '.';
     }
     box.querySelectorAll('input[data-prep]').forEach((input) => {
       input.addEventListener('change', () => {

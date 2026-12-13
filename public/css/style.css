@@ -702,6 +702,8 @@ body.weak-net .weak-hint { display: block; }
 .big-action {
   flex: 1 1 0;
   min-height: 52px;
+  font-size: 14px;
+  line-height: 1.25;
   border: 1px solid rgba(248, 250, 252, 0.25);
   background: #1e293b;
   color: #f8fafc;
