@@ -165,7 +165,12 @@ class Board {
     const canvas = this.canvas;
 
     canvas.addEventListener('pointerdown', (event) => {
-      if (!this.canDraw() || this.locked) return;
+      if (!this.canDraw() || this.locked) {
+        // الطالب اللي مش مسموح له يرسم لسه يقدر يسمع تعليق صوتي على السبورة
+        const hit = this.itemAt(this.toPoint(event));
+        if (hit && hit.kind === 'audio' && this.onPlayAudio) this.onPlayAudio(hit);
+        return;
+      }
       // قفل المؤشر على السبورة: لو المتصفح رفضه (مؤشر مش حقيقي أو لمسة اتلغت)
       // بنكمّل عادي بدل ما الرسمة كلها تفشل
       try {
@@ -184,6 +189,8 @@ class Board {
         const hit = this.itemAt(point);
         this.selectItem(hit);
         if (this.onSelectItem) this.onSelectItem(hit);
+        // عنصر صوت: الضغطة بتشغّله
+        if (hit && hit.kind === 'audio' && this.onPlayAudio) this.onPlayAudio(hit);
         return;
       }
 
@@ -437,6 +444,7 @@ class Board {
     if (item.kind === 'text') return this.drawText(item);
     if (item.kind === 'image') return this.drawImage(item);
     if (item.kind === 'table') return this.drawTable(item);
+    if (item.kind === 'audio') return this.drawAudio(item);
     const points = item.points || [];
     if (points.length === 0) return;
 
@@ -639,6 +647,31 @@ class Board {
     ctx.stroke();
   }
 
+  // تعليق صوتي: دايرة بميكروفون ومدة التسجيل (بند ٤٠٨)
+  drawAudio(item) {
+    const ctx = this.ctx;
+    const x = item.x * this.width;
+    const y = item.y * this.height;
+    const w = Math.max(60, (item.w || 0.12) * this.width);
+    const h = Math.max(44, (item.h || 0.08) * this.height);
+    ctx.save();
+    ctx.fillStyle = item.playing ? '#dcfce7' : '#eef2ff';
+    ctx.strokeStyle = item.playing ? '#16a34a' : '#4f46e5';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, 10);
+    else ctx.rect(x, y, w, h);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#1e293b';
+    ctx.font = Math.round(h * 0.42) + 'px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    const label = (item.playing ? '⏸ ' : '🔊 ') + (item.seconds ? item.seconds + 'ث' : 'صوت');
+    ctx.fillText(label, x + w - 10, y + h / 2);
+    ctx.restore();
+  }
+
   drawGrid() {
     if (!this.grid) return;
     const ctx = this.ctx;
@@ -761,6 +794,11 @@ class Board {
   // اختبار إصابة عنصر واحد (غير hitTest القديمة اللي بتدور على أقرب عنصر)
   itemHitTest(item, point) {
     const [px, py] = point;
+    if (item.kind === 'audio') {
+      const w = item.w || 0.12;
+      const h = item.h || 0.08;
+      return px >= item.x && px <= item.x + w && py >= item.y && py <= item.y + h;
+    }
     if (item.kind === 'text') {
       const size = Math.max(10, item.size * this.height) / this.height;
       return px >= item.x - 0.02 && px <= item.x + 0.6 && py >= item.y && py <= item.y + size * 1.4;

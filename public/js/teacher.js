@@ -1021,6 +1021,103 @@ document.getElementById('colorItem').addEventListener('click', () => {
   });
 });
 
+// ---------- تعليق صوتي على السبورة (بند ٤٠٨) ----------
+// بنسجل من الميكروفون بـ MediaRecorder، وبعدين بنحط التسجيل كعنصر على السبورة
+// عشان الطالب يدوس عليه يسمعه (بدون أي مكتبة خارجية).
+let voiceRecorder = null;
+let voiceChunks = [];
+let voiceStopTimer = null;
+
+async function startVoiceNote() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    return showStatus('المتصفح ده مش بيدعم تسجيل الصوت.');
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    return showStatus('مفيش إذن ميكروفون. اسمح للمتصفح وبعدها جرّب تاني.');
+  }
+  voiceChunks = [];
+  voiceRecorder = new MediaRecorder(stream);
+  const startedAt = Date.now();
+
+  voiceRecorder.addEventListener('dataavailable', (event) => {
+    if (event.data && event.data.size) voiceChunks.push(event.data);
+  });
+
+  voiceRecorder.addEventListener('stop', async () => {
+    stream.getTracks().forEach((track) => track.stop());
+    clearTimeout(voiceStopTimer);
+    const seconds = Math.round((Date.now() - startedAt) / 1000);
+    const blob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || 'audio/webm' });
+    if (blob.size > 180000) {
+      return showStatus('التسجيل طويل أوي. سجّل تعليق أقصر من دقيقة.');
+    }
+    const dataUrl = await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.readAsDataURL(blob);
+    });
+    if (!dataUrl.startsWith('data:audio/')) return showStatus('التسجيل مش صالح.');
+    send({
+      type: 'item-add',
+      item: {
+        id: 'voice' + Math.random().toString(36).slice(2, 9),
+        kind: 'audio',
+        x: 0.08 + Math.random() * 0.3,
+        y: 0.08 + Math.random() * 0.3,
+        w: 0.16,
+        h: 0.09,
+        src: dataUrl,
+        seconds,
+        label: 'تعليق صوتي'
+      }
+    });
+    showStatus('التعليق الصوتي اتحط على السبورة.');
+  });
+
+  voiceRecorder.start();
+  document.getElementById('recordVoice').hidden = true;
+  document.getElementById('stopVoice').hidden = false;
+  showStatus('بنسجل… اضغط «إيقاف التسجيل» لما تخلص (أقصى مدة دقيقة).');
+  // سقف زمني: نقف لوحدنا بعد دقيقة
+  voiceStopTimer = setTimeout(() => {
+    if (voiceRecorder && voiceRecorder.state === 'recording') voiceRecorder.stop();
+  }, 60000);
+}
+
+function stopVoiceNote() {
+  if (voiceRecorder && voiceRecorder.state === 'recording') voiceRecorder.stop();
+  document.getElementById('recordVoice').hidden = false;
+  document.getElementById('stopVoice').hidden = true;
+}
+
+document.getElementById('recordVoice').addEventListener('click', () => { startVoiceNote(); });
+document.getElementById('stopVoice').addEventListener('click', () => stopVoiceNote());
+
+// تشغيل تعليق صوتي عند الضغط عليه
+board.onPlayAudio = (item) => {
+  if (!item || !item.src) return;
+  if (board.audioEl) {
+    board.audioEl.pause();
+    board.audioEl = null;
+  }
+  const audio = new Audio(item.src);
+  board.audioEl = audio;
+  item.playing = true;
+  board.redraw();
+  audio.addEventListener('ended', () => {
+    item.playing = false;
+    board.redraw();
+  });
+  audio.play().catch(() => {
+    item.playing = false;
+    board.redraw();
+    showStatus('المتصفح منع التشغيل. اضغط تاني.');
+  });
+};
+
 // ---------- إعادة تشغيل حركة الرسم (بند ٤١٧) ----------
 const replayBtn = document.getElementById('replayBoard');
 if (replayBtn) {

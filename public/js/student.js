@@ -1099,6 +1099,28 @@ function setLessonNotice(at, text) {
   lessonTimer = setInterval(tick, 15000);
 }
 
+// تعليق صوتي على السبورة (بند ٤٠٨): الضغط عليه بيشغّله
+board.onPlayAudio = (item) => {
+  if (!item || !item.src) return;
+  if (board.audioEl) {
+    board.audioEl.pause();
+    board.audioEl = null;
+  }
+  const audio = new Audio(item.src);
+  board.audioEl = audio;
+  item.playing = true;
+  board.redraw();
+  audio.addEventListener('ended', () => {
+    item.playing = false;
+    board.redraw();
+  });
+  audio.play().catch(() => {
+    item.playing = false;
+    board.redraw();
+    showStatus('المتصفح منع تشغيل التعليق. اضغط عليه تاني.');
+  });
+};
+
 // ---------- شاشة المعلم (بند ٩) ----------
 // الطالب بيستقبل صورة شاشة المعلم مباشرة من جهازه، من غير أي مكتبة
 let myTeam = '';

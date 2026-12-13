@@ -734,6 +734,30 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- تعليق صوتي على السبورة (المعلم فقط، بند ٤٠٨) ----
+    if (msg.type === 'item-add' && msg.item && msg.item.kind === 'audio' && ws.role === 'teacher') {
+      const src = String(msg.item.src || '');
+      // بنقبل تسجيل صوتي صغير بس (حد أقصى ~٢٠٠ كيلوبايت = دقيقة تقريبًا)
+      if (!/^data:audio\//.test(src) || src.length > 260000) return;
+      if (msg.item.id && room.strokes.some((i) => i.id === String(msg.item.id))) return;
+      const item = {
+        id: String(msg.item.id || crypto.randomUUID()),
+        kind: 'audio',
+        x: Number(msg.item.x) || 0.1,
+        y: Number(msg.item.y) || 0.1,
+        w: Number(msg.item.w) || 0.12,
+        h: Number(msg.item.h) || 0.08,
+        src,
+        seconds: Math.max(0, Math.min(60, Number(msg.item.seconds) || 0)),
+        label: String(msg.item.label || 'تعليق صوتي').slice(0, 40),
+        author: 'teacher'
+      };
+      room.strokes.push(item);
+      broadcast(room, withSeq(room, { type: 'item-add', item }));
+      logEvent(room, 'تعليق صوتي على السبورة');
+      return;
+    }
+
     // ---- صورة على السبورة (المعلم فقط) ----
     if (msg.type === 'item-add' && msg.item && msg.item.kind === 'image' && ws.role === 'teacher') {
       const src = String(msg.item.src || '');
