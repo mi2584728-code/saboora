@@ -3302,6 +3302,8 @@ function connect() {
         break;
 
       case 'room-export': {
+        // نبلّغ زر النسخة الاحتياطية بالبيانات اللي جت من السيرفر
+        window.dispatchEvent(new CustomEvent('saboora-room-export', { detail: msg.data }));
         const blob = new Blob([JSON.stringify(msg.data, null, 2)], { type: 'application/json;charset=utf-8' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
@@ -4072,6 +4074,90 @@ document.addEventListener('DOMContentLoaded', () => {
     qualityBtn.addEventListener('click', () => {
       send({ type: 'get-quality' });
       showStatus('بنقيس جودة الاتصال…');
+    });
+  }
+});
+
+// ---------- (14) تقرير ولي الأمر: PDF + واتساب ----------
+function parentSummaryText() {
+  const out = document.getElementById('parentSummary');
+  return out ? out.value.trim() : '';
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const pdfBtn = document.getElementById('parentPdf');
+  if (pdfBtn) {
+    pdfBtn.addEventListener('click', () => {
+      const text = parentSummaryText();
+      if (!text) { showStatus('اعمل الملخص الأول.'); return; }
+      // بنفتح نافذة طباعة بتنسيق نضيف، والطابعة بتخلي المستخدم يحفظها PDF
+      const html = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+        '<title>تقرير ولي أمر — سبورة</title><style>' +
+        'body{font-family:sans-serif;padding:24px;line-height:1.9}h1{font-size:20px}' +
+        'pre{white-space:pre-wrap;font-family:inherit;font-size:14px}' +
+        '.foot{margin-top:24px;color:#475569;font-size:12px}</style></head><body>' +
+        '<h1>سبورة — تقرير متابعة</h1>' +
+        '<pre>' + escapeHtml(text) + '</pre>' +
+        '<p class="foot">اتولد من سبورة · ' + new Date().toLocaleString('ar-EG') + '</p>' +
+        '</body></html>';
+      const win = window.open('', '_blank');
+      if (!win) { showStatus('المتصفح منع فتح نافذة الطباعة.'); return; }
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(() => win.print(), 400);
+    });
+  }
+
+  const waBtn = document.getElementById('parentWhatsapp');
+  if (waBtn) {
+    waBtn.addEventListener('click', () => {
+      const text = parentSummaryText();
+      if (!text) { showStatus('اعمل الملخص الأول.'); return; }
+      // رابط واتساب برسالة جاهزة: المستخدم بيختار المحادثة بنفسه
+      const url = 'https://wa.me/?text=' + encodeURIComponent(text);
+      window.open(url, '_blank');
+      showStatus('افتح واتساب واختار المحادثة.');
+    });
+  }
+
+  // ---------- (16) نسخة احتياطية JSON كاملة ----------
+  const backupBtn = document.getElementById('backupJson');
+  if (backupBtn) {
+    backupBtn.addEventListener('click', () => {
+      // بنجمع اللي على السيرفر (export-room) واللي على الجهاز (الأرشيف والبنك) في ملف واحد
+      const local = {
+        archive: readArchive(),
+        bank: (() => { try { return JSON.parse(localStorage.getItem('questionBank') || '[]'); } catch { return []; } })(),
+        saves: (() => { try { return JSON.parse(localStorage.getItem('boardSaves') || '[]'); } catch { return []; } })()
+      };
+      const finish = (serverData) => {
+        const payload = {
+          app: 'سبورة',
+          exportedAt: new Date().toISOString(),
+          code,
+          server: serverData || null,
+          device: local
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'نسخة-احتياطية-' + code + '.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+        showStatus('النسخة الاحتياطية اتحمّلت.');
+      };
+      // بنستنى رد السيرفر شوية، ولو مجاش بنحمّل اللي على الجهاز لوحده
+      let got = false;
+      const once = (event) => {
+        if (got) return;
+        got = true;
+        window.removeEventListener('saboora-room-export', once);
+        finish(event.detail);
+      };
+      window.addEventListener('saboora-room-export', once);
+      send({ type: 'export-room' });
+      setTimeout(() => { if (!got) { got = true; window.removeEventListener('saboora-room-export', once); finish(null); } }, 2500);
     });
   }
 });

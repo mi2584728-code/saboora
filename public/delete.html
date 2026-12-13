@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>حذف بيانات الغرفة — سبورة</title>
+  <meta name="description" content="امسح غرفة وكل محتواها، وخد شهادة حذف بتاريخ وبصمة.">
+  <link rel="stylesheet" href="/css/style.css?v=1.47.0">
+</head>
+<body>
+  <header class="topbar">
+    <h1>حذف بيانات الغرفة</h1>
+    <a href="/" class="code-chip" style="text-decoration:none">سبورة</a>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2>امسح الغرفة</h2>
+      <p class="hint">
+        اكتب كود الغرفة، وهنمسح كل محتواها فورًا: السبورة، الأسئلة، الإجابات، الحضور، والملاحظات.
+        الحذف نهائي ومفيش رجوع.
+      </p>
+      <label for="code">كود الغرفة</label>
+      <input type="text" id="code" maxlength="6" placeholder="مثال: K7M2Q" autocapitalize="characters">
+      <button class="btn secondary" id="deleteBtn">امسح الغرفة وخد شهادة</button>
+      <div id="errorBox" class="notice error" hidden></div>
+    </section>
+
+    <section class="card" id="certBox" hidden>
+      <h2>شهادة حذف البيانات</h2>
+      <div id="certContent" class="small" style="line-height:2"></div>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn ghost" id="printCert">طباعة / حفظ PDF</button>
+        <button class="btn ghost" id="downloadCert">تنزيل الشهادة JSON</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // (بند ١٧) شهادة حذف البيانات: حذف فعلي + شهادة بتاريخ وبصمة
+    let certificate = null;
+    const codeInput = document.getElementById('code');
+    const errorBox = document.getElementById('errorBox');
+    const certBox = document.getElementById('certBox');
+    const certContent = document.getElementById('certContent');
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('code')) codeInput.value = params.get('code').toUpperCase();
+
+    function showError(text) {
+      errorBox.textContent = text;
+      errorBox.hidden = false;
+    }
+
+    document.getElementById('deleteBtn').addEventListener('click', async () => {
+      const code = codeInput.value.trim().toUpperCase();
+      if (!code) return showError('اكتب كود الغرفة الأول.');
+      if (!confirm('تمسح غرفة ' + code + ' وكل محتواها؟ مفيش رجوع بعد كده.')) return;
+      errorBox.hidden = true;
+      const btn = document.getElementById('deleteBtn');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/delete-room', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          btn.disabled = false;
+          return showError(data.error === 'room_not_found'
+            ? 'مفيش غرفة بالكود ده (ممكن تكون اتمسحت أو السيرفر اتعاد تشغيله).'
+            : 'الحذف فشل. جرّب تاني.');
+        }
+        certificate = data.certificate;
+        certContent.innerHTML =
+          '<div><strong>الكود:</strong> ' + certificate.code + '</div>' +
+          '<div><strong>وقت الحذف:</strong> ' + new Date(certificate.deletedAt).toLocaleString('ar-EG') + '</div>' +
+          '<div><strong>اللي اتمسح:</strong> ' + certificate.items + '</div>' +
+          '<div><strong>بصمة الطلب:</strong> <span dir="ltr">' + certificate.fingerprint + '</span></div>' +
+          '<div class="hint" style="margin-top:8px">الشهادة دي معناها إن الغرفة اتمسحت من الذاكرة دلوقتي. ' +
+          'لو الغرفة كانت مفتوحة عند حد، الاتصال اتقفل.</div>';
+        certBox.hidden = false;
+      } catch (err) {
+        btn.disabled = false;
+        showError('مش قادرين نوصل للسيرفر. جرّب تاني.');
+      }
+    });
+
+    document.getElementById('printCert').addEventListener('click', () => window.print());
+
+    document.getElementById('downloadCert').addEventListener('click', () => {
+      if (!certificate) return;
+      const blob = new Blob([JSON.stringify(certificate, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'شهادة-حذف-' + certificate.code + '.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    });
+  </script>
+</body>
+</html>

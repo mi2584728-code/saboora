@@ -341,13 +341,63 @@ function serveStatic(pathname, res) {
   });
 }
 
+// نسخة التطبيق ووقت التشغيل — بيستخدموا في صفحة حالة الخدمة
+const APP_VERSION = (() => {
+  try {
+    return JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'package.json'), 'utf8')).version || '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+})();
+const STARTED_AT = new Date().toISOString();
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
 
   // إنشاء غرفة جديدة
   // فحص سريع: هل السيرفر شغال؟ (بيستخدمه أي مراقبة خارجية)
   if (req.method === 'GET' && url.pathname === '/api/health') {
-    return sendJson(res, 200, { ok: true, uptimeSeconds: Math.round(process.uptime()) });
+    return sendJson(res, 200, {
+      ok: true,
+      version: APP_VERSION,
+      startedAt: STARTED_AT,
+      uptimeSeconds: Math.round(process.uptime())
+    });
+  }
+
+  // حذف غرفة بطلب صاحبها + شهادة حذف (بند «شهادة حذف البيانات»)
+  if (req.method === 'POST' && url.pathname === '/api/delete-room') {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 2000) req.destroy();
+    });
+    req.on('end', () => {
+      let code = '';
+      try { code = String(JSON.parse(body || '{}').code || '').trim().toUpperCase(); } catch { code = ''; }
+      if (!code) return sendJson(res, 400, { error: 'code_required' });
+      const room = rooms.get(code);
+      if (!room) return sendJson(res, 404, { error: 'room_not_found' });
+      // نقفل أي اتصال شغال على الغرفة، وبعدها نمسحها من الذاكرة
+      try { if (room.teacher) room.teacher.close(); } catch { /* تجاهل */ }
+      for (const student of room.students.values()) {
+        try { if (student.socket) student.socket.close(); } catch { /* تجاهل */ }
+      }
+      rooms.delete(code);
+      const certificate = {
+        code,
+        deletedAt: new Date().toISOString(),
+        items: 'كل محتوى الغرفة (سبورة، أسئلة، إجابات، حضور)',
+        // بصمة قصيرة عشان الشهادة تبقى قابلة للتحقق إنها من نفس الطلب
+        fingerprint: crypto.createHash('sha256')
+          .update(code + ':' + Date.now() + ':' + Math.random())
+          .digest('hex')
+          .slice(0, 24)
+      };
+      console.log('[حذف غرفة] ' + code);
+      return sendJson(res, 200, { ok: true, certificate });
+    });
+    return;
   }
 
   // إحصاءات بسيطة للسيرفر (عدد الغرف والطلاب والذاكرة) — من غير أي بيانات شخصية

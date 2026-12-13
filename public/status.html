@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>حالة الخدمة — سبورة</title>
+  <meta name="description" content="هل سبورة شغالة الآن؟ الحالة والإصدار ومدة التشغيل وعدد الغرف.">
+  <link rel="stylesheet" href="/css/style.css?v=1.47.0">
+</head>
+<body>
+  <header class="topbar">
+    <h1>حالة الخدمة</h1>
+    <a href="/" class="code-chip" style="text-decoration:none">سبورة</a>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2 id="stateTitle">بنتأكد…</h2>
+      <p class="hint" id="stateLine">بنجرّب نوصل للسيرفر دلوقتي.</p>
+      <div id="stateBox" class="notice info" hidden></div>
+      <p class="small" id="checkedAt"></p>
+      <button class="btn ghost" id="recheck" style="width:auto">افحص تاني</button>
+    </section>
+
+    <section class="card">
+      <h2>الأرقام دلوقتي</h2>
+      <div id="numbers" class="small">—</div>
+      <p class="hint" style="margin-top:10px">
+        الصفحة دي بتقرأ من السيرفر نفسه مباشرة، من غير أي خدمة خارجية.
+        الفحص بيتكرر كل ٣٠ ثانية لو الصفحة مفتوحة.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>لو الخدمة واقفة</h2>
+      <ol class="hint" style="line-height:2">
+        <li>استنى دقيقة وأعد الفحص — الخطة المجانية بتوقف الخدمة لو مفيش زيارات.</li>
+        <li>افتح لوحة الاستضافة واضغط Manual Deploy لو آخر نشر فشل.</li>
+        <li>الغرف اللي كانت شغالة بتتمسح وقت إعادة التشغيل — دي طبيعة الخطة المجانية.</li>
+      </ol>
+      <a class="btn ghost" href="/guide.html" style="text-decoration:none">دليل الاستخدام</a>
+    </section>
+  </main>
+
+  <script>
+    // (بند ١٥) صفحة حالة الخدمة: بتقرأ من /api/health و/api/stats مباشرة
+    const stateTitle = document.getElementById('stateTitle');
+    const stateLine = document.getElementById('stateLine');
+    const stateBox = document.getElementById('stateBox');
+    const numbers = document.getElementById('numbers');
+    const checkedAt = document.getElementById('checkedAt');
+
+    function formatDuration(seconds) {
+      const s = Math.max(0, Math.round(seconds || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      if (h) return h + ' ساعة و' + m + ' دقيقة';
+      if (m) return m + ' دقيقة';
+      return s + ' ثانية';
+    }
+
+    async function check() {
+      checkedAt.textContent = 'آخر فحص: ' + new Date().toLocaleTimeString('ar-EG');
+      try {
+        const [healthRes, statsRes] = await Promise.all([
+          fetch('/api/health', { cache: 'no-store' }),
+          fetch('/api/stats', { cache: 'no-store' })
+        ]);
+        if (!healthRes.ok) throw new Error('bad_status');
+        const health = await healthRes.json();
+        const stats = statsRes.ok ? await statsRes.json() : null;
+        stateTitle.textContent = 'الخدمة شغالة ✓';
+        stateLine.textContent = 'السيرفر بيرد على الطلبات.';
+        stateBox.hidden = false;
+        stateBox.textContent = 'الإصدار ' + (health.version || '—') +
+          ' · شغال من ' + formatDuration(health.uptimeSeconds) +
+          (health.startedAt ? ' · بدأ ' + new Date(health.startedAt).toLocaleString('ar-EG') : '');
+        numbers.innerHTML = stats
+          ? 'غرف مفتوحة الآن: ' + stats.rooms +
+            '<br>طلاب متصلين: ' + stats.students +
+            '<br>ذاكرة السيرفر: ' + stats.memoryMB + ' ميجابايت'
+          : 'الأرقام مش متاحة دلوقتي.';
+        document.body.classList.remove('status-down');
+        document.body.classList.add('status-up');
+      } catch (err) {
+        stateTitle.textContent = 'الخدمة مش بترد ✗';
+        stateLine.textContent = 'محاولة الاتصال بالسيرفر فشلت. جرّب تاني بعد شوية.';
+        stateBox.hidden = true;
+        numbers.textContent = 'مفيش أرقام لأن السيرفر مش بيفتح.';
+        document.body.classList.remove('status-up');
+        document.body.classList.add('status-down');
+      }
+    }
+
+    document.getElementById('recheck').addEventListener('click', check);
+    check();
+    setInterval(check, 30000);
+  </script>
+</body>
+</html>
