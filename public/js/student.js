@@ -910,6 +910,23 @@ function connect() {
         }
         break;
 
+      case 'tasks': {
+        const box = document.getElementById('studentTasksBox');
+        const list = document.getElementById('studentTasksList');
+        const tasks = msg.tasks || [];
+        if (!box || !list) break;
+        if (!tasks.length) { box.hidden = true; list.innerHTML = ''; break; }
+        box.hidden = false;
+        // بنبني العناصر بـ textContent عشان أي نص من المعلم مايتنفذش كـ HTML
+        list.innerHTML = '';
+        tasks.forEach((task) => {
+          const li = document.createElement('li');
+          li.textContent = (task.done ? '✅ ' : '⬜ ') + task.text;
+          list.appendChild(li);
+        });
+        break;
+      }
+
       case 'task-start': {
         const box = document.getElementById('studentTaskBox');
         if (!box) break;

@@ -1405,6 +1405,70 @@ document.getElementById('copyParentSummary').addEventListener('click', async () 
 
 renderArchive();
 
+// ---------- مهام الحصة (بند ٤٢٨) + خطة محفوظة (بند ٤٢٩) + سجل الشرح (بند ٤٣٠) ----------
+let roomTasks = [];
+
+function renderTasksProgress(tasks) {
+  roomTasks = tasks || [];
+  const box = document.getElementById('tasksProgress');
+  if (!box) return;
+  if (!roomTasks.length) { box.textContent = ''; return; }
+  const done = roomTasks.filter((t) => t.done).length;
+  box.textContent = 'تم ' + done + ' من ' + roomTasks.length + ' مهمة.';
+}
+
+document.getElementById('saveTasks').addEventListener('click', () => {
+  const lines = document.getElementById('tasksText').value.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 20);
+  if (!lines.length) return alert('اكتب مهمة واحدة على الأقل.');
+  // بنحافظ على علامة «تم» للمهام اللي نصها زي ما هو
+  const tasks = lines.map((text) => ({ text, done: (roomTasks.find((t) => t.text === text) || {}).done || false }));
+  send({ type: 'tasks-set', tasks });
+});
+
+// حفظ الخطة باسم على جهاز المعلم (بتفضل لكل الغرف)
+function savedPlans() {
+  try { return JSON.parse(localStorage.getItem('saboora:lessonPlans') || '{}'); } catch { return {}; }
+}
+
+document.getElementById('savePlanNamed').addEventListener('click', () => {
+  const name = prompt('اسم الخطة؟', 'خطة الحصة');
+  if (!name) return;
+  const lines = document.getElementById('tasksText').value.split('\n').map((l) => l.trim()).filter(Boolean);
+  const plans = savedPlans();
+  plans[name] = lines;
+  localStorage.setItem('saboora:lessonPlans', JSON.stringify(plans));
+  showStatus('الخطة «' + name + '» اتحفظت. هتقدر تحمّلها في أي غرفة بضغطة.');
+});
+
+document.getElementById('loadPlanNamed').addEventListener('click', () => {
+  const plans = savedPlans();
+  const names = Object.keys(plans);
+  if (!names.length) return alert('مفيش خطط محفوظة. اكتب مهام واحفظ الخطة الأول.');
+  const name = prompt('اسم الخطة اللي تحمّلها؟\n' + names.join('\n'), names[0]);
+  if (!name || !plans[name]) return;
+  document.getElementById('tasksText').value = plans[name].join('\n');
+  send({ type: 'tasks-set', tasks: plans[name].map((text) => ({ text, done: false })) });
+  showStatus('الخطة «' + name + '» اتحمّلت واتبعتت للطلاب.');
+});
+
+document.getElementById('showCoverage').addEventListener('click', () => {
+  send({ type: 'coverage' });
+});
+
+function renderCoverage(data) {
+  const box = document.getElementById('coverageBox');
+  if (!box) return;
+  const doneTasks = (data.tasks || []).filter((t) => t.done).length;
+  const lines = [
+    'صفحات السبورة: ' + data.pages + ' (آخر صفحة: ' + data.currentPage + ') — رسم: ' + data.strokes,
+    'أسئلة اتشرحت: ' + (data.quizzes || []).length + ((data.quizzes || []).length ? ' (' + data.quizzes.map((q) => q.text).slice(-3).join(' / ') + ')' : ''),
+    'مهام الحصة: ' + doneTasks + ' من ' + (data.tasks || []).length,
+    data.homework ? 'الواجب: ' + data.homework : 'الواجب: مفيش',
+    data.summary && data.summary.length ? 'الملخص: ' + data.summary.join(' · ') : ''
+  ].filter(Boolean);
+  box.innerHTML = '<strong>سجل ما تم شرحه:</strong><br>' + lines.map((line) => escapeHtml(line)).join('<br>');
+}
+
 // ---------- خطة الحصة: شرح، كويز، تلخيص، واجب ----------
 function planKey() { return 'plan:' + code; }
 
@@ -2759,6 +2823,17 @@ function connect() {
           endQuizBtn.disabled = false;
           renderResults(msg.quiz.counts, msg.quiz.answered, msg.quiz.revealed, msg.quiz.correct);
         }
+        break;
+
+      case 'tasks':
+        renderTasksProgress(msg.tasks);
+        if (!document.getElementById('tasksText').value.trim()) {
+          document.getElementById('tasksText').value = (msg.tasks || []).map((t) => t.text).join('\n');
+        }
+        break;
+
+      case 'coverage':
+        renderCoverage(msg);
         break;
 
       case 'task-start':

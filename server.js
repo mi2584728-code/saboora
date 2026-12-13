@@ -1148,6 +1148,41 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- قائمة مهام الحصة (بند ٤٢٨) ----
+    if (msg.type === 'tasks-set' && ws.role === 'teacher') {
+      const list = Array.isArray(msg.tasks) ? msg.tasks.slice(0, 20) : [];
+      room.tasks = list
+        .map((task, index) => ({
+          id: 'task' + index,
+          text: String((task && task.text) || task || '').slice(0, 120),
+          done: Boolean(task && task.done)
+        }))
+        .filter((task) => task.text);
+      broadcast(room, { type: 'tasks', tasks: room.tasks });
+      logEvent(room, 'قائمة المهام اتحدثت (' + room.tasks.filter((t) => t.done).length + '/' + room.tasks.length + ')');
+      return;
+    }
+
+    // ---- سجل ما تم شرحه في الحصة (بند ٤٣٠) ----
+    if (msg.type === 'coverage' && ws.role === 'teacher') {
+      send(ws, {
+        type: 'coverage',
+        pages: room.pages.length,
+        currentPage: room.pageIndex + 1,
+        strokes: room.strokes.length,
+        quizzes: room.quizHistory.map((q) => ({
+          text: q.text,
+          answered: q.answered,
+          correctCount: q.correctCount
+        })),
+        tasks: room.tasks,
+        events: room.events.slice(-30).map((e) => e.text),
+        homework: room.homework,
+        summary: room.summary
+      });
+      return;
+    }
+
     // ---- مهمة مؤقتة بعدّاد (بند ٤٢٧) ----
     if (msg.type === 'task-start' && ws.role === 'teacher') {
       const minutes = Math.max(1, Math.min(60, Number(msg.minutes) || 5));

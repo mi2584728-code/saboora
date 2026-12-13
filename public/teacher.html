@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.36.0">
+  <meta name="app-version" content="1.37.0">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.36.0">
+  <link rel="stylesheet" href="/css/style.css?v=1.37.0">
 </head>
 <body>
 
@@ -371,6 +371,17 @@
       <div class="card">
         <h2>خطة الحصة</h2>
         <p class="hint">٤ خطوات بالترتيب: شرح، كويز، تلخيص، واجب. علّم على اللي خلصته.</p>
+        <h3 style="margin-top:14px">مهام الحصة</h3>
+        <p class="hint">كل مهمة في سطر. الطلاب بيشوفوا القائمة والتقدم لحظيًا.</p>
+        <textarea id="tasksText" rows="4" style="width:100%" placeholder="مثال:&#10;شرح القانون الأول&#10;حل مثال ١&#10;كويز سريع"></textarea>
+        <div class="btn-row" style="margin:6px 0">
+          <button class="btn" id="saveTasks">حفظ المهام وإرسالها للطلاب</button>
+          <button class="btn ghost" id="savePlanNamed">حفظ الخطة باسم</button>
+          <button class="btn ghost" id="loadPlanNamed">تحميل خطة محفوظة</button>
+        </div>
+        <div id="tasksProgress" class="small"></div>
+        <div id="coverageBox" class="small" style="margin-top:10px"></div>
+        <button class="btn ghost" id="showCoverage" style="margin-top:6px">سجل ما تم شرحه في الحصة</button>
         <ol id="planList" class="small" style="line-height:2">
           <li><label class="check"><input type="checkbox" class="plan-step" data-step="1"> شرح على السبورة</label>
             <button class="btn ghost" style="width:auto" data-goto="boardPanel">روح للسبورة</button></li>
@@ -474,10 +485,10 @@
 
   <script src="/js/theme.js"></script>
   <script src="/js/i18n.js?v=1.9.2"></script>
-  <script src="/js/board.js?v=1.36.0"></script>
+  <script src="/js/board.js?v=1.37.0"></script>
   <script src="/js/qr.js"></script>
   <script src="/js/error-report.js?v=1.34.0"></script>
-  <script src="/js/teacher.js?v=1.36.0"></script>
+  <script src="/js/teacher.js?v=1.37.0"></script>
   <div id="sharePreviewBox" hidden>
     <video id="sharePreview" muted playsinline></video>
     <div class="small" id="sharePreviewText">شاشتك بتظهر للطلاب</div>
