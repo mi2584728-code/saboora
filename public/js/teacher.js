@@ -4291,6 +4291,10 @@ document.addEventListener('DOMContentLoaded', () => {
 (function prepChecklist() {
   const box = document.getElementById('prepList');
   if (!box) return;
+  // نخليها أول حاجة في الصفحة: المعلم بيشوفها أول ما يفتح، مش تحت كروت تانية
+  const card = document.getElementById('prepCard');
+  const main = document.querySelector('main');
+  if (card && main && main.firstElementChild !== card) main.prepend(card);
   const items = [
     { id: 'open-early', text: 'فتحت اللينك قبل الحصة بدقيقة (عشان السيرفر المجاني يصحى)' },
     { id: 'sound', text: 'جرّبت الصوت والميكروفون' },
