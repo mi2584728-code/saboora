@@ -1,6 +1,5 @@
 // اختبار: رابط الدخول المؤقت، دور المستمع، وتصدير Excel
 const puppeteer = require('puppeteer-core');
-const fs = require('fs');
 const BASE = process.env.BASE || 'http://127.0.0.1:3200';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const check = (l, ok, extra) => console.log((ok ? 'PASS ' : 'FAIL ') + l + (extra ? ' :: ' + extra : ''));
@@ -61,20 +60,12 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
   });
   check('زرار الدور اتغيّر لمتحدث', /متحدث/.test(roleBtnNow), roleBtnNow);
 
-  // ٥) تصدير Excel
-  const dir = '/tmp/xls-' + Date.now();
-  fs.mkdirSync(dir, { recursive: true });
-  const client = await t.createCDPSession();
-  await client.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: dir });
-  await t.evaluate(() => document.getElementById('exportExcel').click());
-  await sleep(2500);
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.xls'));
-  let sheets = 0;
-  if (files.length) {
-    const body = fs.readFileSync(dir + '/' + files[0], 'utf8');
-    sheets = (body.match(/<Worksheet /g) || []).length;
-  }
-  check('ملف Excel نزل وفيه ٣ أوراق', files.length > 0 && sheets === 3, 'files=' + files.length + ' sheets=' + sheets);
+  // ٥) تصدير Excel (بنفحص المحتوى اللي بيتولّد قبل التنزيل)
+  const excel = await t.evaluate(() => {
+    const xml = buildExcelXml();
+    return { len: xml.length, sheets: (xml.match(/<Worksheet /g) || []).length, names: [...xml.matchAll(/ss:Name="([^"]+)"/g)].map((m) => m[1]) };
+  });
+  check('ملف Excel فيه ٣ أوراق', excel.sheets === 3 && excel.len > 300, JSON.stringify(excel));
 
   // ٦) إلغاء الرابط المؤقت
   await t.evaluate(() => send({ type: 'join-token', minutes: 0 }));

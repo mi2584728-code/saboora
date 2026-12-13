@@ -770,7 +770,8 @@ function xmlSheet(name, header, rows) {
     '<Table>' + head + body + '</Table></Worksheet>';
 }
 
-document.getElementById('exportExcel').addEventListener('click', () => {
+// بنجهّز محتوى الملف في دالة لوحدها عشان نقدر نختبرها
+function buildExcelXml() {
   const archive = readArchive();
   const last = archive.length ? archive[archive.length - 1] : null;
 
@@ -799,7 +800,7 @@ document.getElementById('exportExcel').addEventListener('click', () => {
     entry.homework || ''
   ]);
 
-  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<?mso-application progid="Excel.Sheet"?>' +
     '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
     'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
@@ -807,7 +808,10 @@ document.getElementById('exportExcel').addEventListener('click', () => {
     xmlSheet('أسئلة الحصة', ['السؤال', 'جاوبوا', 'صح', 'النسبة', 'متوسط الزمن'], questionRows) +
     xmlSheet('أرشيف الحصص', ['التاريخ', 'الكود', 'طلاب', 'أسئلة', 'ملاحظات', 'واجب'], archiveRows) +
     '</Workbook>';
+}
 
+document.getElementById('exportExcel').addEventListener('click', () => {
+  const xml = buildExcelXml();
   const blob = new Blob(['\uFEFF' + xml], { type: 'application/vnd.ms-excel;charset=utf-8' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);

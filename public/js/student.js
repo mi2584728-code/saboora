@@ -570,6 +570,10 @@ function connect() {
       case 'approved':
         document.getElementById('approvalCard').hidden = true;
         break;
+      case 'role':
+        applyRole(msg.role);
+        break;
+
       case 'state':
         hideWaiting();
         applyBrand(msg.title, msg.accent);
