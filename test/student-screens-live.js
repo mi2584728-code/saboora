@@ -95,14 +95,37 @@ async function clickReal(page, sel) {
   const teacherSaw = await t.evaluate(() => { const d = document.getElementById('detailBox'); return d ? d.textContent.replace(/\s+/g, ' ').slice(0, 70) : ''; });
   row('المعلم استلم الإجابة اللي كانت معلّقة', /سارة/.test(teacherSaw), teacherSaw || 'مفيش تفاصيل');
 
-  // ٤) انتهاء الحصة
+  // ٤) انتهاء الحصة — طالب تاني (لسه صفر نقط) يدخل قبل القفل
+  const z = await b.newPage(); await z.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  z.on('dialog', async (d) => { await d.accept(); });
+  await z.goto(BASE + '/student.html?code=' + code + '&name=' + encodeURIComponent('يوسف'), { waitUntil: 'networkidle2', timeout: 90000 }).catch(() => {});
+  await sleep(2000);
   await t.evaluate(() => { const c = document.getElementById('closeRoom'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
   await sleep(2500);
   const over = await s.evaluate(() => {
     const card = document.getElementById('lessonOverCard');
-    return { hidden: card ? card.hidden : 'مفيش', text: card ? card.textContent.replace(/\s+/g, ' ').trim().slice(0, 70) : '' };
+    const vis = (sel) => { const el = document.querySelector(sel); if (!el) return 'مفيش'; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    return {
+      hidden: card ? card.hidden : 'مفيش',
+      text: card ? card.textContent.replace(/\s+/g, ' ').trim().slice(0, 70) : '',
+      locked: document.body.classList.contains('lesson-over'),
+      hand: vis('#raiseHand'),
+      chat: vis('#chatCard'),
+      tools: vis('#studentTools') || vis('#viewTools'),
+      tabs: vis('.tabs'),
+      badge: (document.getElementById('connBadge') || {}).textContent || ''
+    };
   });
-  row('انتهاء الحصة بيبان للطالب بنقطه', over.hidden === false && /نقطك/.test(over.text), JSON.stringify(over));
+  row('انتهاء الحصة بيبان للطالب بنقطه', over.hidden === false && /نقطك|مفيش نقط/.test(over.text), JSON.stringify(over.text));
+  row('بعد النهاية أدوات الحصة والاتصال مقفولة', over.locked && over.hand === false && over.chat === false && over.tools === false && over.tabs === false && /انتهت/.test(over.badge), JSON.stringify({ locked: over.locked, hand: over.hand, chat: over.chat, tools: over.tools, tabs: over.tabs, badge: over.badge }));
+
+  // طالب عنده صفر نقط: الشاشة بتقول «مفيش نقط لسه» مش «٠»
+  const zeroText = await z.evaluate(() => {
+    const el = document.getElementById('lessonOverStats');
+    return el ? el.textContent.trim() : '';
+  });
+  row('صفر نقط بيتقال بالكلام', /مفيش نقط لسه/.test(zeroText) && !/٠/.test(zeroText), '«' + zeroText + '»');
+  await z.close();
 
   await b.close();
   const pass = rows.filter((r) => r.ok).length;

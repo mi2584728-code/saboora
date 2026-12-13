@@ -400,6 +400,11 @@ function showJoinProblem(title, text, canRetry) {
 
 // شاشة نهاية الحصة للطالب: نقطه وواجبه، ورسالة واضحة إن الحصة خلصت
 function showLessonOver(msg) {
+  // بعد نهاية الحصة: نقفل أدوات الحصة والاتصال، والشاشة تبقى لكارت النهاية
+  document.body.classList.add('lesson-over');
+  clearInterval(pingTimer);
+  const badge = document.getElementById('connBadge');
+  if (badge) { badge.textContent = '● الحصة انتهت'; badge.style.color = '#cbd5e1'; }
   // شاشة النهاية هي اللي بتاخد الشاشة، فبنشيل كارت الملخص لو كان ظاهر
   showSummary([]);
   // بنسجّل ارتفاع الشريط العلوي عشان السكرول ما يخبّيش عنوان البطاقة تحته
@@ -409,8 +414,11 @@ function showLessonOver(msg) {
   if (!card) return;
   const stats = document.getElementById('lessonOverStats');
   if (stats) {
-    stats.textContent = 'نقطك في الحصة: ' + arNum(msg.points || 0) +
-      (msg.answers ? ' — جاوبت ' + arNum(msg.answers) + ' سؤال.' : '');
+    // الصفر بيتقال بالكلام: «٠» بيتقري نقطة في الحجم ده
+    const pointsPart = Number(msg.points) > 0
+      ? 'نقطك في الحصة: ' + arNum(msg.points)
+      : 'مفيش نقط لسه';
+    stats.textContent = pointsPart + (msg.answers ? ' — جاوبت ' + arCount(msg.answers, AR_FORMS.questions) + '.' : '');
   }
   const hw = document.getElementById('lessonOverHomework');
   if (hw) {
@@ -1051,7 +1059,9 @@ function updatePointsBar(points) {
   const bar = document.getElementById('studentPointsBar');
   const value = document.getElementById('studentPointsValue');
   if (!bar || !value) return;
-  value.textContent = arNum(points || 0);
+  // صفر نقط = الشريط مايظهرش أصلًا (أوضح من «نقطي: ٠» اللي بتتقري نقطة)
+  if (!(Number(points) > 0)) { bar.hidden = true; value.textContent = ''; return; }
+  value.textContent = arNum(points);
   bar.hidden = false;
 }
 
@@ -1356,6 +1366,7 @@ function connect() {
         break;
 
       case 'lesson-reset':
+        document.body.classList.remove('lesson-over');
         // المعلم بدأ حصة جديدة بنفس الكود: نرجع الطالب للسبورة ونشيل شاشة النهاية
         currentQuiz = null;
         myAnswer = null;

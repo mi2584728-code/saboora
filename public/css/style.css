@@ -80,6 +80,19 @@ html[dir="ltr"] body { direction: ltr; }
 
 .topbar h1 { font-size: 17px; margin: 0; font-weight: 700; }
 
+/* بعد نهاية الحصة: الشاشة تبقى لكارت النهاية بس — مفيش أدوات حصة ولا أزرار إشارات */
+body.lesson-over .tabs,
+body.lesson-over #lessonLeftChip,
+body.lesson-over #boardPanel > .card:not(#lessonOverCard),
+body.lesson-over #quizPanel,
+body.lesson-over #chatCard,
+body.lesson-over #notesCard,
+body.lesson-over #anonCard,
+body.lesson-over #homeworkCard,
+body.lesson-over #summaryCard,
+body.lesson-over #approvalCard,
+body.lesson-over #attendPanel { display: none !important; }
+
 /* مؤشر الاتصال: مايتقصّش أبدًا — الكلمة اللي فيها المعنى تفضل كاملة */
 #connBadge { white-space: nowrap; flex: 0 0 auto; }
 #connBadge .conn-short { display: none; }
