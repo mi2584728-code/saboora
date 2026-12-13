@@ -746,6 +746,7 @@ function studentList(room) {
     hands: s.hands || 0,
     answers: s.answers || 0,
     signals: s.signals || {},
+    lastActive: s.lastActive || s.joinedAt || null,
     homeworkDone: s.homeworkDone || null,
     behavior: s.behavior || []
   }));
@@ -1066,7 +1067,13 @@ wss.on('connection', (ws) => {
     // (498) بنسجل آخر لحظة جت مننا رسالة من الطالب، عشان نقيس جودة اتصاله
     if (ws.role === 'student' && ws.clientId) {
       const self = room.students.get(ws.clientId);
-      if (self) self.lastSeen = Date.now();
+      if (self) {
+        self.lastSeen = Date.now();
+        // آخر لحظة الطالب عمل فيها حاجة فعلية (مش نبضة الشبكة) — عشان نعرف مين ساكت
+        if (msg.type !== 'ping' && msg.type !== 'pong' && msg.type !== 'get-state') {
+          self.lastActive = Date.now();
+        }
+      }
     }
 
     // تنبيه عند محاولة تلاعب متكررة: طالب بيبعت أوامر من حق المعلم بس

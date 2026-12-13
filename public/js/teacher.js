@@ -2986,7 +2986,16 @@ function renderOnlineChip() {
   const list = document.getElementById('onlineList');
   if (!chip || !count || !list) return;
   const online = students.filter((s) => s.connected);
-  count.textContent = String(online.length).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  const ar = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+  // الكلمة تتبع العدد: واحد / متصلين (٢-١٠) / متصلاً (١١+)
+  const word = document.getElementById('onlineWord');
+  if (online.length === 1) {
+    count.textContent = '';
+    if (word) word.textContent = 'متصل واحد';
+  } else {
+    count.textContent = ar(online.length);
+    if (word) word.textContent = ' ' + (online.length >= 11 ? 'متصلاً' : 'متصل');
+  }
   if (list.hidden) return;
   if (!online.length) {
     list.innerHTML = '<p class="small" style="margin:0">مفيش حد متصل دلوقتي.</p>';
@@ -3243,6 +3252,20 @@ document.getElementById('exportCsv').addEventListener('click', () => {
 function studentUrl() {
   return location.origin + '/student.html?code=' + encodeURIComponent(code);
 }
+
+// الرابط نفسه: ضغطة واحدة تنسخه (المعلم بيقراه أو يبعته على طول)
+async function copyStudentLink() {
+  try {
+    await navigator.clipboard.writeText(studentUrl());
+    showStatus('تم نسخ رابط الطالب.');
+  } catch {
+    prompt('انسخ الرابط:', studentUrl());
+  }
+}
+studentLinkEl.addEventListener('click', copyStudentLink);
+studentLinkEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copyStudentLink(); }
+});
 
 document.getElementById('copyLink').addEventListener('click', async () => {
   try {

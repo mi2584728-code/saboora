@@ -65,10 +65,12 @@ const problems = [];
           }
           return false;
         };
-        // أزرار لوحة الرموز جوه <details> قابلة للفتح والقفل، ومش جزء من تدفق الشاشة
-        const inCollapsible = (el) => Boolean(el.closest('details'));
+        // أي <details> مقفول بنفتحه ونقيس اللي جواه، وبعدين نقفله تاني —
+        // استثناء الأزرار جوه <details> معناه إن لو حاجة غطتها ماحدش هيعرف.
+        const closedDetails = [...document.querySelectorAll('details:not([open])')];
+        closedDetails.forEach((d) => { d.open = true; });
         document.querySelectorAll('button, a[href], select, input').forEach((el) => {
-          if (inOwnScroller(el) || inCollapsible(el)) return;
+          if (inOwnScroller(el)) return;
           const r = el.getBoundingClientRect();
           if (r.width < 2 || r.height < 2) return;
           const midY = r.top + r.height / 2;
@@ -91,6 +93,7 @@ const problems = [];
             if (!/canvas|board/i.test(tag)) out.push('covered: ' + (el.id || el.textContent.trim().slice(0, 20)) + ' by ' + tag);
           }
         });
+        closedDetails.forEach((d) => { d.open = false; });
         return out.map((x) => viewName + ' ' + x);
       }, view);
       problems.push(...found);

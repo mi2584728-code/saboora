@@ -208,6 +208,10 @@ input:focus, textarea:focus, select:focus {
 
 .tab {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   padding: 11px 8px;
   border: none;
   border-radius: 9px;
@@ -216,8 +220,11 @@ input:focus, textarea:focus, select:focus {
   font-family: inherit;
   font-size: 15px;
   font-weight: 700;
+  line-height: 1.2;
   cursor: pointer;
 }
+/* شارة العدد جوه سطر الاسم: كل التبويبات على نفس القاعدة */
+.tab .counter { padding: 1px 9px; font-size: 12px; }
 
 .tab.active { background: #f8fafc; color: var(--ink); }
 
@@ -948,6 +955,10 @@ html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px
 }
 .online-chip strong { font-size: 15px; }
 .online-chip[aria-expanded="true"] { border-color: var(--brand); color: var(--brand); }
+.link-copy { cursor: pointer; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 8px 10px; }
+.link-copy:active { background: #f1f5f9; }
+.link-copy .hint { display: block; margin-top: 4px; color: #64748b; font-size: 12px; }
+
 .online-list {
   margin-top: 6px;
   background: #ffffff;
