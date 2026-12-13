@@ -561,9 +561,15 @@ function startPingWatch(badgeId) {
 function showLatency(ms) {
   const badge = document.getElementById('connBadge');
   if (!badge) return;
-  if (ms < 300) { badge.textContent = '● اتصال ممتاز'; badge.style.color = '#86efac'; }
-  else if (ms < 900) { badge.textContent = '● اتصال متوسط'; badge.style.color = '#fcd34d'; }
-  else { badge.textContent = '● اتصال ضعيف'; badge.style.color = '#fca5a5'; }
+  // «اتصال» كلمة منفصلة عشان تتشال على الشاشات الضيقة بدل ما النص يتقص بـ«...»
+  const set = (word, color) => {
+    badge.innerHTML = '● <span class="conn-noun">اتصال </span>' + word;
+    badge.style.color = color;
+    badge.title = 'جودة الاتصال بالسيرفر: ' + word;
+  };
+  if (ms < 300) set('ممتاز', '#86efac');
+  else if (ms < 900) set('متوسط', '#fcd34d');
+  else set('ضعيف', '#fca5a5');
 }
 
 // لما التاب يرجع للشاشة بنطلب الحالة كلها تاني (يمكن الطالب فاته حاجة)
