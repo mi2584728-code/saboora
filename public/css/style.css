@@ -547,3 +547,59 @@ sup, sub { font-size: 0.72em; line-height: 0; }
 }
 
 .notice.warn { background: #fef3c7; border-color: #f59e0b; color: #78350f; }
+
+/* ===== منيو الموبايل (زرار هامبرجر + درج) ===== */
+.menu-btn {
+  width: auto !important;
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  font-size: 20px;
+  line-height: 1;
+  padding: 8px 12px !important;
+  min-width: 44px;
+  min-height: 44px;
+}
+.menu-drawer {
+  position: fixed;
+  top: 0;
+  inset-inline-end: 0;
+  height: 100%;
+  width: min(78vw, 320px);
+  background: #0f172a;
+  color: #f8fafc;
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 220;
+  box-shadow: -8px 0 30px rgba(2, 6, 23, 0.45);
+  overflow-y: auto;
+}
+.menu-drawer[hidden] { display: none; }
+.menu-drawer a {
+  color: #f8fafc;
+  text-decoration: none;
+  padding: 14px 10px;
+  border-radius: 10px;
+  font-size: 17px;
+  border-bottom: 1px solid rgba(248, 250, 252, 0.12);
+}
+.menu-drawer a:hover, .menu-drawer a:focus-visible { background: rgba(147, 197, 253, 0.18); }
+.menu-close {
+  margin-top: 14px;
+  background: transparent;
+  border: 1px solid rgba(248, 250, 252, 0.4);
+  color: #f8fafc;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 16px;
+  min-height: 44px;
+}
+.menu-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.5);
+  z-index: 210;
+}
+.menu-scrim[hidden] { display: none; }
+body.menu-open { overflow: hidden; }
