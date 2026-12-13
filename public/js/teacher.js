@@ -3370,6 +3370,7 @@ function connect() {
         document.getElementById('homeworkText').value = '';
         document.getElementById('teacherNotes').value = '';
         document.getElementById('announceText').value = '';
+        document.body.classList.remove('lesson-live');
         const startBtn = document.getElementById('startLessonBtn');
         if (startBtn) startBtn.textContent = 'ابدأ الحصة ▶';
         const steps = document.getElementById('startLessonSteps');
@@ -4548,6 +4549,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     started = true;
     lastStartAt = Date.now();
+    // بعد ما الحصة تبدأ، كروت «قبل الحصة» وشرح الزرار مش محتاجين ياخدوا مكان
+    // فوق السبورة، خصوصًا على الموبايل. بنخليهم يختفوا والسبورة تطلع فوق.
+    document.body.classList.add('lesson-live');
+    // على الموبايل بنوّدي السبورة لقدام الشاشة بعد ما الكروت تختفي
+    if (window.matchMedia('(max-width: 700px)').matches) {
+      setTimeout(() => {
+        const canvas = document.getElementById('board');
+        if (canvas) canvas.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 300);
+    }
     window.__lessonStartedAt = lastStartAt;   // بنحسب منه مدة الحصة في ورقة الملخص
     running = false;
     btn.disabled = false;

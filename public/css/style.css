@@ -807,3 +807,16 @@ body.sheet-open { overflow: hidden; }
 
 /* شاشة نهاية الحصة للطالب: ما تتخبّاش تحت الشريط العلوي وقت ما بنسكرول عليها */
 #lessonOverCard { scroll-margin-top: calc(var(--topbar-h, 64px) + 14px); }
+
+/* بعد بدء الحصة: كروت ما قبل الحصة تختفي عشان السبورة تطلع فوق (مهم على الموبايل) */
+body.lesson-live #prepCard { display: none; }
+body.lesson-live #startLessonCard .hint { display: none; }
+body.lesson-live #startLessonCard { padding: 10px; }
+body.lesson-live #startLessonBtn { min-height: 44px; font-size: 15px; }
+
+/* على الموبايل وقت الحصة: كارت الرابط وكارت الإعلان بيتحوّلوا لسطر صغير
+   عشان السبورة وأدواتها يبقوا قريبين من الإيد. */
+@media (max-width: 700px) {
+  body.lesson-live #shareBox { display: none; }
+  body.lesson-live #announceCard { display: none; }
+}
