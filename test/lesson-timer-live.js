@@ -70,7 +70,22 @@ const toSeconds = (text) => { const m = text.match(/(\d+):(\d\d)/); return m ? N
   log('المعلم شغّل المؤقت', started && Boolean(tClock) && !tClock.hidden, tClock ? tClock.text : 'مفيش عنصر');
   const tSeen = await onTop(t, '#lessonClock');
   log('ساعة المعلم ظاهرة على الشاشة', tSeen.ok, (tSeen.ok ? '' : tSeen.why + ' — ') + tSeen.text);
+  // حصة ٥ دقايق: مفيش تحذير لوني خالص
+  const urgent5 = await t.evaluate(() => { const c = document.getElementById('lessonClock'); return c ? c.classList.contains('urgent') : null; });
+  log('حصة ٥ دقايق من غير لون تحذير', urgent5 === false, urgent5 ? 'لونها تحذير' : 'عادية');
   await t.screenshot({ path: OUT + '/50-lesson-timer-teacher.png' }).catch(() => {});
+
+  // حصة ٦٠ دقيقة: عادية في الأول، والتحذير بس في آخر ٥ دقايق
+  await t.evaluate(() => { const m = document.getElementById('lessonMinutes'); if (m) { m.value = '60'; m.dispatchEvent(new Event('input', { bubbles: true })); } });
+  await clickReal(t, '#startLessonTimer');
+  await sleep(1500);
+  const longState = await t.evaluate(() => { const c = document.getElementById('lessonClock'); return c ? { urgent: c.classList.contains('urgent'), text: c.textContent.trim() } : null; });
+  log('حصة ساعة: لون عادي في الأول', Boolean(longState) && !longState.urgent && /59:/.test(longState.text), longState ? longState.text : 'مفيش عنصر');
+
+  // نرجّع مؤقت ٥ دقايق تاني عشان باقي الفحوصات (الطالب المفروض يشوف وقت قصير)
+  await t.evaluate(() => { const m = document.getElementById('lessonMinutes'); if (m) { m.value = '5'; m.dispatchEvent(new Event('input', { bubbles: true })); } });
+  await clickReal(t, '#startLessonTimer');
+  await sleep(1500);
 
   const c1 = await chipState(s1);
   const sec1 = toSeconds(c1.text);

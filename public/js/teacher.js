@@ -14,6 +14,10 @@ const attendCount = document.getElementById('attendCount');
 const attendanceList = document.getElementById('attendanceList');
 
 let socket = null;
+// رسائل مستنية الاتصال يفتح. لازم تتعرف من أول الملف: الكود اللي بيرجّع مؤقت الحصة
+// بعد الريفريش بيشتغل قبل آخر الملف، وكان بيبعت رسالة قبل تعريف outbox فتضرب
+// ReferenceError وتوقف السكربت كله — يعني صفحة المعلم تفضل على «بنجهّز الغرفة…» للأبد.
+const outbox = [];
 let students = [];       // قائمة الحضور الحالية
 let currentQuiz = null;  // السؤال المعروض الآن
 
@@ -1474,7 +1478,19 @@ document.getElementById('lessonDone').addEventListener('click', () => {
 let lessonTimerId = null;
 let warnedFive = false;
 
-let lessonEndServer = 0;   // وقت نهاية الحصة زي ما السيرفر شايفه (بيوصل مع الحالة)
+let lessonEndServer = 0;    // وقت نهاية الحصة زي ما السيرفر شايفه (بيوصل مع الحالة)
+let lessonStartServer = 0;  // وقت بدايتها — منه بنعرف طول الحصة عشان التحذير يبقى نسبي
+
+// التحذير اللوني بيبقى في آخر جزء من الحصة، مش ثابت ٥ دقايق:
+// حصة أطول من ١٠ دقايق → آخر ٥ دقايق. حصة ٦–١٠ دقايق → آخر دقيقة.
+// حصة ٥ دقايق أو أقل → مفيش تحذير لوني خالص (الحصة كلها قصيرة أصلًا).
+function warnWindowMs() {
+  const total = lessonEndServer && lessonStartServer ? lessonEndServer - lessonStartServer : 0;
+  if (!total) return 5 * 60000;
+  if (total <= 5 * 60000) return 0;
+  if (total <= 10 * 60000) return 60000;
+  return 5 * 60000;
+}
 
 function renderLessonClock() {
   const box = document.getElementById('lessonClock');
@@ -1491,20 +1507,23 @@ function renderLessonClock() {
   }
   const mins = Math.floor(left / 60000);
   const secs = Math.floor((left % 60000) / 1000);
-  box.classList.toggle('urgent', left <= 5 * 60000);
+  const warnMs = warnWindowMs();
+  box.classList.toggle('urgent', warnMs > 0 && left <= warnMs);
   box.textContent = 'باقي في الحصة ' + mins + ':' + String(secs).padStart(2, '0');
 
-  // تنبيه قبل النهاية بـ٥ دقايق (مرة واحدة)
-  if (left <= 5 * 60000 && !warnedFive) {
+  // تنبيه واحد قبل النهاية، بنفس قاعدة اللون
+  if (warnMs > 0 && left <= warnMs && !warnedFive) {
     warnedFive = true;
-    showStatus('باقي ٥ دقايق على نهاية الحصة.');
-    announceToClass('باقي ٥ دقايق على نهاية الحصة. جهّز واجبك.');
+    const warnText = warnMs >= 5 * 60000 ? 'باقي ٥ دقايق على نهاية الحصة.' : 'باقي دقيقة على نهاية الحصة.';
+    showStatus(warnText);
+    announceToClass(warnText + ' جهّز واجبك.');
   }
 }
 
 function startLessonTimer(minutes) {
   const end = Date.now() + Math.max(1, minutes) * 60000;
   lessonEndServer = end;
+  lessonStartServer = Date.now();
   // بنبعته للسيرفر كمان: الطالب بيشوف باقي الوقت، والمؤقت بيفضل لو المعلم عمل ريفريش
   send({ type: 'lesson-timer', minutes });
   localStorage.setItem('lessonEnd:' + code, String(end));
@@ -2122,7 +2141,10 @@ function writeBank(list) {
 }
 
 // بنرجّع مؤقت الحصة لو الصفحة اتعملها تحديث
+// (بنحدد warnedFive من الأول عشان مايتبعتش إعلان «باقي ٥ دقايق» قبل ما الاتصال يفتح —
+//  الإعلان بيتبعت مرة واحدة وقت التحذير الحقيقي مش وقت استرجاع المؤقت)
 if (localStorage.getItem('lessonEnd:' + code)) {
+  warnedFive = true;
   lessonTimerId = setInterval(renderLessonClock, 1000);
   renderLessonClock();
 }
@@ -3119,9 +3141,7 @@ document.getElementById('copyCode').addEventListener('click', async () => {
 
 // ---------- الاتصال بالخادم ----------
 
-// لو الاتصال لسه بيفتح، بنحفظ الرسائل ونبعتها أول ما يفتح
-// (مهم على الخطة المجانية لأن السيرفر بياخد وقت لحد ما يصحى)
-const outbox = [];
+// (التعريف بقى فوق مع socket — شوف التعليق هناك)
 
 // ---------- مشاركة الشاشة (بند ٩) ----------
 // من غير أي مكتبة: المتصفح بياخد الشاشة بـ getDisplayMedia، والصورة بتمشي
@@ -3289,7 +3309,8 @@ function connect() {
         // مؤقت الحصة: لو الغرفة فيها وقت نهاية معروف، نستخدمه هو
         if (typeof msg.lessonEnd === 'number' && msg.lessonEnd > 0) {
           lessonEndServer = msg.lessonEnd;
-          warnedFive = (msg.lessonEnd - Date.now()) <= 5 * 60000;
+          lessonStartServer = msg.lessonStart || 0;
+          warnedFive = warnWindowMs() > 0 && (msg.lessonEnd - Date.now()) <= warnWindowMs();
           if (!lessonTimerId) lessonTimerId = setInterval(renderLessonClock, 1000);
           renderLessonClock();
         }
@@ -3346,7 +3367,8 @@ function connect() {
 
       case 'lesson-timer':
         lessonEndServer = msg.endsAt || 0;
-        warnedFive = (lessonEndServer - Date.now()) <= 5 * 60000;
+        lessonStartServer = msg.startedAt || 0;
+        warnedFive = warnWindowMs() > 0 && (lessonEndServer - Date.now()) <= warnWindowMs();
         if (!lessonTimerId) lessonTimerId = setInterval(renderLessonClock, 1000);
         renderLessonClock();
         break;

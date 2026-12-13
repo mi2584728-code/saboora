@@ -812,6 +812,7 @@ function sendState(ws, room) {
     spotlight: room.spotlight,
     // وقت نهاية الحصة (مؤقت الحصة) — بيتشاف للمعلم والطالب ويفضل بعد الريفريش
     lessonEnd: room.lessonEnd || 0,
+    lessonStart: room.lessonStart || 0,
     // مهمة مؤقتة شغالة دلوقتي (بند ٤٢٧): اللي يدخل أو يعمل تحديث وسط المهمة يلاقيها
     task: (room.task && room.task.endsAt > Date.now())
       ? { text: room.task.text, endsAt: room.task.endsAt }
@@ -1771,8 +1772,9 @@ wss.on('connection', (ws) => {
     // ---- مؤقت الحصة: المعلم بيحدد المدة، والوقت بيتخزن على السيرفر ----
     if (msg.type === 'lesson-timer' && ws.role === 'teacher') {
       const minutes = Math.max(1, Math.min(240, Number(msg.minutes) || 60));
-      room.lessonEnd = Date.now() + minutes * 60000;
-      broadcast(room, { type: 'lesson-timer', endsAt: room.lessonEnd, minutes });
+      room.lessonStart = Date.now();
+      room.lessonEnd = room.lessonStart + minutes * 60000;
+      broadcast(room, { type: 'lesson-timer', endsAt: room.lessonEnd, minutes, startedAt: room.lessonStart });
       logEvent(room, 'مؤقت الحصة: ' + minutes + ' دقيقة');
       return;
     }
