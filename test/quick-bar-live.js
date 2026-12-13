@@ -30,7 +30,8 @@ const onTop = (page, sel) => page.evaluate((q) => {
 (async () => {
   const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
   const t = await b.newPage(); await t.setViewport({ width: 1280, height: 800 });
-  t.on('dialog', async (d) => { try { await d.accept('1'); } catch { await d.dismiss(); } });
+  let lastDialog = '';
+  t.on('dialog', async (d) => { lastDialog = d.message(); try { await d.accept('1'); } catch { await d.dismiss(); } });
   await t.goto(BASE + '/?n=' + Math.random(), { waitUntil: 'networkidle2', timeout: 90000 });
   await clickReal(t, '#createRoom');
   await t.waitForFunction(() => /teacher\.html\?code=/.test(location.href), { timeout: 60000 });
@@ -81,11 +82,13 @@ const onTop = (page, sel) => page.evaluate((q) => {
   });
   log('«الكل حاضر» علّم الحضور', presentClicked && attendance.hasPresent, attendance.list.join(' | ').slice(0, 80) || 'مفيش صفوف');
 
-  // ٤) مهمة ٥ دقايق بضغطة
+  // ٤) مهمة قصيرة بضغطة + تأكيد بيقول المدة
+  lastDialog = '';
   const taskClicked = await clickReal(t, '#quickTask');
   await sleep(1800);
   const taskSeen = await s.evaluate(() => { const b = document.getElementById('studentTaskBox'); return b ? { hidden: b.hidden, text: b.textContent.replace(/\s+/g, ' ').trim().slice(0, 60) } : null; });
   const taskLatin = String(taskSeen ? taskSeen.text : '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  log('التأكيد بيقول المدة بالكلام', /مهمة ٥ دقايق — ابدأ؟/.test(lastDialog), lastDialog || 'مفيش تأكيد');
   log('«مهمة ٥ دقايق» وصلت للطالب', taskClicked && Boolean(taskSeen) && !taskSeen.hidden && /4:5\d|5:00/.test(taskLatin), taskSeen ? (taskSeen.hidden ? 'مخفية' : taskSeen.text) : 'مفيش شريط');
   await s.screenshot({ path: OUT + '/58-quick-task-student.png' }).catch(() => {});
 

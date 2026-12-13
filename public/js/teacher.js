@@ -5274,8 +5274,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const quickTask = document.getElementById('quickTask');
   if (quickTask) quickTask.addEventListener('click', () => {
-    // مهمة ٥ دقايق جاهزة بضغطة واحدة، من غير نافذة سؤال — لو عايز نص مخصص استخدم «مهمة مؤقتة»
-    send({ type: 'task-start', text: 'حل التمرين اللي على السبورة', minutes: 5 });
-    showStatus('مهمة ٥ دقايق بدأت.');
+    // المدة من خانة «مدة المهمة» مش رقم ثابت، والتأكيد بيقولها بالكلام
+    // (التلميح على الزرار مايظهرش على التاتش، فالمدة لازم تتقرا قبل البدء)
+    const mins = numberFieldValue('taskMinutes', 5);
+    if (!confirm('مهمة ' + arCount(mins, AR_FORMS.minutes) + ' — ابدأ؟')) return;
+    send({ type: 'task-start', text: 'حل التمرين اللي على السبورة', minutes: mins });
+    showStatus('مهمة ' + arCount(mins, AR_FORMS.minutes) + ' بدأت.');
   });
 })();
