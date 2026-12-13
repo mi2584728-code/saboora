@@ -1,0 +1,23 @@
+# فحص صحة الخدمة كل ساعة: لو الموقع وقع، الـ Action بيفشل وبيوصلك إيميل من GitHub
+name: فحص صحة سبورة
+
+on:
+  schedule:
+    - cron: '0 * * * *'      # كل ساعة
+  workflow_dispatch:          # وتقدر تشغّله بإيدك
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: فحص /api/health
+        run: |
+          set -e
+          for i in 1 2 3; do
+            code=$(curl -s -o /tmp/health.json -w '%{http_code}' --max-time 70 https://saboora.onrender.com/api/health || echo 000)
+            echo "المحاولة $i — كود الرد: $code"
+            if [ "$code" = "200" ]; then cat /tmp/health.json; exit 0; fi
+            sleep 20
+          done
+          echo "الخدمة مش بترد بعد ٣ محاولات"
+          exit 1
