@@ -51,6 +51,22 @@
     document.body.classList.remove('menu-open');
   }
 
+  // على الموبايل: زراير اللغة والوضع الليلي والعرض بتتنقل جوه القائمة
+  // عشان الشريط العلوي ما يبقاش مزنوق والكلام يتقص.
+  if (window.matchMedia('(max-width: 900px)').matches) {
+    const movable = ['langToggle', 'themeToggle', 'presentBtn'];
+    const holder = document.createElement('div');
+    holder.className = 'menu-actions';
+    holder.id = 'menuActions';
+    drawer.insertBefore(holder, drawer.querySelector('.menu-close'));
+    movable.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('menu-action-btn');
+      holder.appendChild(el);
+    });
+  }
+
   button.addEventListener('click', () => (drawer.hidden ? open() : close()));
   scrim.addEventListener('click', close);
   document.getElementById('menuClose').addEventListener('click', close);
