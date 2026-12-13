@@ -158,7 +158,11 @@ document.addEventListener('DOMContentLoaded', renderHomeworkList);
 // نخفي شاشة الانتظار أول ما الحالة توصل
 function hideWaiting() {
   const overlay = document.getElementById('waitingOverlay');
-  if (overlay) overlay.hidden = true;
+  if (!overlay) return;
+  // لو الشاشة اللي فوق بتشرح مشكلة (طرد / تاب تاني / كود غلط)، أول رسالة حالة من
+  // السيرفر مكانت بتمسحها ويفضل الطالب قدام سبورة ساكتة من غير أي تفسير.
+  if (window.__joinBlocked) return;
+  overlay.hidden = true;
 }
 
 // لو السيرفر ماردش: زرار «جرّب تاني» بدل شاشة واقفة، وبعدها الصفحة تتفتح على أي حال
