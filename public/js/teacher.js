@@ -2770,6 +2770,26 @@ function renderResults(counts, totalAnswered, revealed, correct) {
 
 // ---------- الحضور ----------
 
+// دخول ٤٠ طالب ورا بعض = ٤٠ رسالة حضور. بنجمعهم في رسمة واحدة
+// (الرسمة نفسها ٣ms، بس ٤٠ رسمة ورا بعض بيعملوا layout thrash على موبايل ضعيف)
+let attendanceRenderTimer = null;
+let attendanceRenderedAt = 0;
+function scheduleAttendanceRender() {
+  const now = Date.now();
+  // تغيير لوحده: رسم فورًا. دفعة تغييرات ورا بعض: رسمة واحدة في الآخر.
+  if (now - attendanceRenderedAt > 120) {
+    attendanceRenderedAt = now;
+    renderAttendance();
+    return;
+  }
+  if (attendanceRenderTimer) return;
+  attendanceRenderTimer = setTimeout(() => {
+    attendanceRenderTimer = null;
+    attendanceRenderedAt = Date.now();
+    renderAttendance();
+  }, 120);
+}
+
 function renderAttendance() {
   // عدد الطلاب على التبويب بأرقام عربية زي باقي الشاشة
   attendCount.textContent = String(students.length).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
@@ -3668,7 +3688,7 @@ function connect() {
         if (msg.participation) lastParticipation = msg.participation;
         // لو طالب دخل والشرح شغال، بنبعتله الشاشة على طول
         if (shareStream) students.filter((st) => st.connected).forEach((st) => offerTo(st.id));
-        renderAttendance();
+        scheduleAttendanceRender();
         if (msg.leaderboard) renderLeaderboard(msg.leaderboard);
         if (msg.history) renderHistory(msg.history);
         break;
