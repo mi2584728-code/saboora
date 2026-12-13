@@ -251,7 +251,21 @@ document.getElementById('spotlightToggle').addEventListener('change', (event) =>
 });
 
 document.getElementById('gridToggle').addEventListener('change', (event) => {
-  send({ type: 'board-flag', grid: event.target.checked });
+  send({
+    type: 'board-flag',
+    grid: event.target.checked,
+    gridSize: Number(document.getElementById('gridSizeSelect').value)
+  });
+});
+
+// حجم الشبكة (بند ٤٠٠): ٨ كبيرة / ١٦ متوسطة / ٣٢ صغيرة
+document.getElementById('gridSizeSelect').addEventListener('change', (event) => {
+  board.setGridSize(Number(event.target.value));
+  send({
+    type: 'board-flag',
+    grid: document.getElementById('gridToggle').checked,
+    gridSize: Number(event.target.value)
+  });
 });
 
 document.getElementById('lockToggle').addEventListener('change', (event) => {
@@ -405,7 +419,18 @@ function readQuizForm() {
 
   const pointsInput = document.getElementById('quizPoints');
   const points = Math.max(1, Math.min(10, Number(pointsInput && pointsInput.value) || 2));
-  return { kind, text, options, correct, seconds: Number(document.getElementById('quizSeconds').value) || 0, image: quizImage, points };
+  const shuffleBox = document.getElementById('shuffleOptions');
+  return {
+    kind,
+    text,
+    options,
+    correct,
+    seconds: Number(document.getElementById('quizSeconds').value) || 0,
+    image: quizImage,
+    points,
+    // بند ٤٢٥: ترتيب الخيارات مختلف لكل طالب
+    shuffle: Boolean(shuffleBox && shuffleBox.checked)
+  };
 }
 
 let lastQuizConfig = null;   // آخر سؤال اتبعت، عشان نعيده للغلطانيين
@@ -425,6 +450,7 @@ function sendQuiz(config, only) {
     seconds: config.seconds || 0,
     points: config.points || 2,
     image: config.image || null,
+    shuffle: Boolean(config.shuffle),
     only: Array.isArray(only) && only.length ? only : null
   });
   startQuizBtn.disabled = true;
@@ -1504,6 +1530,47 @@ document.getElementById('retryWrong').addEventListener('click', () => {
   if (!wrong.length) return alert('كل الطلاب جاوبوا صح، مفيش حد نعيد له.');
   sendQuiz(lastQuizConfig, wrong);
 });
+
+// ---------- مهمة مؤقتة بعدّاد (بند ٤٢٧) ----------
+let taskTimerHandle = null;
+
+document.getElementById('startTask').addEventListener('click', () => {
+  const minutes = Number(document.getElementById('taskMinutes').value) || 5;
+  const text = prompt('نص المهمة للطلاب؟', 'حل التمرين اللي على السبورة') || 'مهمة سريعة';
+  send({ type: 'task-start', text, minutes });
+});
+
+document.getElementById('endTask').addEventListener('click', () => {
+  send({ type: 'task-end' });
+});
+
+function renderTask(msg) {
+  const box = document.getElementById('taskBox');
+  const endBtn = document.getElementById('endTask');
+  if (taskTimerHandle) { clearInterval(taskTimerHandle); taskTimerHandle = null; }
+  if (!box) return;
+  if (!msg) {
+    box.hidden = true;
+    box.textContent = '';
+    if (endBtn) endBtn.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  if (endBtn) endBtn.hidden = false;
+  const tick = () => {
+    const left = Math.max(0, Math.round((msg.endsAt - Date.now()) / 1000));
+    const m = Math.floor(left / 60);
+    const s = left % 60;
+    box.textContent = 'مهمة: ' + msg.text + ' — باقي ' + m + ':' + String(s).padStart(2, '0');
+    if (left <= 0) {
+      clearInterval(taskTimerHandle);
+      taskTimerHandle = null;
+      box.textContent = 'المهمة خلصت: ' + msg.text;
+    }
+  };
+  tick();
+  taskTimerHandle = setInterval(tick, 1000);
+}
 
 // ---------- هل وصلت الفكرة؟ (بند ٤٣٢) ----------
 document.getElementById('checkUnderstanding').addEventListener('click', () => {
@@ -2694,6 +2761,14 @@ function connect() {
         }
         break;
 
+      case 'task-start':
+        renderTask({ text: msg.text, endsAt: msg.endsAt });
+        break;
+
+      case 'task-end':
+        renderTask(null);
+        break;
+
       case 'understanding-count': {
         const box = document.getElementById('understandingBox');
         if (box) {
@@ -2876,15 +2951,17 @@ function connect() {
       case 'board-flags':
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));
+        if (msg.gridSize) board.setGridSize(Number(msg.gridSize));
         document.getElementById('gridToggle').checked = Boolean(msg.grid);
         document.getElementById('lockToggle').checked = Boolean(msg.locked);
+        if (msg.gridSize) document.getElementById('gridSizeSelect').value = String(msg.gridSize);
         break;
       case 'clear': board.clear(); break;
       case 'redraw': board.setStrokes(msg.strokes); break;
 
       // ---- الكويز ----
       case 'quiz-start':
-        currentQuiz = { text: msg.text, options: msg.options, kind: msg.kind || 'mcq' };
+        currentQuiz = { text: msg.text, options: msg.options, kind: msg.kind || 'mcq', order: msg.order || null };
         lastQuiz = currentQuiz;
         startTimer(msg.endsAt);
         qText.value = msg.text;

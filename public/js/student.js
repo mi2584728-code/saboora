@@ -469,7 +469,12 @@ function renderQuiz() {
     shortBox.hidden = true;
   }
 
-  currentQuiz.options.forEach((optionText, index) => {
+  // لو المعلم بعت ترتيب مختلف للخيارات (بند ٤٢٥)، بنعرض بترتيبنا
+  // وبنبعت رقم الخيار زي ما هو ظاهر عندنا، والسيرفر بيرجّعه للخيار الأصلي
+  const shownOptions = currentQuiz.order
+    ? currentQuiz.order.map((i) => currentQuiz.options[i])
+    : currentQuiz.options;
+  shownOptions.forEach((optionText, index) => {
     const btn = document.createElement('button');
     btn.className = 'option';
     if (window.hasMath && window.hasMath(optionText)) {
@@ -483,7 +488,11 @@ function renderQuiz() {
     if (currentQuiz.revealed) {
       btn.disabled = true;
       // مش لون بس: بنحط علامة نصية كمان عشان اللي مش شايف اللون يفهم
-      if (index === currentQuiz.correct) {
+      // مكان الإجابة الصح في الترتيب اللي الطالب شايفه
+      const correctShown = currentQuiz.order
+        ? currentQuiz.order.indexOf(currentQuiz.correct)
+        : currentQuiz.correct;
+      if (index === correctShown) {
         btn.classList.add('correct');
         btn.textContent = '✓ ' + optionText;
         btn.setAttribute('aria-label', optionText + ' — الإجابة الصحيحة');
@@ -826,6 +835,7 @@ function connect() {
       case 'board-flags':
         board.setGrid(Boolean(msg.grid));
         board.setLocked(Boolean(msg.locked));
+        if (msg.gridSize) board.setGridSize(Number(msg.gridSize));
         break;
       case 'clear': board.clear(); break;
       case 'redraw': board.setStrokes(msg.strokes); break;
@@ -862,7 +872,7 @@ function connect() {
           quizEmpty.querySelector('.hint').textContent = 'المعلم بيبعت سؤال لزمايلك اللي غلطوا. استنى السؤال الجاي.';
           break;
         }
-        currentQuiz = { kind: msg.kind || 'mcq', text: msg.text, options: msg.options, revealed: false, correct: null, image: msg.image || null };
+        currentQuiz = { kind: msg.kind || 'mcq', text: msg.text, options: msg.options, revealed: false, correct: null, image: msg.image || null, order: msg.order || null };
         myAnswer = null;
         renderQuiz();
         startQuizTimer(msg.endsAt);
@@ -899,6 +909,33 @@ function connect() {
           showStatus('ملخصك: ' + msg.stats.correct + ' صح من ' + msg.stats.answered + ' سؤال جاوبت عليهم.');
         }
         break;
+
+      case 'task-start': {
+        const box = document.getElementById('studentTaskBox');
+        if (!box) break;
+        box.hidden = false;
+        if (studentTaskTimer) { clearInterval(studentTaskTimer); studentTaskTimer = null; }
+        const tick = () => {
+          const left = Math.max(0, Math.round((msg.endsAt - Date.now()) / 1000));
+          box.textContent = 'مهمة: ' + msg.text + ' — باقي ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+          if (left <= 0) {
+            clearInterval(studentTaskTimer);
+            studentTaskTimer = null;
+            box.textContent = 'المهمة خلصت: ' + msg.text;
+          }
+        };
+        tick();
+        studentTaskTimer = setInterval(tick, 1000);
+        showStatus('عندك مهمة من المعلم: ' + msg.text);
+        break;
+      }
+
+      case 'task-end': {
+        const box = document.getElementById('studentTaskBox');
+        if (studentTaskTimer) { clearInterval(studentTaskTimer); studentTaskTimer = null; }
+        if (box) { box.hidden = true; box.textContent = ''; }
+        break;
+      }
 
       case 'understanding-check': {
         const box = document.getElementById('understandingBox');
@@ -1048,6 +1085,7 @@ function setLessonNotice(at, text) {
 // ---------- شاشة المعلم (بند ٩) ----------
 // الطالب بيستقبل صورة شاشة المعلم مباشرة من جهازه، من غير أي مكتبة
 let myTeam = '';
+let studentTaskTimer = null;
 let teacherPeer = null;
 let screenBox = null;
 

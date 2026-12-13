@@ -70,6 +70,7 @@ function createRoom() {
     strokes: [],              // كل عناصر السبورة (حتى يراها من يدخل متأخرًا)
     future: [],               // عناصر محذوفة للتراجع عنها (إعادة)
     grid: false,              // شبكة خلفية على السبورة
+    gridSize: 16,             // عدد المربعات في عرض السبورة (بند ٤٠٠)
     locked: false,            // السبورة مقفولة مؤقتًا وقت الشرح
     allowStudentDraw: false,  // هل سمح المعلم للطلاب بالرسم؟
     understanding: null,      // آخر سؤال «هل وصلت الفكرة؟» ونتايجه
@@ -353,6 +354,7 @@ function sendState(ws, room) {
     pageIndex: room.pageIndex,
     pageCount: room.pages.length,
     grid: room.grid,
+    gridSize: room.gridSize,
     locked: room.locked,
     announcement: room.announcement,
     startAt: room.startAt || 0,
@@ -855,7 +857,12 @@ wss.on('connection', (ws) => {
     if (msg.type === 'board-flag' && ws.role === 'teacher') {
       if (typeof msg.locked === 'boolean') room.locked = msg.locked;
       if (typeof msg.grid === 'boolean') room.grid = msg.grid;
-      broadcast(room, { type: 'board-flags', locked: room.locked, grid: room.grid });
+      // حجم الشبكة: ٨ مربعات كبيرة، ١٦ متوسطة، ٣٢ صغيرة (بند ٤٠٠)
+      if (msg.gridSize !== undefined) {
+        const size = Number(msg.gridSize);
+        if ([8, 16, 32].includes(size)) room.gridSize = size;
+      }
+      broadcast(room, { type: 'board-flags', locked: room.locked, grid: room.grid, gridSize: room.gridSize });
       return;
     }
 
@@ -1141,6 +1148,29 @@ wss.on('connection', (ws) => {
       return;
     }
 
+    // ---- مهمة مؤقتة بعدّاد (بند ٤٢٧) ----
+    if (msg.type === 'task-start' && ws.role === 'teacher') {
+      const minutes = Math.max(1, Math.min(60, Number(msg.minutes) || 5));
+      const text = String(msg.text || '').slice(0, 200) || 'مهمة سريعة';
+      room.task = { text, endsAt: Date.now() + minutes * 60 * 1000 };
+      broadcast(room, { type: 'task-start', text, endsAt: room.task.endsAt, minutes });
+      logEvent(room, 'مهمة ' + minutes + ' دقايق: ' + text.slice(0, 40));
+      // نقفل المهمة تلقائيًا لما الوقت يخلص
+      clearTimeout(room.taskTimer);
+      room.taskTimer = setTimeout(() => {
+        room.task = null;
+        broadcast(room, { type: 'task-end' });
+      }, minutes * 60 * 1000);
+      return;
+    }
+
+    if (msg.type === 'task-end' && ws.role === 'teacher') {
+      clearTimeout(room.taskTimer);
+      room.task = null;
+      broadcast(room, { type: 'task-end' });
+      return;
+    }
+
     // ---- «هل وصلت الفكرة؟»: سؤال سريع بنعم/لا (بند ٤٣٢) ----
     if (msg.type === 'understanding-check' && ws.role === 'teacher') {
       room.understanding = { yes: new Set(), no: new Set(), open: true, startedAt: Date.now() };
@@ -1359,10 +1389,13 @@ wss.on('connection', (ws) => {
         image: typeof msg.image === 'string' && msg.image.startsWith('data:image/') && msg.image.length < 250000
           ? msg.image
           : null,
-        only: only && only.length ? only : null
+        only: only && only.length ? only : null,
+        // ترتيب الخيارات لكل طالب (بند ٤٢٥): map من معرّف الطالب لترتيبه
+        orders: new Map(),
+        shuffle: Boolean(msg.shuffle) && (kind === 'mcq' || kind === 'tf' || kind === 'poll')
       };
 
-      broadcast(room, {
+      const baseMessage = {
         type: 'quiz-start',
         kind,
         text: room.quiz.text,
@@ -1371,7 +1404,23 @@ wss.on('connection', (ws) => {
         endsAt: room.quiz.endsAt,
         only: room.quiz.only,
         image: room.quiz.image
-      });
+      };
+
+      if (room.quiz.shuffle) {
+        // كل طالب بياخد ترتيب مختلف، وإحنا بنحفظ الترتيب عشان نترجم إجابته للخيار الأصلي
+        for (const student of room.students.values()) {
+          if (!student.socket || student.socket.readyState !== 1) continue;
+          const order = options.map((_, i) => i);
+          for (let i = order.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [order[i], order[j]] = [order[j], order[i]];
+          }
+          room.quiz.orders.set(student.id, order);
+          send(student.socket, { ...baseMessage, order });
+        }
+      } else {
+        broadcast(room, baseMessage);
+      }
       send(ws, { type: 'quiz-counts', counts: room.quiz.counts, answered: 0, classSize: room.students.size });
       return;
     }
@@ -1403,8 +1452,11 @@ wss.on('connection', (ws) => {
         answer = String(msg.text || '').trim().slice(0, 120);
         if (!answer) return;
       } else {
-        const choice = Number(msg.choice);
+        let choice = Number(msg.choice);
         if (!Number.isInteger(choice) || choice < 0 || choice >= quiz.options.length) return;
+        // لو الخيارات كانت متبعترة للطالب ده، بنرجّع رقم الخيار الأصلي
+        const order = quiz.orders && quiz.orders.get(ws.clientId);
+        if (order && order[choice] !== undefined) choice = order[choice];
         answer = choice;
         quiz.counts[choice] += 1;
       }

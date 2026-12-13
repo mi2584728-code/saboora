@@ -29,6 +29,7 @@ class Board {
     this.drawing = null;             // العنصر الذي يرسمه المستخدم الآن
     this.startPoint = null;
     this.grid = false;               // شبكة خلفية
+    this.gridSize = 16;              // عدد المربعات في العرض (بند ٤٠٠)
     this.locked = false;             // السبورة مقفولة
     this.remoteCursors = new Map();  // مؤشرات الآخرين
     this.spotlight = null;           // وضع التظليل: { on, x, y, radius }
@@ -641,7 +642,7 @@ class Board {
     ctx.save();
     ctx.strokeStyle = '#e5e7eb';
     ctx.lineWidth = 1;
-    const step = this.width / 16;
+    const step = this.width / (this.gridSize || 16);
     for (let x = step; x < this.width; x += step) {
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, this.height); ctx.stroke();
     }
@@ -955,6 +956,14 @@ class Board {
   }
 
   setGrid(on) { this.grid = Boolean(on); this.redraw(); }
+
+  // حجم الشبكة: ٨ كبيرة، ١٦ متوسطة، ٣٢ صغيرة
+  setGridSize(size) {
+    const value = Number(size);
+    if (![8, 16, 32].includes(value)) return;
+    this.gridSize = value;
+    this.redraw();
+  }
   setPendingText(text) { this.pendingText = text; }
   setSpotlight(s) { this.spotlight = s && s.on ? { on: true, x: s.x ?? 0.5, y: s.y ?? 0.5, radius: s.radius || 0.18 } : null; this.redraw(); }
   setLocked(on) { this.locked = Boolean(on); }
