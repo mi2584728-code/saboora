@@ -192,6 +192,10 @@ function hideWaiting() {
     addRetry('جرّب تاني');
   }, 12000);
 
+  // ريفريش تلقائي محدود: قبل كده كان بيعمل reload كل ٤ ثواني طول ما شاشة الدخول ظاهرة،
+  // فلو السيرفر بطيء (أول فتح بعد سكون مثلًا) الصفحة كانت بتلف على نفسها وماتدخلش أبدًا.
+  const startedAt = Date.now();
+  const reloadAttempts = () => Number(sessionStorage.getItem('waitingReloads') || 0);
   const poll = setInterval(async () => {
     // لو المشكلة مش مشكلة سيرفر (كود غلط أو دخول مقفول) مفيش فايدة من الريفريش،
     // وكان بيعمل لوب ريفريش مالوش آخر. بنقف هنا ونسيب الرسالة للطالب.
@@ -201,7 +205,12 @@ function hideWaiting() {
       const res = await fetch('/api/health', { cache: 'no-store' });
       if (res.ok) {
         clearInterval(poll);
-        if (!overlay.hidden && !window.__joinBlocked) location.reload();
+        const waited = Date.now() - startedAt;
+        // ندي الدخول وقت كافي الأول، وبعد كده محاولتين ريفريش بالكتير
+        if (!overlay.hidden && !window.__joinBlocked && waited > 12000 && reloadAttempts() < 2) {
+          sessionStorage.setItem('waitingReloads', String(reloadAttempts() + 1));
+          location.reload();
+        }
       }
     } catch { /* لسه نايم */ }
   }, 4000);
@@ -1040,6 +1049,8 @@ function connect() {
     const msg = JSON.parse(event.data);
     // أول رسالة من السيرفر معناها إن الاتصال شغال: مش محتاجين ريفريش للصفحة
     window.__gotServerMessage = true;
+    // الدخول نجح، فنصفّر عدّاد محاولات الريفريش عشان لو حصلت مشكلة تانية تبقى عندها فرصة
+    try { sessionStorage.removeItem('waitingReloads'); } catch { /* تجاهل */ }
 
     // نرمي أي رسالة سبورة قديمة وصلت متأخرة
     if (typeof msg.seq === 'number' && !board.acceptSeq(msg.seq)) return;
