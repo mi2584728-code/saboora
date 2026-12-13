@@ -47,7 +47,7 @@ async function launch(v) { return puppeteer.launch({ executablePath: '/usr/bin/g
 
   // نقاط الطالب = ٥
   const pts = await t.evaluate(() => {
-    const rows = [...document.querySelectorAll('#studentList .attendee, #students .attendee')];
+    const rows = [...document.querySelectorAll('#attendanceList .attendee')];
     return rows.map((r) => r.textContent).join(' | ');
   });
   check('الطالب خد ٥ نقاط على السؤال', /5 نقطة|٥ نقطة/.test(pts), pts.slice(0, 120));

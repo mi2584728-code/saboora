@@ -941,15 +941,7 @@ document.getElementById('sendHomework').addEventListener('click', () => {
   document.getElementById('homeworkSent').hidden = false;
 });
 
-// ---------- بنك الأسئلة (محفوظ في المتصفح) ----------
-
-function readBank() {
-  try { return JSON.parse(localStorage.getItem('questionBank') || '[]'); } catch { return []; }
-}
-
-function writeBank(list) {
-  localStorage.setItem('questionBank', JSON.stringify(list));
-  // زرار إخفاء الأسماء: بيعرض النتائج بأرقام بدل الأسماء
+// زرار إخفاء الأسماء: بيعرض النتائج بأرقام بدل الأسماء
 document.getElementById('hideNames').addEventListener('click', (e) => {
   hideNames = !hideNames;
   e.currentTarget.textContent = hideNames ? 'إظهار الأسماء' : 'إخفاء الأسماء';
@@ -958,6 +950,14 @@ document.getElementById('hideNames').addEventListener('click', (e) => {
   renderReport(lastBoard, lastHistory);
 });
 
+// ---------- بنك الأسئلة (محفوظ في المتصفح) ----------
+
+function readBank() {
+  try { return JSON.parse(localStorage.getItem('questionBank') || '[]'); } catch { return []; }
+}
+
+function writeBank(list) {
+  localStorage.setItem('questionBank', JSON.stringify(list));
 renderBank();
 document.getElementById('bankSearch').addEventListener('input', renderBank);
 
