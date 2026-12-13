@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>دليل التسليم — سبورة</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  body { font-family: 'Noto Naskh Arabic', 'DejaVu Sans', sans-serif; color: #0f172a; line-height: 1.75; font-size: 12.5pt; }
+  h1 { font-size: 26pt; color: #1d4ed8; margin: 0 0 6px; }
+  h1.sub { font-size: 13pt; color: #475569; font-weight: normal; margin-bottom: 22px; }
+  h2.section { font-size: 17pt; color: #1d4ed8; margin: 26px 0 8px; border-bottom: 2px solid #dbeafe; padding-bottom: 4px; }
+  h3.sub2 { font-size: 14pt; color: #1e3a8a; margin: 16px 0 6px; }
+  h4 { font-size: 12.5pt; margin: 12px 0 4px; }
+  p { margin: 4px 0; }
+  code { background: #f1f5f9; padding: 1px 4px; border-radius: 4px; font-size: 10.5pt; direction: ltr; display: inline-block; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 11pt; }
+  td, th { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: right; }
+  th { background: #eff6ff; }
+  pre { background: #f1f5f9; padding: 8px; border-radius: 6px; direction: ltr; text-align: left; font-size: 10pt; white-space: pre-wrap; }
+  .footer { margin-top: 24px; color: #64748b; font-size: 10pt; text-align: center; }
+</style></head>
+<body>
+<h1>سبورة — دليل التسليم</h1>
+<h1 class="sub">فصل أونلاين مباشر: سبورة + كويز + حضور · saboora.onrender.com</h1>
+<section><h3 class="sub2">إيه اللي بيتسلم</h3>
+<p class="num">1. الكود كامل على GitHub: <code>mi2584728-code/saboora</code>.</p>
+<p class="num">2. الموقع شغال على Render (خدمة <code>saboora</code>، خطة Free).</p>
+<p class="num">3. الاختبارات في <code>test/</code> (أكتر من ٦٥ اختبار Puppeteer بتشتغل على الموقع الشغال).</p>
+<p class="num">4. التوثيق في <code>docs/</code> (الأمان، النشر، العرض، الأسئلة، الأخطاء).</p>
+<h3 class="sub2">إزاي تشغّله على جهازك</h3>
+<pre>
+git clone https://github.com/mi2584728-code/saboora
+cd saboora
+npm install
+npm start           # http://localhost:3000
+</pre>
+<h3 class="sub2">إزاي تنشره من جديد</h3>
+<p class="bullet">• الطريقة اليدوية على Render مشروحة بالتفصيل في <code>docs/render-free.md</code>.</p>
+<p class="bullet">• فيه <code>Dockerfile</code> لو حبيت تنشره على أي استضافة تانية.</p>
+<h3 class="sub2">إزاي تتأكد إنه شغال</h3>
+<p class="bullet">• <code>GET /api/health</code> بيرجّع <code>{ok:true, uptimeSeconds}</code>.</p>
+<p class="bullet">• <code>GET /api/stats</code> بيرجّع عدد الغرف والطلاب.</p>
+<p class="bullet">• سكربت جاهز: <code>node scripts/health-check.js</code>.</p>
+<h3 class="sub2">الملفات المهمة</h3>
+<table>
+<tr><th>الملف</th><th>وظيفته</th></tr>
+<tr><td><code>server.js</code></td><td>السيرفر: غرف، رسائل WebSocket، كويز، حضور</td></tr>
+<tr><td><code>public/js/board.js</code></td><td>السبورة والرسم</td></tr>
+<tr><td><code>public/js/teacher.js</code></td><td>لوحة المعلم</td></tr>
+<tr><td><code>public/js/student.js</code></td><td>صفحة الطالب</td></tr>
+<tr><td><code>public/js/qr.js</code></td><td>مولد QR مكتوب من الصفر</td></tr>
+<tr><td><code>public/js/i18n.js</code></td><td>العربي/الإنجليزي</td></tr>
+</table>
+<h3 class="sub2">تحويل الدليل لـ PDF</h3>
+<p>افتح الملف في أي محرر Markdown واطبعه (Print → Save as PDF)، أو استخدم <code>docs/project-report.html</code> الجاهز للطباعة.</p></section>
+<section><h2 class="section">ورقة: افتح غرفة في ٣ خطوات</h2><p class="num">1. افتح <strong>saboora.onrender.com</strong> من أي متصفح (لابتوب أو موبايل).</p>
+<p class="num">2. اضغط <strong>«افتح غرفة جديدة»</strong> — هيطلع لك كود من ٥ حروف (مثال: <code>K7M2Q</code>). الكود ده هو رابط الفصل.</p>
+<p class="num">3. ابعت الكود للطلاب، أو اضغط <strong>«رابط واتساب»</strong> وهيتبعت جاهز. أول ما يدخلوا هتلاقيهم ظهروا في قائمة الحضور.</p>
+<p><strong>قبل الحصة بدقيقة:</strong></p>
+<p class="bullet">• اضغط <strong>«اسمح للطلاب بالرسم»</strong> لو عايزهم يشاركوا على السبورة.</p>
+<p class="bullet">• اكتب <strong>كلمة سر الغرفة</strong> لو مش عايز حد غريب يدخل.</p>
+<p class="bullet">• لو عايز تمنع الدخول بعد ما تبدأ: فعّل <strong>«قفل الدخول بعد بدء الحصة»</strong>.</p>
+<p><strong>آخر الحصة:</strong></p>
+<p class="bullet">• اضغط <strong>«الحصة خلصت»</strong> → بيطلع ملخص وتقرير حضور، وتقدر تنزّله PDF أو CSV.</p>
+<p class="bullet">• الغرفة بتتقفل لوحدها بعد ساعة من غير استخدام.</p></section>
+<section><h2 class="section">ورقة: الطالب يدخل إزاي</h2><p class="num">1. افتح <strong>saboora.onrender.com</strong> من متصفح الموبايل (مش لازم تحمّل أي تطبيق).</p>
+<p class="num">2. اكتب <strong>كود الغرفة</strong> اللي المعلم بعته، واكتب <strong>اسمك</strong>.</p>
+<p class="num">3. اضغط <strong>«دخول»</strong> — هتلاقي السبورة قدامك، ولو المعلم سأل سؤال هيظهر على طول.</p>
+<p><strong>مهم:</strong></p>
+<p class="bullet">• مفيش تسجيل ولا إيميل ولا رقم تليفون. الاسم بس.</p>
+<p class="bullet">• نفس الطالب مايدخلش من جهازين: لو فتحت الفصل من تبويب تاني، التبويب القديم بيقف لوحده.</p>
+<p class="bullet">• لو النت قطع: الشاشة بتقول «انقطع الاتصال» وبترجع لوحدها لما النت يرجع، ورسمك محفوظ على جهازك.</p>
+<p class="bullet">• لو المعلم قفل الدخول، هتلاقي رسالة تقولك استنى المعلم يفتحه.</p>
+<p class="bullet">• تحت عندك: <strong>إيد مرفوعة</strong>، <strong>مش فاهم</strong>، <strong>بظل الشرح شوية</strong>، وملاحظاتك الخاصة.</p></section>
+<section><h2 class="section">دليل استكشاف الأخطاء</h2><table>
+<tr><th>المشكلة</th><th>السبب المحتمل</th><th>الحل</th></tr>
+<tr><td>«الكود غير صحيح أو الغرفة انتهت»</td><td>الكود غلط أو الغرفة اتقفلت (بتتقفل بعد ساعة من غير استخدام)</td><td>راجع الكود مع المعلم، أو المعلم يفتح غرفة جديدة</td></tr>
+<tr><td>«الغرفة محتاجة كلمة سر»</td><td>المعلم حط كلمة سر</td><td>اكتب الكود + كلمة السر من الصفحة الرئيسية</td></tr>
+<tr><td>«الحصة بدأت والدخول مقفول»</td><td>المعلم فعّل قفل الدخول</td><td>المعلم يفك القفل من إعدادات الغرفة</td></tr>
+<tr><td>«الرابط ده انتهى»</td><td>رابط الدخول المؤقت خلص وقته</td><td>اطلب من المعلم رابط جديد</td></tr>
+<tr><td>«الفصل مفتوح من تبويب تاني»</td><td>نفس الطالب فتح الفصل من تبويب/جهاز تاني</td><td>كمّل من التبويب الجديد، أو اقفل القديم</td></tr>
+<tr><td>الشاشة بتقول «انقطع الاتصال»</td><td>النت قطع أو السيرفر قام من النوم</td><td>استنى ثانيتين، الصفحة بترجع لوحدها؛ لو فضلت، اعمل تحديث</td></tr>
+<tr><td>السبورة بطيئة عند الرسم</td><td>نت ضعيف أو رسم كتير في صفحة واحدة</td><td>قلّل الرسم أو افتح صفحة جديدة (الصفحات لحد ٢٠)</td></tr>
+<tr><td>الطالب مش شايف السؤال</td><td>لسه ما دخلش أو السؤال مش موجّه له</td><td>المعلم يبعت السؤال للكل أو يختار الطالب</td></tr>
+<tr><td>الصوت مش شغال في مشاركة الشاشة</td><td>المشاركة عندنا للصورة بس (من غير صوت)</td><td>لو محتاج صوت، استخدم مكالمة صوتية جنبها</td></tr>
+<tr><td>المعلم مش قادر يدخل الغرفة</td><td>معلم تاني فاتح نفس الغرفة من جهاز مختلف</td><td>معلم واحد بس لكل غرفة؛ اقفل الجهاز التاني</td></tr>
+</table></section>
+<section><h2 class="section">خطة الطوارئ لو الخدمة وقعت</h2><h3 class="sub2">لو السبورة وقفت فجأة</h3>
+<p class="num">1. <strong>اسأل الطلاب يستنوا ٣٠ ثانية</strong> — الصفحة بتحاول ترجع لوحدها، ومعظم الانقطاعات بتخلص في ثواني.</p>
+<p class="num">2. <strong>افتح تاب جديد على نفس اللينك</strong> — لو رجعت، كمّل عادي. الرسم اللي على شاشتك محفوظ في المتصفح.</p>
+<p class="num">3. <strong>لو الخدمة نفسها واقعة</strong> (الصفحة مش بتفتح خالص): كمّل الحصة بالمكالمة الصوتية أو الفيديو اللي عندك، وابعت السؤال كتابة في الشات.</p>
+<p class="num">4. <strong>بعد الحصة</strong>: افتح غرفة جديدة بنفس الكود؟ لا — الكود القديم بيضيع مع إعادة التشغيل، فافتح غرفة جديدة وابعت الكود الجديد.</p>
+<h3 class="sub2">اللي بيحصل تلقائيًا</h3>
+<p class="bullet">• Render بتعيد تشغيل الخدمة لو خرجت عن الشغل أو فشلت فحوصات الصحة (docs/auto-restart.md).</p>
+<p class="bullet">• الغرف في الذاكرة، فإعادة التشغيل بتقفل الغرف القديمة — الطلاب بيرجعوا لوحدهم لو الغرفة لسه موجودة.</p>
+<p class="bullet">• سجل الأخطاء على <code>/api/logs</code> (بمفتاح <code>LOG_TOKEN</code>) بيوضح سبب الوقفة.</p>
+<h3 class="sub2">الوقاية قبل الحصة</h3>
+<p class="bullet">• افتح الغرفة <strong>قبل</strong> الحصة بـ١٠ دقايق (أول زيارة بعد نوم الخدمة بتاخد كام ثانية).</p>
+<p class="bullet">• نزّل تقرير الحصة السابقة قبل ما تبدأ (لو محتاجه) عشان ما تعتمدش على السيرفر في نص الحصة.</p>
+<p class="bullet">• خلي عندك نسخة من السبورة (زرار «حفظ السبورة») قبل أي جزء مهم.</p></section>
+<div class="footer">سبورة — دليل التسليم · كل الأرقام والملفات في هذا الدليل موجودة في المستودع نفسه</div>
+</body></html>
