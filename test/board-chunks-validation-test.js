@@ -105,6 +105,20 @@ const check = (l, ok, extra) => console.log((ok ? 'PASS ' : 'FAIL ') + l + (extr
   });
   check('طالب جديد لسه يقدر يدخل بعد الرفض', afterJoin === true, String(afterJoin));
 
+  // ---------- حماية من نفس الغلطة: كل نوع رسالة بيبعته العميل لازم يكون معروف للسيرفر ----------
+  const fs = require('fs');
+  const path2 = require('path');
+  const serverSrc = fs.readFileSync(path2.join(__dirname, '..', 'server.js'), 'utf8');
+  const knownBlock = serverSrc.match(/const KNOWN_TYPES = new Set\(\[([\s\S]*?)\]\);/)[1];
+  const known = new Set([...knownBlock.matchAll(/'([^']+)'/g)].map((m) => m[1]));
+  const clientTypes = new Set();
+  ['teacher.js', 'student.js', 'board.js'].forEach((file) => {
+    const src = fs.readFileSync(path2.join(__dirname, '..', 'public', 'js', file), 'utf8');
+    [...src.matchAll(/type:\s*'([a-z-]+)'/g)].forEach((m) => clientTypes.add(m[1]));
+  });
+  const missing = [...clientTypes].filter((t) => !known.has(t));
+  check('كل أنواع رسائل العميل مسموحة في السيرفر', missing.length === 0, missing.join(', '));
+
   student.close();
   teacher.close();
   bad.close();
