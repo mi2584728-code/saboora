@@ -54,20 +54,34 @@ function startPingWatch() {
   clearInterval(pingTimer);
   pingTimer = setInterval(() => {
     if (!socket || socket.readyState !== 1) {
-      badge.textContent = '● أوفلاين';
-      badge.style.color = '#dc2626';
+      setConnText(badge, 'مفيش اتصال', 'أوفلاين', '#dc2626');
       return;
     }
     send({ type: 'ping', t: Date.now() });
   }, 5000);
 }
 
+// حالة الاتصال: على الشاشات الضيقة بنشيل الاسم ونسيب كلمة الجودة كاملة —
+// النص مايتقصّش بنقط أبدًا.
+function setConnText(badge, full, short, color) {
+  badge.textContent = '● ';
+  const noun = document.createElement('span');
+  noun.className = 'conn-noun';
+  noun.textContent = full;
+  const shortEl = document.createElement('span');
+  shortEl.className = 'conn-short';
+  shortEl.textContent = short;
+  badge.appendChild(noun);
+  badge.appendChild(shortEl);
+  badge.style.color = color;
+}
+
 function showLatency(ms) {
   const badge = document.getElementById('connBadge');
   if (!badge) return;
-  if (ms < 300) { badge.textContent = '● اتصال ممتاز'; badge.style.color = '#86efac'; }
-  else if (ms < 900) { badge.textContent = '● اتصال متوسط'; badge.style.color = '#fcd34d'; }
-  else { badge.textContent = '● اتصال ضعيف'; badge.style.color = '#fca5a5'; }
+  if (ms < 300) setConnText(badge, 'اتصال ممتاز', 'ممتاز', '#86efac');
+  else if (ms < 900) setConnText(badge, 'اتصال متوسط', 'متوسط', '#fcd34d');
+  else setConnText(badge, 'اتصال ضعيف', 'ضعيف', '#fca5a5');
 }
 
 // مؤشر الاتصال لازم يقول الحقيقة: أوفلاين، أو الشبكة واقفة، مش «ممتاز» وهو مقطوع
@@ -75,11 +89,9 @@ function setConnBadge(state) {
   const badge = document.getElementById('connBadge');
   if (!badge) return;
   if (state === 'offline') {
-    badge.textContent = '● مفيش اتصال';
-    badge.style.color = '#fca5a5';
+    setConnText(badge, 'مفيش اتصال', 'أوفلاين', '#fca5a5');
   } else if (state === 'slow') {
-    badge.textContent = '● الشبكة بطيئة';
-    badge.style.color = '#fcd34d';
+    setConnText(badge, 'الشبكة بطيئة', 'بطيئة', '#fcd34d');
   }
 }
 

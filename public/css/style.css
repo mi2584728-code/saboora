@@ -82,8 +82,10 @@ html[dir="ltr"] body { direction: ltr; }
 
 /* مؤشر الاتصال: مايتقصّش أبدًا — الكلمة اللي فيها المعنى تفضل كاملة */
 #connBadge { white-space: nowrap; flex: 0 0 auto; }
+#connBadge .conn-short { display: none; }
 @media (max-width: 620px) {
   #connBadge .conn-noun { display: none; }
+  #connBadge .conn-short { display: inline; }
 }
 
 /* الشريط العلوي للطالب: سطرين — الاسم ووقت الحصة فوق، والكود وحالة الاتصال تحت */
