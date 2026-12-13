@@ -4465,10 +4465,12 @@ document.addEventListener('DOMContentLoaded', () => {
 (function prepChecklist() {
   const box = document.getElementById('prepList');
   if (!box) return;
-  // نخليها أول حاجة في الصفحة: المعلم بيشوفها أول ما يفتح، مش تحت كروت تانية
+  // تتحط بعد رأس الحصة على طول: التبويبات والإجراءات السريعة لازم يبقوا فوق
+  // (المعلم بينقّل تبويب وسط الحصة)، والقائمة تفضل ظاهرة أول ما يفتح من غير ما تزحمهم
   const card = document.getElementById('prepCard');
   const main = document.querySelector('main');
-  if (card && main && main.firstElementChild !== card) main.prepend(card);
+  const head = main && main.querySelector('.lesson-head');
+  if (card && main && head && card.previousElementSibling !== head) main.insertBefore(card, head.nextElementSibling);
   const items = [
     { id: 'open-early', text: 'فتحت اللينك قبل الحصة بدقيقة (عشان السيرفر المجاني يصحى)' },
     { id: 'sound', text: 'جرّبت الصوت والميكروفون' },
@@ -4989,4 +4991,40 @@ document.addEventListener('DOMContentLoaded', () => {
       }, 250);
     });
   }
+})();
+
+// ---------- شريط إجراءات الحصة (ضغطة واحدة من أي تبويب) ----------
+// الأزرار دي بتعمل نفس اللي زراير التبويبات بتعمله بالظبط (بنضغط الزرار الأصلي)،
+// فمفيش منطق مكرر ومفيش احتمال إن السلوك يختلف بين الاتنين.
+(function wireQuickBar() {
+  const revealBtn = document.getElementById('revealQuiz');
+  const quickReveal = document.getElementById('quickReveal');
+  if (quickReveal && revealBtn) {
+    quickReveal.addEventListener('click', () => {
+      if (!revealBtn.disabled) revealBtn.click();
+    });
+    // حالة «أظهر الإجابة» بتتغير في كذا مكان، فبنتبع الزرار الأصلي بدل ما نكرر المنطق
+    const sync = () => { quickReveal.disabled = revealBtn.disabled; };
+    try { new MutationObserver(sync).observe(revealBtn, { attributes: true, attributeFilter: ['disabled'] }); } catch { /* تجاهل */ }
+    sync();
+  }
+
+  const quickBank = document.getElementById('quickBank');
+  if (quickBank) quickBank.addEventListener('click', () => {
+    const bank = document.getElementById('pickFromBank');
+    if (bank) bank.click();
+  });
+
+  const quickPresent = document.getElementById('quickPresent');
+  if (quickPresent) quickPresent.addEventListener('click', () => {
+    const all = document.getElementById('markAllPresent');
+    if (all && !all.disabled) all.click();
+  });
+
+  const quickTask = document.getElementById('quickTask');
+  if (quickTask) quickTask.addEventListener('click', () => {
+    // مهمة ٥ دقايق جاهزة بضغطة واحدة، من غير نافذة سؤال — لو عايز نص مخصص استخدم «مهمة مؤقتة»
+    send({ type: 'task-start', text: 'حل التمرين اللي على السبورة', minutes: 5 });
+    showStatus('مهمة ٥ دقايق بدأت.');
+  });
 })();

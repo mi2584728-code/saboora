@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.69.6">
+  <meta name="app-version" content="1.69.7">
   <meta name="theme-color" content="#0f172a">
   <title>غرفة المعلم — سبورة</title>
   <meta name="description" content="غرفة المعلم في سبورة: سبورة مشتركة، كويز لحظي، وقائمة حضور.">
   <meta property="og:title" content="غرفة المعلم — سبورة">
-  <link rel="stylesheet" href="/css/style.css?v=1.69.6">
+  <link rel="stylesheet" href="/css/style.css?v=1.69.7">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/favicon.svg">
 </head>
@@ -35,6 +35,23 @@
 
   <div id="boardDesc" class="sr-only" aria-live="polite" role="status"></div>
   <main class="wrap">
+    <!-- رأس الحصة الثابت: التبويبات + إجراءات سريعة + إشارات الفصل.
+         قبل كده التبويبات كانت تحت كارت طويل، فالمعلم لازم يعمل تمرير عشان ينقّل تبويب. -->
+    <div class="lesson-head">
+      <nav class="tabs">
+        <button class="tab active" data-panel="boardPanel" data-en="Board">السبورة</button>
+        <button class="tab" data-panel="quizPanel" data-en="Quiz">الكويز</button>
+        <button class="tab" data-panel="attendPanel">الحضور <span class="counter" id="attendCount">0</span></button>
+      </nav>
+      <!-- الأربع حاجات اللي المعلم بيكررها كل شوية: ضغطة واحدة من أي تبويب -->
+      <div class="quick-bar" id="quickBar">
+        <button class="btn ok" id="quickReveal" disabled>أظهر الإجابة</button>
+        <button class="btn ghost" id="quickBank">سؤال من البنك</button>
+        <button class="btn ghost" id="quickPresent">الكل حاضر ✓</button>
+        <button class="btn ghost" id="quickTask">مهمة ٥ دقايق</button>
+      </div>
+      <div id="signalsBar" class="signals-bar" hidden aria-live="polite"></div>
+    </div>
 
     <div class="notice info" id="shareBox">
       <div><strong>رابط الطالب:</strong></div>
@@ -75,12 +92,6 @@
     </div>
     <div class="notice error" id="errorBox" hidden></div>
 
-    <nav class="tabs">
-      <button class="tab active" data-panel="boardPanel" data-en="Board">السبورة</button>
-      <button class="tab" data-panel="quizPanel" data-en="Quiz">الكويز</button>
-      <button class="tab" data-panel="attendPanel">الحضور <span class="counter" id="attendCount">0</span></button>
-    </nav>
-    <div id="signalsBar" class="signals-bar" hidden aria-live="polite"></div>
 
     <!-- مؤقت الحصة: لازم يبان للمعلم في أي تبويب، مش جوه تبويب الكويز بس -->
     <p class="notice info teacher-clock" id="lessonClock" hidden></p>
@@ -590,10 +601,10 @@
   <script src="/js/theme.js"></script>
   <script src="/js/en-dict.js?v=1.42.0"></script>
   <script src="/js/i18n.js?v=1.10.0"></script>
-  <script src="/js/board.js?v=1.69.6"></script>
+  <script src="/js/board.js?v=1.69.7"></script>
   <script src="/js/qr.js"></script>
   <script src="/js/error-report.js?v=1.34.0"></script>
-  <script src="/js/teacher.js?v=1.69.6"></script>
+  <script src="/js/teacher.js?v=1.69.7"></script>
   <div id="sharePreviewBox" hidden>
     <video id="sharePreview" muted playsinline></video>
     <div class="small" id="sharePreviewText">شاشتك بتظهر للطلاب</div>
