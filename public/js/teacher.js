@@ -3557,13 +3557,44 @@ function hideWaiting() {
   if (overlay) overlay.hidden = true;
 }
 
-// لو السيرفر ماردش في ٤٥ ثانية، نقول للمعلم إيه اللي بيحصل
-setTimeout(() => {
+// لو السيرفر ماردش: ندي المعلم زرار حقيقي بدل شاشة واقفة، وبعدها نفتح الصفحة على أي حال
+(function armWaitingFallback() {
   const overlay = document.getElementById('waitingOverlay');
-  if (!overlay || overlay.hidden) return;
+  if (!overlay) return;
   const hint = overlay.querySelector('.hint');
-  if (hint) hint.textContent = 'السيرفر بيصحى من النوم (الخطة المجانية). استنى شوية أو اضغط تحديث.';
-}, 45000);
+  const card = overlay.querySelector('.card');
+
+  const addRetry = (text) => {
+    if (!card || card.querySelector('#waitingRetry')) return;
+    const btn = document.createElement('button');
+    btn.className = 'btn';
+    btn.id = 'waitingRetry';
+    btn.textContent = text;
+    btn.addEventListener('click', () => location.reload());
+    card.appendChild(btn);
+  };
+
+  // بعد ١٢ ثانية: زرار «جرّب تاني» + توضيح
+  setTimeout(() => {
+    if (overlay.hidden) return;
+    if (hint) hint.textContent = 'النت بطيء شوية. لو الشاشة واقفة، اضغط «جرّب تاني».';
+    addRetry('جرّب تاني');
+  }, 12000);
+
+  // بعد ٣٠ ثانية: نقفل الشاشة عشان الصفحة تبقى قابلة للاستخدام، ونحط شريط تنبيه
+  setTimeout(() => {
+    if (overlay.hidden) return;
+    overlay.hidden = true;
+    const bar = document.createElement('div');
+    bar.className = 'notice warn';
+    bar.id = 'offlineBar';
+    bar.style.margin = '8px';
+    bar.innerHTML = 'مفيش اتصال بالسيرفر — الصفحة مفتوحة بس التزامن واقف. ' +
+      '<button class="btn ghost" style="width:auto;margin-inline-start:8px" onclick="location.reload()">حدّث الصفحة</button>';
+    const main = document.querySelector('main') || document.body;
+    main.prepend(bar);
+  }, 30000);
+})();
 
 // دالة صغيرة لحماية النصوص قبل إضافتها إلى الصفحة
 function escapeHtml(text) {

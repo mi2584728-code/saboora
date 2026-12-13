@@ -107,7 +107,7 @@ async function openPage(browser, url, pageName, panel) {
     };
   });
   await page.goto(BASE + url, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await sleep(900);
+  await sleep(650);
   // نفتح التاب المطلوب عشان أزراره تبان
   if (panel) {
     try {
@@ -155,8 +155,8 @@ async function openPage(browser, url, pageName, panel) {
 
     let targets = all.filter((t) => t.visible && (t.tag === 'button' || t.tag === 'a' || t.tag === 'select' || t.tag === 'input'));
     if (END) targets = targets.slice(START, END);
-    console.log('PAGE', pageInfo.name, 'targets', targets.length);
-    let n = 0;
+    console.log('PAGE', pageInfo.name, 'targets', all.filter((t) => t.visible && (t.tag === 'button' || t.tag === 'a' || t.tag === 'select' || t.tag === 'input')).length);
+    let n = START;
     for (const target of targets) {
       n += 1;
       const page = await openPage(browser, pageInfo.url, pageInfo.name, pageInfo.panel);
@@ -208,7 +208,7 @@ async function openPage(browser, url, pageName, panel) {
       } catch (err) {
         clickError = String(err).slice(0, 120);
       }
-      await sleep(800);
+      await sleep(520);
       let acts = [];
       try { acts = await page.evaluate(() => (window.__acts || []).filter((a, i, arr) => arr.indexOf(a) === i).slice(0, 4)); } catch { acts = []; }
       let after = { url: page.url(), len: 0, html: 0 };

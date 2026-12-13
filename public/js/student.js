@@ -126,13 +126,41 @@ function hideWaiting() {
   if (overlay) overlay.hidden = true;
 }
 
-// لو السيرفر ماردش في ٤٥ ثانية (الخطة المجانية بتنام)
-setTimeout(() => {
+// لو السيرفر ماردش: زرار «جرّب تاني» بدل شاشة واقفة، وبعدها الصفحة تتفتح على أي حال
+(function armWaitingFallback() {
   const overlay = document.getElementById('waitingOverlay');
-  if (!overlay || overlay.hidden) return;
+  if (!overlay) return;
   const hint = overlay.querySelector('.hint');
-  if (hint) hint.textContent = 'السيرفر بيصحى من النوم. استنى شوية وهيدخل لوحده.';
-}, 45000);
+  const card = overlay.querySelector('.card');
+
+  const addRetry = (text) => {
+    if (!card || card.querySelector('#waitingRetry')) return;
+    const btn = document.createElement('button');
+    btn.className = 'btn';
+    btn.id = 'waitingRetry';
+    btn.textContent = text;
+    btn.addEventListener('click', () => location.reload());
+    card.appendChild(btn);
+  };
+
+  setTimeout(() => {
+    if (overlay.hidden) return;
+    if (hint) hint.textContent = 'النت بطيء شوية. لو الشاشة واقفة، اضغط «جرّب تاني».';
+    addRetry('جرّب تاني');
+  }, 12000);
+
+  setTimeout(() => {
+    if (overlay.hidden) return;
+    overlay.hidden = true;
+    const bar = document.createElement('div');
+    bar.className = 'notice warn';
+    bar.style.margin = '8px';
+    bar.innerHTML = 'مفيش اتصال بالسيرفر — الصفحة مفتوحة بس مش هتشوف السبورة. ' +
+      '<button class="btn ghost" style="width:auto;margin-inline-start:8px" onclick="location.reload()">حدّث الصفحة</button>';
+    const main = document.querySelector('main') || document.body;
+    main.prepend(bar);
+  }, 30000);
+})();
 
 // إعلان صوتي لقارئ الشاشة (aria-live)
 function announce(text) {
