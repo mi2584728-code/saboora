@@ -688,9 +688,11 @@ body.weak-net .weak-hint { display: block; }
 
 /* شريط الأزرار الكبيرة أثناء الشرح */
 .big-action-bar {
-  position: fixed;
-  inset-inline: 0;
+  /* sticky جوه تبويب السبورة: بيفضل تحت الشاشة ومابيغطيش أي عنصر */
+  position: sticky;
   bottom: 0;
+  margin: 12px -4px 0;
+  border-radius: 14px;
   z-index: 90;
   display: flex;
   gap: 8px;
@@ -714,7 +716,7 @@ body.weak-net .weak-hint { display: block; }
 }
 .big-action:active { transform: scale(0.98); }
 .big-action.on { background: #b91c1c; border-color: #fca5a5; }
-body.has-big-bar { padding-bottom: 78px; }
+body.has-big-bar { padding-bottom: 8px; }
 @media (min-width: 901px) {
   .big-action { font-size: 16px; }
   .big-action-bar { padding-inline: 20px; }

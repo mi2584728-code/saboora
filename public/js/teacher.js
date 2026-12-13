@@ -4318,10 +4318,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const done = [...box.querySelectorAll('input[data-prep]')].filter((input) => input.checked).length;
     const line = document.getElementById('prepLine');
     if (line) {
-      const ar = (n) => Number(n).toLocaleString('ar-EG');
+      // أرقام لاتينية عن قصد: ٥ العربي شبه ٠ في الخط الصغير، والناس بتقراها غلط
       line.textContent = done >= total
-        ? 'كل حاجة جاهزة ✓ — الحصة تبدأ.'
-        : 'خلصت ' + ar(done) + ' من ' + ar(total) + '.';
+        ? 'كل حاجة جاهزة ✓ — الحصة تبدأ. (' + total + '/' + total + ')'
+        : 'خلصت ' + done + ' من ' + total + ' (' + done + '/' + total + ')';
     }
     box.querySelectorAll('input[data-prep]').forEach((input) => {
       input.addEventListener('change', () => {
@@ -4467,7 +4467,10 @@ document.addEventListener('DOMContentLoaded', () => {
     '<button class="big-action" data-do="announce">إعلان</button>',
     '<button class="big-action" data-do="check">وصلت الفكرة؟</button>'
   ].join('');
-  document.body.appendChild(bar);
+  // بنحطه جوه تبويب السبورة نفسه (مش فوق الصفحة) عشان ما يغطيش أي محتوى
+  const hostPanel = document.getElementById('boardPanel');
+  if (hostPanel) hostPanel.appendChild(bar);
+  else document.body.appendChild(bar);
 
   const lockBtn = bar.querySelector('[data-do="lock"]');
 
