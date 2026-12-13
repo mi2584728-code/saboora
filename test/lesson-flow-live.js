@@ -84,6 +84,8 @@ async function shot(page, name) { try { await page.screenshot({ path: OUT + '/' 
   await shot(t, '04-quiz-teacher');
   const qShown = await s.waitForFunction(() => { const c = document.getElementById('quizCard'); return c && !c.hidden; }, { timeout: 30000 }).then(() => true).catch(() => false);
   log('السؤال وصل للطالب (' + opts + ' خيارات)', qShown, qShown ? await s.$eval('#quizQuestion', (e) => e.textContent.trim()) : 'مفيش سؤال');
+  await clickReal(s, '.tab[data-panel="quizPanel"]');
+  await sleep(700);
   await shot(s, '05-quiz-student');
 
   // الطالب يجاوب

@@ -4566,8 +4566,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (mins < 60) return mins + ' دقيقة';
     return Math.floor(mins / 60) + ' ساعة و' + (mins % 60) + ' دقيقة';
   }
+  // أرقام لاتينية: العربي في الخط الصغير بيتقري غلط (٥ بتشبه ٠)
   function stamp(d) {
-    return d.toLocaleDateString('ar-EG', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+    return two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + d.getFullYear() +
       ' — ' + two(d.getHours()) + ':' + two(d.getMinutes());
   }
 
@@ -4646,23 +4647,23 @@ document.addEventListener('DOMContentLoaded', () => {
       const d = data.detailByName.get(s.name) || { answered: 0, correct: 0 };
       const state = s.manual === 'absent' ? 'غايب' : 'حاضر';
       return '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(s.name) + '</td><td>' + state + '</td>' +
-        '<td>' + (s.points || 0) + '</td><td>' + d.correct + ' / ' + d.answered + '</td></tr>';
+        '<td>' + (s.points || 0) + '</td><td>' + d.correct + ' من ' + d.answered + '</td></tr>';
     }).join('');
     const questionRows = data.questions.map((q, i) =>
       '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(q.text) + '</td><td>' + q.answered + '</td>' +
-      '<td>' + q.correct + ' (' + pct(q.correct, q.answered) + '٪)</td><td>' + q.avg + ' ث</td></tr>'
+      '<td>' + q.correct + ' من ' + q.answered + ' (' + pct(q.correct, q.answered) + '%)</td><td>' + q.avg + ' ث</td></tr>'
     ).join('');
 
     body.innerHTML =
       '<div class="sheet-stats">' +
         '<div class="sheet-stat"><b>' + data.present.length + '/' + data.rows.length + '</b><span>حاضر</span></div>' +
         '<div class="sheet-stat"><b>' + data.questions.length + '</b><span>سؤال</span></div>' +
-        '<div class="sheet-stat"><b>' + pct(data.totalCorrect, data.totalAnswers) + '٪</b><span>إجابات صح</span></div>' +
+        '<div class="sheet-stat"><b>' + pct(data.totalCorrect, data.totalAnswers) + '%</b><span>إجابات صح</span></div>' +
         '<div class="sheet-stat"><b>' + durationText(data.durationMs) + '</b><span>مدة الحصة</span></div>' +
       '</div>' +
       (data.absent.length ? '<p class="small">غايب: ' + escapeHtml(data.absent.map((s) => s.name).join('، ')) + '</p>' : '') +
       (data.hardest ? '<p class="small">أصعب سؤال: ' + escapeHtml(data.hardest.text) +
-        ' — ' + pct(data.hardest.correct, data.hardest.answered) + '٪ صح. راجعه في أول الحصة الجاية.</p>' : '') +
+        ' — ' + pct(data.hardest.correct, data.hardest.answered) + '% صح. راجعه في أول الحصة الجاية.</p>' : '') +
       (names.length
         ? '<h3>الطلاب</h3><table class="sheet-table"><tr><th>#</th><th>الطالب</th><th>الحضور</th><th>نقط</th><th>صح/جاوب</th></tr>' + studentRows + '</table>'
         : '<p class="small">مفيش طلاب دخلوا الغرفة.</p>') +
@@ -4689,11 +4690,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const d = data.detailByName.get(s.name) || { answered: 0, correct: 0 };
       return '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(s.name) + '</td>' +
         '<td>' + (s.manual === 'absent' ? 'غايب' : 'حاضر') + '</td><td>' + (s.points || 0) + '</td>' +
-        '<td>' + d.correct + ' / ' + d.answered + '</td></tr>';
+        '<td>' + d.correct + ' من ' + d.answered + '</td></tr>';
     }).join('');
     const questionRows = data.questions.map((q, i) =>
       '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(q.text) + '</td><td>' + q.answered + '</td>' +
-      '<td>' + q.correct + ' (' + pct(q.correct, q.answered) + '٪)</td><td>' + q.avg + ' ث</td></tr>').join('');
+      '<td>' + q.correct + ' من ' + q.answered + ' (' + pct(q.correct, q.answered) + '%)</td><td>' + q.avg + ' ث</td></tr>').join('');
     return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
       '<title>تقرير حصة ' + data.code + '</title><style>' +
       'body{font-family:"Segoe UI",Tahoma,sans-serif;padding:26px;color:#111827;max-width:820px;margin:auto}' +
@@ -4710,7 +4711,7 @@ document.addEventListener('DOMContentLoaded', () => {
       'مدة الحصة: ' + durationText(data.durationMs) + '<br>' +
       'الحضور: ' + data.present.length + ' من ' + data.rows.length + ' طالب<br>' +
       'الأسئلة: ' + data.questions.length + ' — إجابات صح: ' + data.totalCorrect + ' من ' + data.totalAnswers +
-      ' (' + pct(data.totalCorrect, data.totalAnswers) + '٪)</p>' +
+      ' (' + pct(data.totalCorrect, data.totalAnswers) + '%)</p>' +
       (data.absent.length ? '<p class="meta">غايب: ' + escapeHtml(data.absent.map((s) => s.name).join('، ')) + '</p>' : '') +
       '<h2>الطلاب</h2><table><tr><th>#</th><th>الطالب</th><th>الحضور</th><th>نقط</th><th>صح/جاوب</th></tr>' +
       (studentRows || '<tr><td colspan="5">مفيش طلاب</td></tr>') + '</table>' +

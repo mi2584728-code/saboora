@@ -716,6 +716,9 @@ body.weak-net .weak-hint { display: block; }
 }
 .big-action:active { transform: scale(0.98); }
 .big-action.on { background: #b91c1c; border-color: #fca5a5; }
+/* مساحة تحت آخر عنصر في تبويب السبورة بقدر ارتفاع الشريط،
+   فأي محتوى بيوصل لآخره بيبان كامل ومش مستخبي ورا الشريط */
+body.has-big-bar #boardPanel { padding-bottom: 92px; }
 body.has-big-bar { padding-bottom: 8px; }
 @media (min-width: 901px) {
   .big-action { font-size: 16px; }
