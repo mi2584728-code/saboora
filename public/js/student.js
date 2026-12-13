@@ -294,6 +294,9 @@ function showHomework(text) {
 
 // شاشة نهاية الحصة للطالب: نقطه وواجبه، ورسالة واضحة إن الحصة خلصت
 function showLessonOver(msg) {
+  // بنسجّل ارتفاع الشريط العلوي عشان السكرول ما يخبّيش عنوان البطاقة تحته
+  const topbar = document.querySelector('.topbar');
+  if (topbar) document.documentElement.style.setProperty('--topbar-h', Math.round(topbar.getBoundingClientRect().height) + 'px');
   const card = document.getElementById('lessonOverCard');
   if (!card) return;
   const stats = document.getElementById('lessonOverStats');

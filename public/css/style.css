@@ -804,3 +804,6 @@ body.sheet-open { overflow: hidden; }
 .signals-bar .signal-chip.hand { border-color: #93c5fd; background: #eff6ff; color: #1e3a8a; }
 .signals-bar .signal-chip.slow { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
 .signals-bar .signal-chip:active { transform: scale(.97); }
+
+/* شاشة نهاية الحصة للطالب: ما تتخبّاش تحت الشريط العلوي وقت ما بنسكرول عليها */
+#lessonOverCard { scroll-margin-top: calc(var(--topbar-h, 64px) + 14px); }
