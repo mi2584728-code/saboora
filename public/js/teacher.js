@@ -1229,6 +1229,41 @@ document.getElementById('tempLink').addEventListener('click', () => {
 
 document.getElementById('cancelLink').addEventListener('click', () => send({ type: 'join-token', minutes: 0 }));
 
+// ---------- كود QR للدخول ----------
+// بنرسم الكود على canvas من مولد QR اللي كتبناه، ومن غير أي مكتبة خارجية
+function drawQr(canvas, text) {
+  if (!canvas || !window.SabooraQR) return false;
+  const grid = window.SabooraQR.matrix(text);
+  if (!grid) return false;
+  const size = grid.length;
+  const quiet = 4;
+  const cell = Math.max(1, Math.floor(canvas.width / (size + quiet * 2)));
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#000000';
+  const offset = Math.floor((canvas.width - cell * size) / 2);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      if (grid[y][x]) ctx.fillRect(offset + x * cell, offset + y * cell, cell, cell);
+    }
+  }
+  return true;
+}
+
+// بنعرض كود QR للينك الغرفة، ولينك مؤقت لو موجود
+let currentTempToken = null;   // توكن الرابط المؤقت الحالي (لو فيه)
+
+function renderQr() {
+  const canvas = document.getElementById('qrCanvas');
+  const caption = document.getElementById('qrCaption');
+  if (!canvas) return;
+  const url = location.origin + '/student.html?code=' + code +
+    (currentTempToken ? '&t=' + currentTempToken : '');
+  drawQr(canvas, url);
+  if (caption) caption.textContent = url;
+}
+
 function renderTempLink(token, expiresAt) {
   const box = document.getElementById('tempLinkBox');
   const cancel = document.getElementById('cancelLink');
@@ -1236,8 +1271,11 @@ function renderTempLink(token, expiresAt) {
     box.hidden = true;
     box.textContent = '';
     cancel.hidden = true;
+    currentTempToken = null;
+    renderQr();
     return;
   }
+  currentTempToken = token;
   const url = location.origin + '/student.html?code=' + code + '&t=' + token;
   const until = expiresAt ? new Date(expiresAt).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : 'لحد إغلاق الغرفة';
   box.hidden = false;
@@ -1254,6 +1292,7 @@ function renderTempLink(token, expiresAt) {
     });
   }
   cancel.hidden = false;
+  renderQr();
 }
 
 // ---------- بنك الأسئلة (محفوظ في المتصفح) ----------
@@ -1284,6 +1323,9 @@ if (localStorage.getItem('lessonEnd:' + code)) {
 
 renderBank();
 document.getElementById('bankSearch').addEventListener('input', renderBank);
+
+// بنرسم كود QR أول ما الصفحة تفتح
+renderQr();
 
 // تصدير البنك كملف JSON
 document.getElementById('exportBank').addEventListener('click', () => {
