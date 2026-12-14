@@ -1,0 +1,31 @@
+const puppeteer = require('puppeteer-core');
+const BASE = process.env.BASE || 'https://saboora.onrender.com';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const { code } = await (await fetch(BASE + '/api/rooms', { method: 'POST' })).json();
+  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox','--disable-dev-shm-usage'] });
+  const t = await b.newPage();
+  await t.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await t.goto(BASE + '/teacher.html?code=' + code, { waitUntil: 'domcontentloaded' });
+  const s = await b.newPage();
+  await s.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await s.goto(BASE + '/student.html?code=' + code + '&name=' + encodeURIComponent('سارة'), { waitUntil: 'domcontentloaded' });
+  await sleep(3000);
+  await t.evaluate(() => document.querySelector('.tab[data-panel="quizPanel"]').click());
+  await sleep(500);
+  await t.evaluate(() => { const q = document.getElementById('qText'); q.value = 'سؤال تجربة'; q.dispatchEvent(new Event('input', { bubbles: true })); });
+  await t.evaluate(() => { const btn = [...document.querySelectorAll('#quizPanel button')].find((x) => /ارسل|أرسل|ابعت/.test(x.textContent)); if (btn) btn.click(); });
+  await sleep(1500);
+  await t.evaluate(() => document.querySelector('.tab[data-panel="boardPanel"]').click());
+  await sleep(600);
+  const info = await t.evaluate(() => {
+    const r = (sel) => { const el = document.querySelector(sel); if (!el) return null; const b = el.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width) }; };
+    const overlap = (a, c) => (a && c) ? Math.max(0, Math.min(a.right, c.right) - Math.max(a.left, c.left)) : 0;
+    const tabs = r('.tabs'), row = r('.tabs-row'), qc = r('#quizChip'), oc = r('#onlineChip');
+    const rw = document.querySelector('.tabs-row');
+    return { tabs, row, quizChip: qc, onlineChip: oc, overlapQuizTabs: overlap(qc, tabs), overlapOnlineTabs: overlap(oc, tabs), rowOverflow: rw.scrollWidth - rw.clientWidth };
+  });
+  console.log(JSON.stringify(info));
+  await t.screenshot({ path: '/downloads/audit/live/chip-probe.png' });
+  await b.close();
+})();

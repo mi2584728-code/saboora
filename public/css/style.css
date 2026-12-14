@@ -951,6 +951,9 @@ html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px
   box-shadow: 0 8px 14px -10px rgba(15, 23, 42, .55);
 }
 .tabs-row .tabs { flex: 1; margin-bottom: 0; }
+/* الرأس الثابت (الشريط العلوي + صف التبويبات) بيغطي أول ١٤٠px من الشاشة على الموبايل.
+   أي سكرول مبرمج لكارت (scrollIntoView) لازم يوقّف تحته، مش تحته بالظبط */
+.card { scroll-margin-top: calc(var(--topbar-h, 62px) + var(--tabs-h, 60px) + 10px); }
 
 /* مؤشر المتصلين: عدد + قائمة أسماء تنزل تحته */
 .online-row { margin: 0 0 8px; }
@@ -978,7 +981,8 @@ html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px
   .quiz-chip .q-word { display: none; }
   .quiz-chip #quizChipAll::before { content: '/'; }
   /* صف التبويبات على الموبايل: كل حاجة أضيق شوية عشان مايزقش الصفحة */
-  .tabs-row { gap: 4px; }
+  .tabs-row { gap: 8px; }
+  .tabs-row .tabs { padding: 6px; }
   .tabs-row .tab { padding: 9px 6px; font-size: 14px; }
   .tabs-row .online-chip { padding: 6px 9px; font-size: 12px; }
   .tabs-row .online-chip strong { font-size: 13px; }

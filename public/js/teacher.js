@@ -36,7 +36,8 @@ document.querySelectorAll('.tab').forEach((tab) => {
     try {
       const topbarH = (document.querySelector('.topbar') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height;
       const headH = (document.querySelector('.lesson-head') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height;
-      const y = panelEl.getBoundingClientRect().top + window.scrollY - topbarH - headH - 8;
+      const tabsH = (document.querySelector('.tabs-row') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height;
+      const y = panelEl.getBoundingClientRect().top + window.scrollY - topbarH - Math.max(headH, tabsH) - 8;
       window.scrollTo({ top: Math.max(0, y) });
     } catch { /* تجاهل */ }
     // إذا رجعنا لتبويب السبورة نعيد ضبط مقاس الكانفس
@@ -3005,6 +3006,8 @@ function syncTopbarHeight() {
   const topbar = document.querySelector('.topbar');
   if (!topbar) return;
   document.documentElement.style.setProperty('--topbar-h', Math.round(topbar.getBoundingClientRect().height) + 'px');
+  const tabsRow = document.querySelector('.tabs-row');
+  if (tabsRow) document.documentElement.style.setProperty('--tabs-h', Math.round(tabsRow.getBoundingClientRect().height) + 'px');
   // ارتفاع رأس الحصة الثابت (تبويبات + إجراءات + مؤقت) عشان السكرول ما يوقفش تحته
   const head = document.querySelector('.lesson-head');
   if (head) document.documentElement.style.setProperty('--head-h', Math.round(head.getBoundingClientRect().height) + 'px');
