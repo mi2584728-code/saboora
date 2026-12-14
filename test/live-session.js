@@ -91,7 +91,7 @@ const clickReal = async (page, sel) => {
   await s.screenshot({ path: '/downloads/audit/live/06-student-reveal.png' });
 
   // ٦) الطالب سكت أكتر من ٣ ثواني → تنبيه الساكت
-  await sleep(4200);
+  await sleep(16500);
   const quietInfo = await t.evaluate(() => {
     const chip = document.getElementById('onlineChip');
     const list = document.getElementById('onlineList');

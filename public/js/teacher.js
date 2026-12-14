@@ -2802,6 +2802,8 @@ function updateTabTitle(connectedCount, live) {
 
 function renderAttendance() {
   // عدد الطلاب على التبويب بأرقام عربية زي باقي الشاشة
+  // صفر مايظهرش كرقم لوحده على التبويب: الشارة بتختفي لحد ما يبقى فيه طالب
+  attendCount.hidden = students.length === 0;
   attendCount.textContent = String(students.length).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
   const online = students.filter((s) => s.connected).length;
   const onlineLine = document.getElementById('onlineLine');
@@ -3088,10 +3090,22 @@ function renderOnlineChip() {
   chip.title = quiet.length
     ? 'فيه ' + toArabicDigits(quiet.length) + ' طالب متصل وساكت — اضغط تشوف الأسماء'
     : 'اعرض أسماء المتصلين دلوقتي';
-  // الكلمة تتبع العدد: واحد / متصلين (٢-١٠) / متصلاً (١١+)
+  // الكلمة تتبع العدد: ٠ «مفيش حد متصل» · ١ «١ متصل» · ٢-١٠ «متصلين» · ١١+ «متصل»
   const word = document.getElementById('onlineWord');
-  count.textContent = arCount(online.length, AR_FORMS.online);
-  if (word) word.textContent = '';
+  const n = online.length;
+  if (n === 0) {
+    count.textContent = '';
+    if (word) word.textContent = 'مفيش حد متصل';
+  } else if (n === 1) {
+    count.textContent = '١';
+    if (word) word.textContent = ' متصل';
+  } else if (n <= 10) {
+    count.textContent = arDigits(n);
+    if (word) word.textContent = ' متصلين';
+  } else {
+    count.textContent = arDigits(n);
+    if (word) word.textContent = ' متصل';
+  }
   if (list.hidden) return;
   if (!online.length) {
     list.innerHTML = '<p class="small" style="margin:0">مفيش حد متصل دلوقتي.</p>';
