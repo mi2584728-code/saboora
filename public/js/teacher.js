@@ -3381,6 +3381,7 @@ function studentUrl() {
 function renderStudentLink() {
   studentLinkEl.textContent = '';
   const head = document.createElement('span');
+  head.className = 'origin';
   head.textContent = location.origin + '/';
   const tail = document.createElement('span');
   tail.className = 'file-part';

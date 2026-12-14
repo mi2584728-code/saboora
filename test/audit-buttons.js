@@ -107,7 +107,7 @@ async function openPage(browser, url, pageName, panel) {
     };
   });
   await page.goto(BASE + url, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await sleep(650);
+  await sleep(Number(process.env.LOADSLEEP || 650));
   // نفتح التاب المطلوب عشان أزراره تبان
   if (panel) {
     try {
@@ -225,7 +225,7 @@ async function openPage(browser, url, pageName, panel) {
       } catch (err) {
         clickError = String(err).slice(0, 120);
       }
-      await sleep(520);
+      await sleep(Number(process.env.SETTLE || 520));
       let acts = [];
       try { acts = await page.evaluate(() => (window.__acts || []).filter((a, i, arr) => arr.indexOf(a) === i).slice(0, 4)); } catch { acts = []; }
       let after = { url: page.url(), len: 0, html: 0 };
@@ -275,11 +275,10 @@ async function openPage(browser, url, pageName, panel) {
   }
 
   await browser.close();
-  const outFile = '/tmp/audit-' + VIEW + '.json';
+  const outFile = '/tmp/audit-' + VIEW + '-' + (FILTER||'all') + '.json';
   let previous = [];
   try { previous = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { previous = []; }
-  const merged = previous.filter((r) => !results.some((n) => n.page === r.page && n.n === r.n && n.view === r.view)).concat(results);
-  fs.writeFileSync(outFile, JSON.stringify(merged, null, 1));
+  fs.writeFileSync(outFile, JSON.stringify(results, null, 1));
   const bad = results.filter((r) => r.state === 'no_change' || r.state === 'click_error' || r.state === 'missing');
   console.log('clicks:', results.length, '| ok:', results.filter((r) => r.state === 'ok').length,
     '| no_change:', bad.length, '| disabled:', results.filter((r) => r.state === 'disabled').length);

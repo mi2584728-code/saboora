@@ -987,6 +987,9 @@ html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px
   word-break: normal; overflow-wrap: break-word; }
 /* اسم الملف + الكود مايتقسموش في النص: القطع عند الشرطة بس */
 .link-copy .file-part { white-space: nowrap; }
+/* الدومين مايتقطعش في النص: سطر لوحده، ولو الشاشة ضيقة جدًا بنصغّر الخط شوية بدل ما نكسره */
+.link-copy .origin { white-space: nowrap; }
+@media (max-width: 345px) { .link-copy { font-size: 11px; padding: 7px 8px; } }
 .online-chip.has-quiet { border-color: #d97706; background: #fffbeb; color: #92400e; }
 .online-chip.has-quiet strong { color: #b45309; }
 .who .nudge { margin-inline-start: 8px; border: 1px solid #d97706; background: #fff; color: #92400e;
