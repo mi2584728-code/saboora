@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="app-version" content="1.71.23">
+  <meta name="app-version" content="1.71.24">
   <meta name="theme-color" content="#0f172a">
   <title>سبورة — سبورة مشتركة وكويز وحضور</title>
   <meta name="description" content="سبورة: غرفة فصل بكود، سبورة مشتركة وكويز لحظي وحضور تلقائي بدون تسجيل.">
   <meta property="og:title" content="سبورة — سبورة مشتركة وكويز وحضور">
   <meta property="og:description" content="افتح غرفة، خد كود، والطلاب يدخلوا باسمهم. سبورة مشتركة وكويز لحظي وحضور.">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="/css/style.css?v=1.71.23">
+  <link rel="stylesheet" href="/css/style.css?v=1.71.24">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/favicon.svg">
 </head>
@@ -53,6 +53,7 @@
         اكتب الكود على السبورة أو أرسله للطلاب، ثم شارك رابط الطالب.
       </p>
       <button class="btn" id="createRoom" data-en="Create a new room">إنشاء غرفة جديدة</button>
+      <div id="createHint" class="hint" hidden>السيرفر بيصحى… أول تشغيل بعد فترة سكون ممكن ياخد لحد ٣٠ ثانية. استنى شوية ومتقفلش الصفحة.</div>
       <div id="createError" class="notice error" hidden></div>
     </section>
 
@@ -154,17 +155,33 @@
       createBtn.disabled = true;
       createBtn.textContent = 'جارٍ الإنشاء…';
       createError.hidden = true;
+      const createHint = document.getElementById('createHint');
+      if (createHint) createHint.hidden = true;
+      // السيرفر المجاني بينام لما محدش يستخدمه، وأول ضغطة بعده بتستنى لحد ٣٠ ثانية.
+      // الزرار مايفضلش ساكت ومقفول من غير ما المستخدم يعرف إن فيه شغل ماشي.
+      const slowTimer = setTimeout(() => {
+        createBtn.textContent = 'بنصحّي السيرفر…';
+        if (createHint) createHint.hidden = false;
+      }, 6000);
+      const ctrl = new AbortController();
+      const hardTimer = setTimeout(() => ctrl.abort(), 45000);
       try {
-        const res = await fetch('/api/rooms', { method: 'POST' });
+        const res = await fetch('/api/rooms', { method: 'POST', signal: ctrl.signal });
         if (!res.ok) throw new Error('فشل إنشاء الغرفة');
         const data = await res.json();
         // ننقل المعلم إلى صفحته مع الكود
         location.href = '/teacher.html?code=' + encodeURIComponent(data.code);
       } catch (err) {
-        createError.textContent = 'تعذر إنشاء الغرفة. تأكد من الاتصال ثم أعد المحاولة.';
+        if (createHint) createHint.hidden = true;
+        createError.textContent = ctrl.signal.aborted
+          ? 'السيرفر ماردش في الوقت المتوقع. اضغط «إنشاء غرفة جديدة» تاني — الغرفة بتتفتح أول ما يرد.'
+          : 'تعذر إنشاء الغرفة. تأكد من الاتصال ثم أعد المحاولة.';
         createError.hidden = false;
         createBtn.disabled = false;
         createBtn.textContent = 'إنشاء غرفة جديدة';
+      } finally {
+        clearTimeout(slowTimer);
+        clearTimeout(hardTimer);
       }
     });
 
