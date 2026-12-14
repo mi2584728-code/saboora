@@ -951,6 +951,16 @@ html { scroll-padding-top: calc(var(--topbar-h, 62px) + var(--head-h, 0px) + 8px
   box-shadow: 0 8px 14px -10px rgba(15, 23, 42, .55);
 }
 .tabs-row .tabs { flex: 1; margin-bottom: 0; }
+/* حافة ناعمة تحت الشريط الثابت: المحتوى بيدخل تحته بتدرّج بدل ما يتقص بحدّة */
+.tabs-row::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -9px;
+  height: 9px;
+  background: linear-gradient(to bottom, var(--bg), transparent);
+  pointer-events: none;
+}
 /* الرأس الثابت (الشريط العلوي + صف التبويبات) بيغطي أول ١٤٠px من الشاشة على الموبايل.
    أي سكرول مبرمج لكارت (scrollIntoView) لازم يوقّف تحته، مش تحته بالظبط */
 .card { scroll-margin-top: calc(var(--topbar-h, 62px) + var(--tabs-h, 60px) + 10px); }
