@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>لوحة المركز — سبورة</title>
   <meta name="description" content="لوحة مدير المركز: المعلمين، الحصص، حضور الطلاب، وكود دعوة للمعلمين.">
-  <link rel="stylesheet" href="/css/style.css?v=1.71.24">
+  <link rel="stylesheet" href="/css/style.css?v=1.71.25">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/favicon.svg">
 </head>
@@ -199,18 +199,31 @@
       const box = document.getElementById('roomBox');
       box.hidden = false;
       box.textContent = 'بنفتح الحصة…';
+      // نفس مشكلة الصفحة الرئيسية: السيرفر المجاني بينام، فالانتظار لازم يبان مش يبقى سكوت
+      const slowTimer = setTimeout(() => {
+        box.textContent = 'بنفتح الحصة… السيرفر بيصحى، أول تشغيل ممكن ياخد لحد ٣٠ ثانية.';
+      }, 6000);
+      const ctrl = new AbortController();
+      const hardTimer = setTimeout(() => ctrl.abort(), 45000);
       try {
         const res = await fetch('/api/rooms', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
           body: JSON.stringify({ centreToken: me.token })
         });
         const data = await res.json();
+        clearTimeout(slowTimer); clearTimeout(hardTimer);
         if (!res.ok) { box.textContent = 'مقدرناش نفتح الحصة. جرّب تاني.'; return; }
         box.innerHTML = 'الحصة اتفتحت بكود <strong dir="ltr">' + data.code + '</strong> — ' +
           '<a href="/teacher.html?code=' + data.code + '">ادخل على شاشة المعلم</a>';
         loadDashboard();
-      } catch { box.textContent = 'مفيش اتصال بالسيرفر.'; }
+      } catch {
+        clearTimeout(slowTimer); clearTimeout(hardTimer);
+        box.textContent = ctrl.signal.aborted
+          ? 'السيرفر ماردش في الوقت المتوقع. اضغط تاني بعد شوية.'
+          : 'مفيش اتصال بالسيرفر.';
+      }
     });
 
     loadDashboard();
