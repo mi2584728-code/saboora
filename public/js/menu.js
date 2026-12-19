@@ -7,6 +7,7 @@
   const links = [
     { href: '/', label: 'الرئيسية', en: 'Home' },
     { href: '/centre.html', label: 'لوحة المركز', en: 'Centre' },
+    { href: '/tools.html', label: 'أدوات الحصة', en: 'Lesson tools' },
     { href: '/guide.html', label: 'دليل الاستخدام', en: 'Guide' },
     { href: '/status.html', label: 'حالة الخدمة', en: 'Status' },
     { href: '/privacy.html', label: 'الخصوصية', en: 'Privacy' },

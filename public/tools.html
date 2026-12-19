@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>أدوات الحصة — سبورة</title>
+  <meta name="description" content="عشر أدوات للمعلم في الحصة: عجلة أسماء، مؤقت، عدّاد نقاط، تقسيم مجموعات، بنك أسئلة، تخطيط حصة، وقائمة حضور للطباعة.">
+  <link rel="stylesheet" href="/css/style.css?v=1.71.28">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/favicon.svg">
+  <style>
+    .tools-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .tool h2 { font-size: 1.05rem; }
+    .tool input, .tool select, .tool textarea { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-family: inherit; font-size: 14px; }
+    .tool label { display: block; font-size: 12px; color: #94a3b8; margin: 8px 0 4px; }
+    .tool .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+    .tool .row > * { flex: 1 1 110px; }
+    .out { margin-top: 10px; font-size: 14px; line-height: 1.9; color: #e2e8f0; }
+    .big { font-size: 34px; font-weight: 800; color: #38bdf8; text-align: center; letter-spacing: 1px; }
+    .wheel-box { display: flex; align-items: center; justify-content: center; min-height: 72px; }
+    .pick { font-size: 26px; font-weight: 800; color: #4ade80; }
+    .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .team { text-align: center; border: 1px solid #334155; border-radius: 12px; padding: 10px; }
+    .team b { display: block; font-size: 28px; color: #38bdf8; }
+    .chipx { display: inline-block; background: #1e293b; border-radius: 999px; padding: 4px 10px; margin: 3px; font-size: 13px; }
+    @media print { .topbar, .no-print, .hint { display: none !important; } body { background: #fff; color: #000; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>أدوات الحصة</h1>
+    <a href="/" class="code-chip" style="text-decoration:none">سبورة</a>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2>أسماء الطلاب</h2>
+      <p class="hint">اكتب الأسماء سطر لكل طالب — كل الأدوات بتقرأ من القائمة دي، والموقع بيحفظها على جهازك.</p>
+      <textarea id="names" rows="4" placeholder="أحمد محمد&#10;سارة علي"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="names-save">احفظ الأسماء</button>
+        <button class="btn ghost" id="names-csv">نزّل CSV</button>
+        <span class="small" id="names-count"></span>
+      </div>
+    </section>
+
+    <div class="tools-grid">
+      <section class="card tool">
+        <h2>١. عجلة الأسماء</h2>
+        <p class="hint">اختيار عشوائي من القائمة — الضغط بيلف الأسماء بسرعة ويثبت على اسم.</p>
+        <div class="wheel-box"><div id="wheel-out" class="big">—</div></div>
+        <button class="btn" id="wheel-spin">لف العجلة</button>
+      </section>
+
+      <section class="card tool">
+        <h2>٢. مؤقت الحصة</h2>
+        <div id="timer-out" class="big">05:00</div>
+        <div class="row">
+          <label>دقائق <input type="number" id="timer-min" value="5" min="1" max="60"></label>
+          <button class="btn" id="timer-start">ابدأ</button>
+          <button class="btn ghost" id="timer-pause">إيقاف</button>
+          <button class="btn ghost" id="timer-reset">تصفير</button>
+        </div>
+      </section>
+
+      <section class="card tool">
+        <h2>٣. عدّاد نقاط الفرق</h2>
+        <div class="teams">
+          <div class="team"><span>الفريق الأول</span><b id="team-a">0</b>
+            <div class="row"><button class="btn ghost" data-team="a" data-step="-1">−</button><button class="btn" data-team="a" data-step="1">+</button></div></div>
+          <div class="team"><span>الفريق التاني</span><b id="team-b">0</b>
+            <div class="row"><button class="btn ghost" data-team="b" data-step="-1">−</button><button class="btn" data-team="b" data-step="1">+</button></div></div>
+        </div>
+        <button class="btn ghost" id="teams-reset" style="margin-top:8px">تصفير النقاط</button>
+      </section>
+
+      <section class="card tool">
+        <h2>٤. تقسيم مجموعات</h2>
+        <div class="row">
+          <label>عدد المجموعات <input type="number" id="groups-n" value="3" min="2" max="8"></label>
+          <button class="btn" id="groups-go">اقسم</button>
+        </div>
+        <div id="groups-out" class="out"></div>
+      </section>
+
+      <section class="card tool">
+        <h2>٥. حاسبة الدرجات</h2>
+        <div class="row">
+          <label>الدرجة <input type="number" id="grade-score" value="17" min="0"></label>
+          <label>من <input type="number" id="grade-total" value="20" min="1"></label>
+        </div>
+        <div id="grade-out" class="out"></div>
+      </section>
+
+      <section class="card tool">
+        <h2>٦. بنك أسئلة سريع</h2>
+        <label>السؤال <input id="q-text" placeholder="اكتب السؤال"></label>
+        <label>الإجابة <input id="q-answer" placeholder="الإجابة"></label>
+        <button class="btn" id="q-add">أضف</button>
+        <div id="q-out" class="out"></div>
+        <button class="btn ghost" id="q-next">اسأل سؤال عشوائي</button>
+      </section>
+
+      <section class="card tool">
+        <h2>٧. قائمة حضور للطباعة</h2>
+        <button class="btn" id="att-print">اطبع القائمة</button>
+        <div id="att-out" class="out"></div>
+      </section>
+
+      <section class="card tool">
+        <h2>٨. تخطيط الحصة</h2>
+        <label>الموضوع <input id="plan-topic" placeholder="مثال: المتجهات"></label>
+        <label>الأهداف <textarea id="plan-goals" rows="2"></textarea></label>
+        <label>خطوات الحصة <textarea id="plan-steps" rows="3"></textarea></label>
+        <button class="btn" id="plan-print">اطبع التخطيط</button>
+      </section>
+
+      <section class="card tool">
+        <h2>٩. سؤال عشوائي من قائمة</h2>
+        <textarea id="pool" rows="3"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" id="pool-pick">اختار سؤال</button>
+        </div>
+        <div id="pool-out" class="out"></div>
+      </section>
+
+      <section class="card tool">
+        <h2>١٠. ملخص الحصة</h2>
+        <div class="row">
+          <label>حاضر <input type="number" id="sum-present" value="0" min="0"></label>
+          <label>غايب <input type="number" id="sum-absent" value="0" min="0"></label>
+          <label>أسئلة <input type="number" id="sum-questions" value="0" min="0"></label>
+        </div>
+        <label>ملاحظات <textarea id="sum-notes" rows="2"></textarea></label>
+        <div id="sum-out" class="out"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/theme.js"></script>
+  <script src="/js/menu.js?v=1.49.0"></script>
+  <script src="/js/tools.js?v=1"></script>
+</body>
+</html>
